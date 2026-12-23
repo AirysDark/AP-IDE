@@ -41,6 +41,8 @@ public final class MainActivity extends Activity {
     private boolean suppressDirtyTracking = false;
     private boolean applyingAutoIndent = false;
     private boolean applyingSyntaxHighlighting = false;
+    private boolean recoveredDraft = false;
+    private static final String RECOVERY_PREFS = "ap_ide_recovery";
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -115,6 +117,16 @@ public final class MainActivity extends Activity {
             suppressDirtyTracking = true;
             sketchEditor.setText(savedInstanceState.getString("source", sketchEditor.getText().toString()));
             suppressDirtyTracking = false;
+        } else {
+            android.content.SharedPreferences recovery = getSharedPreferences(RECOVERY_PREFS, MODE_PRIVATE);
+            if (recovery.getBoolean("dirty", false) && recovery.contains("source")) {
+                currentFileName = recovery.getString("fileName", "Recovered.ino");
+                dirty = true;
+                recoveredDraft = true;
+                suppressDirtyTracking = true;
+                sketchEditor.setText(recovery.getString("source", sketchEditor.getText().toString()));
+                suppressDirtyTracking = false;
+            }
         }
         updateFileName();
         updateLineNumbers();
@@ -126,6 +138,7 @@ public final class MainActivity extends Activity {
                 if (!suppressDirtyTracking) {
                     dirty = true;
                     updateFileName();
+                    persistRecoveryDraft();
                 }
             }
             @Override public void afterTextChanged(Editable s) {
@@ -192,7 +205,9 @@ public final class MainActivity extends Activity {
         root.addView(checkButton, new LinearLayout.LayoutParams(-1, -2));
 
         status = new TextView(this);
-        status.setText("Ready · Open/save enabled · Compiler integration pending");
+        status.setText(recoveredDraft
+                ? "Recovered an unsaved draft. Save it to keep your changes."
+                : "Ready · Open/save enabled · Compiler integration pending");
         status.setTextColor(0xFFB8C7D1);
         status.setTextSize(12);
         LinearLayout.LayoutParams statusParams = new LinearLayout.LayoutParams(-1, -2);
@@ -260,6 +275,7 @@ public final class MainActivity extends Activity {
                     updateFileName();
                     updateLineNumbers();
                     applySyntaxHighlighting(sketchEditor.getText());
+                    persistRecoveryDraft();
                     status.setText("New sketch created in memory. Save it to choose its location.");
                 })
                 .show();
@@ -305,6 +321,7 @@ public final class MainActivity extends Activity {
                 suppressDirtyTracking = false;
                 currentFileName = displayName(uri);
                 dirty = false;
+                clearRecoveryDraft();
                 updateFileName();
                 updateLineNumbers();
                 status.setText("Opened " + currentFileName);
@@ -316,6 +333,7 @@ public final class MainActivity extends Activity {
                 }
                 currentFileName = displayName(uri);
                 dirty = false;
+                clearRecoveryDraft();
                 updateFileName();
                 status.setText("Saved " + currentFileName);
             }
@@ -323,6 +341,22 @@ public final class MainActivity extends Activity {
             suppressDirtyTracking = false;
             status.setText("File error: " + e.getMessage());
         }
+    }
+
+    /** Persist the working draft so an OS-killed process can recover unsaved edits. */
+    private void persistRecoveryDraft() {
+        if (sketchEditor == null || suppressDirtyTracking) return;
+        getSharedPreferences(RECOVERY_PREFS, MODE_PRIVATE).edit()
+                .putString("source", sketchEditor.getText().toString())
+                .putString("fileName", currentFileName)
+                .putBoolean("dirty", dirty)
+                .apply();
+    }
+
+    /** Remove recovery data only after a file was opened or successfully saved. */
+    private void clearRecoveryDraft() {
+        getSharedPreferences(RECOVERY_PREFS, MODE_PRIVATE).edit().clear().apply();
+        recoveredDraft = false;
     }
 
     private String displayName(Uri uri) {
