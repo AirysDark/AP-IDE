@@ -1,6 +1,6 @@
 # Custom board driver and support-package design
 
-This document defines the first safe package-management boundary for AP-IDE. It is a design contract, not a claim that installation is implemented.
+This document defines the safe package-management boundary for AP-IDE. The initial metadata parser is implemented; downloading, archive inspection, installation, and UI integration remain future work.
 
 ## Package categories
 
@@ -47,6 +47,8 @@ A future package source should publish a JSON manifest similar to this example:
 The example URL, checksum, size, and versions are placeholders and are not installable. Production manifests must use a real maintained source and a real SHA-256 digest.
 
 ## Validation and installation requirements
+
+The initial `CustomBoardPackageManifest` parser validates schema version, required metadata, package type, semantic version shape, target and feature identifiers, artifact kinds, HTTPS URLs, SHA-256 format, duplicate artifact IDs, and per-artifact/combined size limits. It does not fetch URLs or verify that a digest matches downloaded bytes; those checks belong in the future download layer.
 
 1. Parse the manifest as untrusted input and reject unknown schema versions, missing required fields, malformed identifiers, invalid URLs, negative or excessive artifact sizes, and malformed SHA-256 values.
 2. Enforce HTTPS for remote artifacts unless the user explicitly imports a local file through Android's document picker.
