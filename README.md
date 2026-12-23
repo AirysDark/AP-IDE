@@ -244,6 +244,7 @@ AP-IDE must remain usable on ordinary, non-rooted Android devices while offering
 - [x] Add a durable single-transaction install journal with atomic file replacement, explicit stage transitions, and recovery-state tests
 - [x] Add a read-only package file-ownership manifest parser with per-file SHA-256/size metadata, path-traversal checks, case-collision rejection, and canonical containment checks
 - [x] Verify listed package files against ownership size and SHA-256 records; report missing files, digest mismatches, and symlinks without modifying the filesystem
+- [x] Preflight package staging and destination paths against the app-private directory layout; reject symlinked paths and existing version destinations
 - [ ] Support selecting a driver/package source, reviewing its metadata and target compatibility, and installing, updating, disabling, and removing packages with clear status and error logs
 - [ ] Prefer app-private or user-selected storage and normal Android APIs; use root only for a specific operation that demonstrably requires elevated access
 - [ ] Before any root-assisted installation, verify package integrity (such as a published checksum), show the exact files and destination, and require explicit confirmation
