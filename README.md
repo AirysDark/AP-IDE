@@ -389,7 +389,7 @@ Every push to `main` triggers the **Build AP-IDE APK** GitHub Actions workflow. 
 
 ## Multi-file editor and file operations
 
-- The editor shows selectable file tabs below the filename label; switching tabs preserves each open file’s source and unsaved state for the current app session.
+- The editor shows selectable file tabs beside the active filename label; switching tabs preserves each open file’s source and unsaved state for the current app session.
 - **File → New** creates a companion source/header file in the selected sketch folder and opens it as a tab.
 - **File → Rename** renames the selected saved file through Android’s document provider, preserving the entered extension. For an unsaved tab, it renames the tab until the file is saved.
 - **File → Remove** asks for confirmation and deletes the selected saved file from its storage provider; this is different from clearing the editor buffer.
