@@ -73,6 +73,8 @@ Every phase is divided into **four parts** so work can be tracked in smaller, re
 - [ ] Define board/build configuration (target, FQBN, core, compiler flags, libraries)
 - [ ] Define build-job states, cancellation, and artifact locations
 - [ ] Specify a stable toolchain/core versioning model
+- [ ] Let the user select an exact installed or installable Arduino core version, rather than silently using the latest version
+- [ ] Show the selected core version per project and persist it with project build settings
 
 #### Part 2 — Toolchain selection and integration
 - [ ] Select an Android-compatible AVR toolchain
@@ -100,8 +102,10 @@ Every phase is divided into **four parts** so work can be tracked in smaller, re
 
 #### Part 2 — Install and update management
 - [ ] Download and install board cores/toolchains
+- [ ] List available, installed, and selected versions for each board platform
+- [ ] Allow installing, switching between, and removing core versions without silently changing existing projects
 - [ ] Verify downloads and handle interrupted or failed installations
-- [ ] Support version selection and safe update/recovery behaviour
+- [ ] Support version selection and safe update/recovery behaviour, including rollback to a previously installed version
 
 #### Part 3 — Library management
 - [ ] Search, install, update, and remove libraries
@@ -109,8 +113,9 @@ Every phase is divided into **four parts** so work can be tracked in smaller, re
 - [ ] Track library versions and project requirements
 
 #### Part 4 — Project configuration and offline readiness
-- [ ] Add project-specific board and build settings
-- [ ] Show storage use, download sizes, and offline availability
+- [ ] Add project-specific board and build settings, including a pinned core version
+- [ ] Show storage use, download sizes, and offline availability for each core version
+- [ ] Keep projects buildable with their selected core version after newer versions are installed
 - [ ] Test repeatable builds with explicitly selected core and library versions
 
 **Exit criteria:** users can configure a supported board and required libraries repeatably, without hidden or ambiguous build settings.
@@ -194,6 +199,7 @@ Every phase is divided into **four parts** so work can be tracked in smaller, re
 - **USB reality:** firmware cannot replace the electrical/interface requirements of USB, UART, or a board's bootloader. Upload support depends on the board and physical connection.
 - **Draft recovery:** unsaved source is stored locally in app-private preferences and restored on a fresh launch after process death; successfully opening or saving a sketch clears the recovery draft. Confirming discard on exit also clears it, so an intentionally discarded sketch is not restored on the next launch.
 - **Honest status:** distinguish editor checks, successful compilation, and successful hardware upload as three separate outcomes.
+- **Core-version selection:** users must be able to choose an exact Arduino platform/core version, install more than one version when storage permits, and pin a project to its chosen version. Updating a platform must not silently change the version used by an existing project.
 - **Reproducibility:** record toolchain/core versions, test known examples, and keep CI as the first check for each change.
 
 ## License
