@@ -29,13 +29,14 @@ public final class ArduinoCoreInventory {
         Properties p=read(); int n;
         try { n=Integer.parseInt(p.getProperty("count","0")); } catch(NumberFormatException e) { throw new IOException("Invalid core inventory count.",e); }
         if(n<0 || n>2000) throw new IOException("Core inventory count exceeds limit.");
-        List<Entry> out=new ArrayList<>();
+        List<Entry> out=new ArrayList<>(); Set<String> seenKeys=new HashSet<>();
         for(int i=0;i<n;i++) {
             String k="e."+i+".";
             String id=dec(req(p,k+"id")), ver=dec(req(p,k+"version")), arch=dec(req(p,k+"arch"));
             String dir=dec(req(p,k+"dir")), hash=req(p,k+"sha").toLowerCase(Locale.ROOT), en=req(p,k+"enabled");
             if(!en.equals("true")&&!en.equals("false")) throw new IOException("Invalid enabled flag.");
             identity(id,ver,arch);
+            if(!seenKeys.add(id+"@"+ver)) throw new IOException("Duplicate core package/version in inventory.");
             if(!hash.matches("[0-9a-f]{64}")) throw new IOException("Invalid core archive SHA-256.");
             List<String> boards=decodeBoards(req(p,k+"boards"));
             File f=inside(dir);
