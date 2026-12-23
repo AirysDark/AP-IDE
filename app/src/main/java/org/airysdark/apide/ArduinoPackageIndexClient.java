@@ -19,6 +19,34 @@ public final class ArduinoPackageIndexClient {
 
     private ArduinoPackageIndexClient() { }
 
+    /** Fetches one validated-size JSON index for cross-index catalogue merging. */
+    public static String fetchIndexJson(String address) throws IOException, JSONException {
+        HttpURLConnection connection = null;
+        try {
+            connection = (HttpURLConnection) new URL(address).openConnection();
+            connection.setRequestMethod("GET");
+            connection.setConnectTimeout(CONNECT_TIMEOUT_MS);
+            connection.setReadTimeout(READ_TIMEOUT_MS);
+            connection.setInstanceFollowRedirects(true);
+            connection.setRequestProperty("Accept", "application/json");
+            connection.setRequestProperty("User-Agent", "AP-IDE");
+            int status = connection.getResponseCode();
+            if (status < 200 || status >= 300) throw new IOException("HTTP " + status);
+            String body;
+            try (InputStream input = connection.getInputStream()) {
+                body = readLimited(input);
+            }
+            JSONObject root = new JSONObject(body);
+            JSONArray packages = root.optJSONArray("packages");
+            if (packages == null || packages.length() == 0) {
+                throw new JSONException("Missing or empty 'packages' array");
+            }
+            return body;
+        } finally {
+            if (connection != null) connection.disconnect();
+        }
+    }
+
     public static String fetchAndSummarize(String address) throws IOException, JSONException {
         HttpURLConnection connection = null;
         try {
