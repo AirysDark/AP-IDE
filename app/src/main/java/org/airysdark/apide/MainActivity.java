@@ -50,6 +50,8 @@ public final class MainActivity extends Activity {
     private int activeTabIndex = -1;
     private static final class FileTab {
         String name, source, uri; boolean dirty;
+        final java.util.ArrayList<String> undoHistory = new java.util.ArrayList<>();
+        final java.util.ArrayList<String> redoHistory = new java.util.ArrayList<>();
         FileTab(String n, String s, String u, boolean d) { name=n; source=s; uri=u; dirty=d; }
     }
     private boolean dirty = false;
@@ -232,7 +234,17 @@ public final class MainActivity extends Activity {
         renderTabs();
 
         sketchEditor.addTextChangedListener(new TextWatcher() {
-            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) { }
+            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {
+                if (suppressDirtyTracking || s == null) return;
+                FileTab tab = getActiveTab();
+                if (tab == null) return;
+                if (tab.undoHistory.isEmpty()
+                        || !tab.undoHistory.get(tab.undoHistory.size() - 1).equals(s.toString())) {
+                    tab.undoHistory.add(s.toString());
+                    if (tab.undoHistory.size() > 100) tab.undoHistory.remove(0);
+                }
+                tab.redoHistory.clear();
+            }
             @Override public void onTextChanged(CharSequence s, int start, int before, int count) {
                 updateLineNumbers();
                 if (!suppressDirtyTracking) {
@@ -1002,8 +1014,10 @@ public final class MainActivity extends Activity {
                     promptRenameSketch();
                     return true;
                 case 114:
+                    applyEditorHistory(true);
+                    return true;
                 case 115:
-                    showPlannedFeature(item.getTitle().toString(), "Undo/redo history is not implemented yet. Source editing and draft recovery remain available.");
+                    applyEditorHistory(false);
                     return true;
                 case 116:
                     showSearchReplaceDialog();
@@ -1321,6 +1335,42 @@ public final class MainActivity extends Activity {
                 } catch (Exception e) { status.setText("Could not delete file: " + (e.getMessage()==null ? "storage provider refused" : e.getMessage())); }
             }).show();
     }
+    private FileTab getActiveTab() {
+        return activeTabIndex >= 0 && activeTabIndex < openTabs.size()
+                ? openTabs.get(activeTabIndex) : null;
+    }
+
+    /** Applies per-tab editor history. History is session-local; source and draft remain persisted. */
+    private void applyEditorHistory(boolean undo) {
+        FileTab tab = getActiveTab();
+        if (tab == null) return;
+        java.util.ArrayList<String> from = undo ? tab.undoHistory : tab.redoHistory;
+        java.util.ArrayList<String> to = undo ? tab.redoHistory : tab.undoHistory;
+        if (from.isEmpty()) {
+            status.setText(undo ? "Nothing to undo in this tab." : "Nothing to redo in this tab.");
+            return;
+        }
+        to.add(sketchEditor.getText().toString());
+        if (to.size() > 100) to.remove(0);
+        String next = from.remove(from.size() - 1);
+        suppressDirtyTracking = true;
+        try {
+            sketchEditor.setText(next);
+            sketchEditor.setSelection(sketchEditor.length());
+        } finally {
+            suppressDirtyTracking = false;
+        }
+        dirty = true;
+        tab.source = next;
+        tab.dirty = true;
+        updateFileName();
+        updateLineNumbers();
+        applySyntaxHighlighting(sketchEditor.getText());
+        persistRecoveryDraft();
+        persistOpenTabs();
+        status.setText(undo ? "Undo applied." : "Redo applied.");
+    }
+
     private void showSearchReplaceDialog() {
         LinearLayout panel = new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);

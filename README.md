@@ -393,7 +393,7 @@ Every push to `main` triggers the **Build AP-IDE APK** GitHub Actions workflow. 
 - **File → New** creates a companion source/header file in the selected sketch folder and opens it as a tab.
 - **File → Rename** renames the selected saved file through Android’s document provider, preserving the entered extension. For an unsaved tab, it renames the tab until the file is saved.
 - **File → Remove** asks for confirmation and deletes the selected saved file from its storage provider; this is different from clearing the editor buffer.
-- Rename and delete depend on the selected Android storage provider supporting those operations. Open-tab session state is saved locally and restored on a normal app restart or Activity recreation. A newer Android instance-state or crash-recovery draft is merged into the active tab while preserving sibling tabs; restored document access still depends on Android storage-provider permissions.
+- Rename and delete depend on the selected Android storage provider supporting those operations. Open-tab session state is saved locally and restored on a normal app restart or Activity recreation. A newer Android instance-state or crash-recovery draft is merged into the active tab while preserving sibling tabs; restored document access still depends on Android storage-provider permissions. Undo and redo are implemented per open tab for the current editing session (up to 100 snapshots per direction); history itself is not yet persisted across process restarts.
 
 ### Tab persistence
 
