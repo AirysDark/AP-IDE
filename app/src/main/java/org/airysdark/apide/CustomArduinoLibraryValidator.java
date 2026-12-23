@@ -4,6 +4,7 @@ import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.nio.file.Files;
 
 /**
  * Read-only structural validation for an extracted Arduino library.
@@ -37,6 +38,9 @@ public final class CustomArduinoLibraryValidator {
     public static Report validate(File extractedDirectory) throws IOException {
         if (extractedDirectory == null || !extractedDirectory.isDirectory()) {
             throw new IOException("Extracted library directory is missing.");
+        }
+        if (Files.isSymbolicLink(extractedDirectory.toPath())) {
+            throw new IOException("Extracted library root must not be a symbolic link.");
         }
         File base = extractedDirectory.getCanonicalFile();
         List<File> candidates = new ArrayList<>();
@@ -79,6 +83,9 @@ public final class CustomArduinoLibraryValidator {
         File[] children = current.listFiles();
         if (children == null) throw new IOException("Cannot read library directory.");
         for (File child : children) {
+            if (Files.isSymbolicLink(child.toPath())) {
+                throw new IOException("Library contains a symbolic link.");
+            }
             File canonical = child.getCanonicalFile();
             String prefix = root.getPath() + File.separator;
             if (!canonical.getPath().startsWith(prefix)) {
