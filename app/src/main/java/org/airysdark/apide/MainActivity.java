@@ -595,7 +595,7 @@ public final class MainActivity extends Activity {
                 | android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE);
         StringBuilder existing = new StringBuilder();
         for (String url : BoardManagerUrlStore.load(this)) {
-            if (existing.length() > 0) existing.append('\\n');
+            if (existing.length() > 0) existing.append('\n');
             existing.append(url);
         }
         input.setText(existing.toString());
@@ -637,8 +637,8 @@ public final class MainActivity extends Activity {
             StringBuilder report = new StringBuilder();
             int successful = 0;
             for (String url : urls) {
-                if (report.length() > 0) report.append("\\n\\n");
-                report.append(url).append("\\n");
+                if (report.length() > 0) report.append("\n\n");
+                report.append(url).append("\n");
                 try {
                     report.append(ArduinoPackageIndexClient.fetchAndSummarize(url));
                     successful++;
