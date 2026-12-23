@@ -8,9 +8,7 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
-import java.nio.file.StandardCopyOption;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -96,14 +94,10 @@ public final class CustomPackageOwnershipManifestStore {
             if (Files.isSymbolicLink(absolute.toPath()) || absolute.exists()) {
                 throw new IOException("Ownership manifest appeared during write.");
             }
-            try {
-                Files.move(temporary.toPath(), absolute.toPath(), StandardCopyOption.ATOMIC_MOVE);
-            } catch (AtomicMoveNotSupportedException unsupported) {
-                if (absolute.exists() || Files.isSymbolicLink(absolute.toPath())) {
-                    throw new IOException("Ownership manifest appeared before finalization.");
-                }
-                Files.move(temporary.toPath(), absolute.toPath());
-            }
+            // Do not request ATOMIC_MOVE here: Java permits provider-specific replacement
+            // of an existing target when ATOMIC_MOVE is requested. The default move semantics
+            // fail if the target exists, preserving the manifest's create-once ownership rule.
+            Files.move(temporary.toPath(), absolute.toPath());
             moved = true;
         } finally {
             if (!moved) Files.deleteIfExists(temporary.toPath());

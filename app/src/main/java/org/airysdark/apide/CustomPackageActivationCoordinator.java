@@ -2,7 +2,6 @@ package org.airysdark.apide;
 
 import java.io.File;
 import java.io.IOException;
-import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.StandardCopyOption;
@@ -169,11 +168,9 @@ public final class CustomPackageActivationCoordinator {
                     if (temporary.length() != item.size || !item.sha256.equals(hash(temporary))) {
                         throw new IOException("Staged file changed while being installed: " + item.relativePath);
                     }
-                    try {
-                        Files.move(temporary.toPath(), item.target.toPath(), StandardCopyOption.ATOMIC_MOVE);
-                    } catch (AtomicMoveNotSupportedException unsupported) {
-                        Files.move(temporary.toPath(), item.target.toPath());
-                    }
+                    // A plain move fails when the target already exists. ATOMIC_MOVE may
+                    // replace an existing target on some providers, defeating no-overwrite safety.
+                    Files.move(temporary.toPath(), item.target.toPath());
                     moved = true;
                     createdFiles.add(item.target);
                 } finally {
