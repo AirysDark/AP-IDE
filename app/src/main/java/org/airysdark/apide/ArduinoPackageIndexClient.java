@@ -47,6 +47,8 @@ public final class ArduinoPackageIndexClient {
 
             int validPackages = 0;
             int platformCount = 0;
+            int platformsShown = 0;
+            final int maxPlatformsToShow = 80;
             StringBuilder summary = new StringBuilder();
             for (int i = 0; i < packages.length(); i++) {
                 JSONObject item = packages.optJSONObject(i);
@@ -54,26 +56,55 @@ public final class ArduinoPackageIndexClient {
                 String name = item.optString("name", "").trim();
                 if (name.isEmpty()) continue;
                 validPackages++;
-                if (summary.length() > 0) summary.append("\n");
+                if (summary.length() > 0) summary.append("\\n");
                 summary.append("• ").append(name);
                 String maintainer = item.optString("maintainer", "").trim();
                 if (!maintainer.isEmpty()) summary.append(" — ").append(maintainer);
 
                 JSONArray platforms = item.optJSONArray("platforms");
-                if (platforms != null) {
-                    platformCount += platforms.length();
-                    summary.append(" (").append(platforms.length()).append(" platform versions)");
-                } else {
+                if (platforms == null) {
                     summary.append(" (no platform list)");
+                    continue;
+                }
+                platformCount += platforms.length();
+                summary.append(" (").append(platforms.length()).append(" platform version(s))");
+                for (int j = 0; j < platforms.length(); j++) {
+                    if (platformsShown >= maxPlatformsToShow) continue;
+                    JSONObject platform = platforms.optJSONObject(j);
+                    if (platform == null) continue;
+                    String platformName = platform.optString("name", "").trim();
+                    String version = platform.optString("version", "").trim();
+                    String architecture = platform.optString("architecture", "").trim();
+                    summary.append("\\n    - ")
+                            .append(platformName.isEmpty() ? "(unnamed platform)" : platformName);
+                    if (!version.isEmpty()) summary.append(" · ").append(version);
+                    if (!architecture.isEmpty()) summary.append(" · ").append(architecture);
+                    JSONArray boards = platform.optJSONArray("boards");
+                    if (boards != null && boards.length() > 0) {
+                        summary.append("\\n      Boards: ");
+                        int shown = Math.min(boards.length(), 8);
+                        for (int k = 0; k < shown; k++) {
+                            JSONObject board = boards.optJSONObject(k);
+                            if (board == null) continue;
+                            if (k > 0) summary.append(", ");
+                            String boardName = board.optString("name", "").trim();
+                            summary.append(boardName.isEmpty() ? "(unnamed)" : boardName);
+                        }
+                        if (boards.length() > shown) summary.append(", …");
+                    }
+                    platformsShown++;
                 }
             }
             if (validPackages == 0) {
                 throw new JSONException("No valid packages found in 'packages' array");
             }
-            return "HTTP " + status + " · Valid index\n"
-                    + "Packages: " + validPackages + "\n"
-                    + "Platform versions listed: " + platformCount + "\n\n"
-                    + summary;
+            String suffix = platformCount > platformsShown
+                    ? "\\n\\nShowing " + platformsShown + " of " + platformCount + " platform versions."
+                    : "";
+            return "HTTP " + status + " · Valid index\\n"
+                    + "Packages: " + validPackages + "\\n"
+                    + "Platform versions listed: " + platformCount + "\\n\\n"
+                    + summary + suffix;
         } finally {
             if (connection != null) connection.disconnect();
         }
