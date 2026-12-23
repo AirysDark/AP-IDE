@@ -668,38 +668,223 @@ public final class MainActivity extends Activity {
 
     private void showOverflowMenu(Button anchor) {
         android.widget.PopupMenu menu = new android.widget.PopupMenu(this, anchor);
-        menu.getMenu().add(0, 1, 1, "New sketch");
-        menu.getMenu().add(0, 2, 2, "Open sketch");
-        menu.getMenu().add(0, 3, 3, "Save sketch");
-        menu.getMenu().add(0, 4, 4, "Match brace");
-        menu.getMenu().add(0, 5, 5, "Check sketch");
-        menu.getMenu().add(0, 6, 6, "Execution mode");
-        menu.getMenu().add(0, 7, 7, "Test root authorization");
-        menu.getMenu().add(0, 8, 8, "Board Manager URLs");
-        menu.getMenu().add(0, 9, 9, "Refresh package indexes");
-        menu.getMenu().add(0, 10, 10, "Permissions & first-run setup");
-        menu.getMenu().add(0, 11, 11, "Go to line");
+        android.view.Menu rootMenu = menu.getMenu();
+
+        android.view.SubMenu sketch = rootMenu.addSubMenu("Sketch");
+        sketch.add(0, 101, 1, "New");
+        android.view.SubMenu open = sketch.addSubMenu(0, 102, 2, "Open");
+        open.add(0, 103, 1, "Device (Local Storage)");
+        open.add(0, 104, 2, "Sketchbook");
+        open.add(0, 105, 3, "Examples (Built-in & Library)");
+        open.add(0, 106, 4, "Dropbox / Google Drive");
+        sketch.add(0, 107, 3, "Save");
+        sketch.add(0, 108, 4, "Save As");
+        sketch.add(0, 109, 5, "Close");
+        sketch.add(0, 110, 6, "Delete");
+
+        android.view.SubMenu file = rootMenu.addSubMenu("File");
+        file.add(0, 111, 1, "New");
+        file.add(0, 112, 2, "Rename");
+        file.add(0, 113, 3, "Remove");
+
+        android.view.SubMenu edit = rootMenu.addSubMenu("Edit");
+        edit.add(0, 114, 1, "Undo");
+        edit.add(0, 115, 2, "Redo");
+        edit.add(0, 116, 3, "Search and replace");
+        edit.add(0, 117, 4, "Select all");
+        edit.add(0, 118, 5, "Cut");
+        edit.add(0, 119, 6, "Copy");
+        edit.add(0, 120, 7, "Paste");
+        edit.add(0, 121, 8, "Comment / Uncomment");
+        edit.add(0, 122, 9, "Indent / Auto-Format");
+        edit.add(0, 123, 10, "Match brace");
+        edit.add(0, 124, 11, "Go to line");
+
+        android.view.SubMenu actions = rootMenu.addSubMenu("Actions");
+        actions.add(0, 125, 1, "Verify / Compile");
+        actions.add(0, 126, 2, "Clear compile cache");
+        actions.add(0, 127, 3, "Upload (USB OTG / Precompiled)");
+        actions.add(0, 128, 4, "Upload using Programmer");
+        actions.add(0, 129, 5, "Burn Bootloader");
+        actions.add(0, 130, 6, "Simulate (supported boards)");
+        actions.add(0, 131, 7, "Code Complete");
+
+        android.view.SubMenu tools = rootMenu.addSubMenu("Tools");
+        tools.add(0, 132, 1, "Monitor (Serial Monitor)");
+        tools.add(0, 133, 2, "Serial Plotter");
+        tools.add(0, 134, 3, "Circuit Editor (Arduino Uno)");
+
+        android.view.SubMenu ai = rootMenu.addSubMenu("AI");
+        ai.add(0, 135, 1, "Explain the selection");
+        ai.add(0, 136, 2, "Explain the line");
+        ai.add(0, 137, 3, "Explain the code block");
+        ai.add(0, 138, 4, "Explain the function");
+        ai.add(0, 139, 5, "Analyze the output");
+
+        android.view.SubMenu settings = rootMenu.addSubMenu("Settings");
+        settings.add(0, 140, 1, "Board Type");
+        settings.add(0, 141, 2, "Manage SDKs / Cores");
+        settings.add(0, 142, 3, "Editor Settings");
+        settings.add(0, 143, 4, "Uploader / Compiler Settings");
+        settings.add(0, 144, 5, "Execution mode");
+        settings.add(0, 145, 6, "Test root authorization");
+        settings.add(0, 146, 7, "Permissions & first-run setup");
+
+        android.view.SubMenu libraries = rootMenu.addSubMenu("Libraries");
+        libraries.add(0, 147, 1, "Manage Libraries");
+        libraries.add(0, 148, 2, "Add .ZIP Library");
+        libraries.add(0, 149, 3, "Installed / Available Libraries");
+
+        android.view.SubMenu misc = rootMenu.addSubMenu("Misc");
+        misc.add(0, 150, 1, "Troubleshooting / FAQ");
+        misc.add(0, 151, 2, "USB OTG Guide");
+        misc.add(0, 152, 3, "Share / Export Sketch");
+        misc.add(0, 153, 4, "Exit");
+
+        android.view.SubMenu help = rootMenu.addSubMenu("Help");
+        help.add(0, 154, 1, "Onboarding");
+        help.add(0, 155, 2, "Application blog");
+        help.add(0, 156, 3, "Privacy Policy");
+        help.add(0, 157, 4, "Troubleshooting");
+        help.add(0, 158, 5, "Report the issue");
+
         menu.setOnMenuItemClickListener(item -> {
             switch (item.getItemId()) {
-                case 1:
+                case 101:
+                case 111:
                     confirmDiscardIfNeeded(this::promptNewSketch);
                     return true;
-                case 2:
+                case 102:
+                case 103:
+                case 104:
                     confirmDiscardIfNeeded(this::openSketchPicker);
                     return true;
-                case 3:
+                case 105:
+                    showPlannedFeature("Examples", "Built-in and library example browsing is planned. It will be available when example catalogues are integrated.");
+                    return true;
+                case 106:
+                    showPlannedFeature("Cloud storage", "Dropbox and Google Drive require a supported cloud document provider or connector. For now, use Android's document picker and choose an available provider.");
+                    return true;
+                case 107:
+                case 108:
                     saveSketch();
                     return true;
-                case 4:
+                case 109:
+                    confirmDiscardIfNeeded(() -> {
+                        clearRecoveryDraft();
+                        dirty = false;
+                        currentFileName = "Untitled.ino";
+                        suppressDirtyTracking = true;
+                        sketchEditor.setText("");
+                        suppressDirtyTracking = false;
+                        updateFileName();
+                        updateLineNumbers();
+                        status.setText("Sketch closed.");
+                    });
+                    return true;
+                case 110:
+                case 113:
+                    confirmDiscardIfNeeded(() -> {
+                        new AlertDialog.Builder(this)
+                                .setTitle("Remove current sketch?")
+                                .setMessage("This clears the sketch from the editor and recovery draft. It does not delete a file already saved on your device.")
+                                .setNegativeButton("Cancel", (d, w) -> { })
+                                .setPositiveButton("Remove", (d, w) -> {
+                                    clearRecoveryDraft();
+                                    dirty = false;
+                                    currentFileName = "Untitled.ino";
+                                    suppressDirtyTracking = true;
+                                    sketchEditor.setText("");
+                                    suppressDirtyTracking = false;
+                                    updateFileName();
+                                    updateLineNumbers();
+                                    status.setText("Sketch removed from the editor; saved files were not deleted.");
+                                })
+                                .show();
+                    });
+                    return true;
+                case 112:
+                    promptRenameSketch();
+                    return true;
+                case 114:
+                case 115:
+                    showPlannedFeature(item.getTitle().toString(), "Undo/redo history is not implemented yet. Source editing and draft recovery remain available.");
+                    return true;
+                case 116:
+                    showSearchReplaceDialog();
+                    return true;
+                case 117:
+                    sketchEditor.selectAll();
+                    return true;
+                case 118:
+                    sketchEditor.cut();
+                    return true;
+                case 119:
+                    sketchEditor.copy();
+                    return true;
+                case 120:
+                    sketchEditor.paste();
+                    return true;
+                case 121:
+                    toggleLineComment();
+                    return true;
+                case 122:
+                    showPlannedFeature("Indent / Auto-Format", "Automatic indentation currently applies after opening braces. Full Arduino/C++ formatting is not integrated yet.");
+                    return true;
+                case 123:
                     findMatchingBrace();
                     return true;
-                case 5:
-                    checkSketch();
+                case 124:
+                    showGoToLineDialog();
                     return true;
-                case 6:
+                case 125:
+                    checkSketch();
+                    onCompileButton();
+                    return true;
+                case 126:
+                    showPlannedFeature("Clear compile cache", "Compile caching will be available after the compiler and build-job pipeline are integrated.");
+                    return true;
+                case 127:
+                case 128:
+                case 129:
+                    onFlashButton();
+                    return true;
+                case 130:
+                    showPlannedFeature("Simulation", "Simulation is planned for supported board profiles. No simulator is integrated in this build.");
+                    return true;
+                case 131:
+                    showPlannedFeature("Code Complete", "Code completion is planned; symbol indexing and Arduino API suggestions are not available yet.");
+                    return true;
+                case 132:
+                    onSerialMonitorButton();
+                    return true;
+                case 133:
+                    showPlannedFeature("Serial Plotter", "The plotter needs a working serial connection and numeric stream parser; neither is integrated yet.");
+                    return true;
+                case 134:
+                    showPlannedFeature("Circuit Editor", "The circuit editor is planned for supported board profiles, initially targeting Arduino Uno. It is not implemented yet.");
+                    return true;
+                case 135:
+                case 136:
+                case 137:
+                case 138:
+                case 139:
+                    explainEditorContext(item.getItemId());
+                    return true;
+                case 140:
+                    showPlannedFeature("Board Type", "Board profiles are not selectable yet. Board Manager URL and package-index tools are available under Settings → Manage SDKs / Cores.");
+                    return true;
+                case 141:
+                    showBoardManagerUrls();
+                    return true;
+                case 142:
+                case 143:
+                    showPlannedFeature(item.getTitle().toString(), "These settings panels are planned. Editor preferences and compiler/uploader configuration are not fully implemented yet.");
+                    return true;
+                case 144:
                     showExecutionModeDialog();
                     return true;
-                case 7:
+                case 145:
                     if (activeRootCheck != null) {
                         activeRootCheck.cancel();
                     } else {
@@ -707,24 +892,190 @@ public final class MainActivity extends Activity {
                         testRootAuthorization(rootAction);
                     }
                     return true;
-                case 8:
-                    showBoardManagerUrls();
-                    return true;
-                case 9:
-                    Button refreshAction = new Button(this);
-                    refreshPackageIndexes(refreshAction);
-                    return true;
-                case 10:
+                case 146:
                     showFirstRunSetup();
                     return true;
-                case 11:
-                    showGoToLineDialog();
+                case 147:
+                case 148:
+                case 149:
+                    showPlannedFeature("Libraries", "Library search, installation, ZIP import, dependency resolution, and installed/available lists are planned but not implemented yet.");
+                    return true;
+                case 150:
+                case 157:
+                    showPlannedFeature("Troubleshooting", "Troubleshooting documentation is being developed. Check the AP-IDE README for current build and feature status.");
+                    return true;
+                case 151:
+                    showPlannedFeature("USB OTG Guide", "USB/OTG guidance will be added with device discovery and upload support. USB serial is not implemented yet.");
+                    return true;
+                case 152:
+                    shareSketch();
+                    return true;
+                case 153:
+                    onBackPressed();
+                    return true;
+                case 154:
+                    showFirstRunSetup();
+                    return true;
+                case 155:
+                case 156:
+                case 158:
+                    showPlannedFeature(item.getTitle().toString(), "This help destination is not connected yet. It is listed here as part of the planned menu structure.");
                     return true;
                 default:
                     return false;
             }
         });
         menu.show();
+    }
+
+    private void showPlannedFeature(String title, String message) {
+        new AlertDialog.Builder(this)
+                .setTitle(title)
+                .setMessage(message)
+                .setPositiveButton("OK", (d, w) -> { })
+                .show();
+    }
+
+    private void promptRenameSketch() {
+        EditText nameInput = new EditText(this);
+        nameInput.setSingleLine(true);
+        String existing = currentFileName == null ? "Untitled.ino" : currentFileName;
+        if (existing.toLowerCase(java.util.Locale.ROOT).endsWith(".ino")) {
+            existing = existing.substring(0, existing.length() - 4);
+        }
+        nameInput.setText(existing);
+        nameInput.setSelection(nameInput.getText().length());
+        new AlertDialog.Builder(this)
+                .setTitle("Rename current sketch")
+                .setMessage("Changes the editor's suggested filename only. It does not rename an already-saved file on disk.")
+                .setView(nameInput)
+                .setNegativeButton("Cancel", (d, w) -> { })
+                .setPositiveButton("Rename", (d, w) -> {
+                    String name = nameInput.getText().toString().trim()
+                            .replaceAll("[^A-Za-z0-9_-]", "_");
+                    if (name.isEmpty()) name = "sketch";
+                    currentFileName = name + ".ino";
+                    updateFileName();
+                    status.setText("Suggested filename changed to " + currentFileName + ". Save As to create a file with this name.");
+                })
+                .show();
+    }
+
+    private void showSearchReplaceDialog() {
+        LinearLayout panel = new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        EditText search = new EditText(this);
+        search.setSingleLine(true);
+        search.setHint("Find text");
+        EditText replace = new EditText(this);
+        replace.setSingleLine(true);
+        replace.setHint("Replace with");
+        panel.addView(search);
+        panel.addView(replace);
+        new AlertDialog.Builder(this)
+                .setTitle("Search and replace")
+                .setView(panel)
+                .setNegativeButton("Cancel", (d, w) -> { })
+                .setPositiveButton("Replace all", (d, w) -> {
+                    String needle = search.getText().toString();
+                    if (needle.isEmpty()) {
+                        status.setText("Search cancelled: enter text to find.");
+                        return;
+                    }
+                    String source = sketchEditor.getText().toString();
+                    String result = source.replace(needle, replace.getText().toString());
+                    int changes = source.equals(result) ? 0 : 1;
+                    if (changes > 0) {
+                        sketchEditor.setText(result);
+                        dirty = true;
+                        updateFileName();
+                        persistRecoveryDraft();
+                        status.setText("Replaced matching text. Save to keep the changes.");
+                    } else {
+                        status.setText("No matching text found.");
+                    }
+                })
+                .show();
+    }
+
+    private void toggleLineComment() {
+        int start = sketchEditor.getSelectionStart();
+        int end = sketchEditor.getSelectionEnd();
+        if (start < 0 || end < 0 || start == end) {
+            showPlannedFeature("Comment / Uncomment", "Select one or more lines first. Automatic line-comment toggling is not implemented yet.");
+            return;
+        }
+        String source = sketchEditor.getText().toString();
+        int lineStart = source.lastIndexOf('\n', Math.max(0, start - 1)) + 1;
+        int lineEnd = source.indexOf('\n', end);
+        if (lineEnd < 0) lineEnd = source.length();
+        String block = source.substring(lineStart, lineEnd);
+        String[] lines = block.split("\\n", -1);
+        boolean uncomment = true;
+        for (String line : lines) {
+            if (!line.trim().isEmpty() && !line.trim().startsWith("//")) {
+                uncomment = false;
+                break;
+            }
+        }
+        StringBuilder changed = new StringBuilder();
+        for (String line : lines) {
+            if (line.trim().isEmpty()) {
+                changed.append(line);
+            } else if (uncomment) {
+                int p = 0;
+                while (p < line.length() && Character.isWhitespace(line.charAt(p))) p++;
+                changed.append(line, 0, p);
+                changed.append(line.substring(p).replaceFirst("^//\\s?", ""));
+            } else {
+                int p = 0;
+                while (p < line.length() && Character.isWhitespace(line.charAt(p))) p++;
+                changed.append(line, 0, p).append("// ").append(line.substring(p));
+            }
+            changed.append('\n');
+        }
+        if (lineEnd == source.length() && changed.length() > 0) changed.setLength(changed.length() - 1);
+        sketchEditor.getText().replace(lineStart, lineEnd, changed.toString());
+        status.setText(uncomment ? "Uncommented selected lines." : "Commented selected lines.");
+    }
+
+    private void explainEditorContext(int itemId) {
+        int start = sketchEditor.getSelectionStart();
+        int end = sketchEditor.getSelectionEnd();
+        String source = sketchEditor.getText().toString();
+        String context;
+        if (itemId == 135) {
+            if (start == end) {
+                showPlannedFeature("Explain the selection", "Select some code first. AI explanations require an AI provider integration, which is not connected yet.");
+                return;
+            }
+            context = source.substring(Math.min(start, end), Math.max(start, end));
+        } else if (itemId == 136) {
+            int cursor = Math.max(0, sketchEditor.getSelectionStart());
+            int lineStart = source.lastIndexOf('\n', Math.max(0, cursor - 1)) + 1;
+            int lineEnd = source.indexOf('\n', cursor);
+            if (lineEnd < 0) lineEnd = source.length();
+            context = source.substring(lineStart, lineEnd);
+        } else if (itemId == 138) {
+            context = "Function explanation requested. AI integration is not connected yet.\n\n" + source;
+        } else {
+            context = source;
+        }
+        showPlannedFeature("AI · " + (itemId == 135 ? "Explain selection" : itemId == 136 ? "Explain line" : itemId == 137 ? "Explain code block" : itemId == 138 ? "Explain function" : "Analyze output"),
+                "AI assistance is listed in the menu, but no AI provider is connected in this build. Context ready for future integration:\n\n"
+                        + (context.length() > 1800 ? context.substring(0, 1800) + "\n…(truncated)" : context));
+    }
+
+    private void shareSketch() {
+        Intent send = new Intent(Intent.ACTION_SEND);
+        send.setType("text/plain");
+        send.putExtra(Intent.EXTRA_SUBJECT, currentFileName);
+        send.putExtra(Intent.EXTRA_TEXT, sketchEditor.getText().toString());
+        try {
+            startActivity(Intent.createChooser(send, "Share / Export sketch"));
+        } catch (Exception e) {
+            status.setText("Could not open the Android share sheet: " + e.getMessage());
+        }
     }
 
     private void showFirstRunSetup() {
