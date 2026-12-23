@@ -14,7 +14,8 @@ public class ArduinoPlatformCatalogTest {
             + "\"platforms\":[{\"name\":\"Arduino AVR Boards\",\"version\":\"1.8.6\","
             + "\"architecture\":\"avr\",\"url\":\"https://downloads.example/avr.tar.bz2\","
             + "\"checksum\":\"SHA-256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\","
-            + "\"size\":123456,\"boards\":[{\"name\":\"Arduino Uno\"}]}]}]}";
+            + "\"size\":123456,\"boards\":[{\"name\":\"Arduino Uno\"}],"
+            + "\"toolsDependencies\":[{\"packager\":\"arduino\",\"name\":\"avr-gcc\",\"version\":\"7.3.0-atmel3.6.1-arduino7\"}]}]}]}";
 
     @Test
     public void parsesPlatformVersionAndBoardNames() throws Exception {
@@ -28,6 +29,10 @@ public class ArduinoPlatformCatalogTest {
         assertEquals("avr", platform.architecture);
         assertEquals(Collections.singletonList("Arduino Uno"), platform.boards);
         assertTrue(platform.selectionKey().contains("1.8.6"));
+        assertEquals(1, platform.toolDependencies.size());
+        assertEquals("arduino", platform.toolDependencies.get(0).packageId);
+        assertEquals("avr-gcc", platform.toolDependencies.get(0).name);
+        assertEquals("7.3.0-atmel3.6.1-arduino7", platform.toolDependencies.get(0).version);
     }
 
     @Test
