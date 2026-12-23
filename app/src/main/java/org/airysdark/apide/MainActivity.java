@@ -1219,15 +1219,60 @@ public final class MainActivity extends Activity {
     private void renderTabs() {
         if (tabStrip == null) return; tabStrip.removeAllViews();
         for (int i=0; i<openTabs.size(); i++) {
-            final int index=i; FileTab tab=openTabs.get(i); Button b=new Button(this);
-            b.setAllCaps(false); b.setText((i==activeTabIndex ? "● " : "") + tab.name + (tab.dirty ? " •" : ""));
-            b.setTextSize(12); b.setMinHeight(dp(36)); b.setPadding(dp(10),0,dp(10),0);
-            b.setOnClickListener(v -> { if (index != activeTabIndex) { syncActiveTab(); activateTab(index); status.setText("Opened tab " + currentFileName); } });
-            tabStrip.addView(b,new LinearLayout.LayoutParams(-2,dp(40)));
+            final int index=i; FileTab tab=openTabs.get(i);
+            LinearLayout tabItem = new LinearLayout(this);
+            tabItem.setOrientation(LinearLayout.HORIZONTAL);
+            tabItem.setGravity(Gravity.CENTER_VERTICAL);
+            Button select = new Button(this);
+            select.setAllCaps(false);
+            select.setText((i==activeTabIndex ? "● " : "") + tab.name + (tab.dirty ? " •" : ""));
+            select.setTextSize(12); select.setMinHeight(dp(36)); select.setPadding(dp(8),0,dp(8),0);
+            select.setOnClickListener(v -> { if (index != activeTabIndex) { syncActiveTab(); activateTab(index); status.setText("Opened tab " + currentFileName); } });
+            Button close = new Button(this);
+            close.setAllCaps(false); close.setText("×"); close.setTextSize(16); close.setMinHeight(dp(36));
+            close.setMinWidth(dp(32)); close.setPadding(0,0,0,0);
+            close.setContentDescription("Close " + tab.name);
+            close.setOnClickListener(v -> closeTab(index));
+            tabItem.addView(select, new LinearLayout.LayoutParams(-2, dp(40)));
+            tabItem.addView(close, new LinearLayout.LayoutParams(dp(32), dp(40)));
+            tabStrip.addView(tabItem, new LinearLayout.LayoutParams(-2, dp(40)));
         }
         persistOpenTabs();
     }
 
+    private void closeTab(int index) {
+        if (index < 0 || index >= openTabs.size()) return;
+        syncActiveTab();
+        FileTab closing = openTabs.get(index);
+        if (closing.dirty) {
+            new AlertDialog.Builder(this).setTitle("Close unsaved file?")
+                .setMessage(closing.name + " has unsaved changes. Close this tab and discard those edits? The saved file on disk will not be deleted.")
+                .setNegativeButton("Keep open", (d, w) -> { })
+                .setPositiveButton("Discard and close", (d, w) -> finishCloseTab(index)).show();
+        } else {
+            finishCloseTab(index);
+        }
+    }
+
+    private void finishCloseTab(int index) {
+        if (index < 0 || index >= openTabs.size()) return;
+        boolean closingActive = index == activeTabIndex;
+        openTabs.remove(index);
+        if (openTabs.isEmpty()) {
+            currentFileName = "Untitled.ino"; dirty = false; activeTabIndex = 0;
+            suppressDirtyTracking = true; sketchEditor.setText(""); suppressDirtyTracking = false;
+            openTabs.add(new FileTab(currentFileName, "", null, false));
+            getSharedPreferences(FILE_PREFS, MODE_PRIVATE).edit().remove(LAST_SAVE_URI).apply();
+        } else if (closingActive) {
+            activeTabIndex = -1;
+            activateTab(Math.min(index, openTabs.size() - 1));
+        } else {
+            if (index < activeTabIndex) activeTabIndex--;
+            persistOpenTabs(); renderTabs();
+        }
+        clearRecoveryDraft(); updateFileName(); updateLineNumbers(); renderTabs(); persistOpenTabs();
+        status.setText("Closed tab " + (index < openTabs.size() ? openTabs.get(index).name : "file"));
+    }
     private void renameCurrentFile(String newName) {
         syncActiveTab(); if (activeTabIndex < 0) return; FileTab tab=openTabs.get(activeTabIndex);
         if (tab.uri == null || tab.uri.isEmpty()) { tab.name=newName; currentFileName=newName; dirty=true; syncActiveTab(); updateFileName(); renderTabs(); status.setText("Renamed unsaved tab to " + newName); return; }
