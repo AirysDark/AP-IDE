@@ -21,5 +21,5 @@ android {
 }
 
 dependencies {
-    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'junit:junit:4.13.2'\n    // Use a real JSON implementation in local JVM tests; Android's android.jar JSON methods are stubs.\n    testImplementation 'org.json:json:20240303'
 }
