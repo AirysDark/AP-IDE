@@ -39,7 +39,6 @@ Every phase is divided into **four parts** so work can be tracked in smaller, re
 - [x] Basic sketch editing
 - [x] Keep the current sketch filename visible in the UI and indicate unsaved edits
 - [x] Add a line-number gutter synchronized with editor scrolling
-- [x] Add matching-brace navigation that ignores strings and comments
 - [ ] Improve editing/navigation
 
 #### Part 2 — File handling and recovery
