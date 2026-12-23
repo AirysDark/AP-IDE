@@ -400,3 +400,8 @@ Every push to `main` triggers the **Build AP-IDE APK** GitHub Actions workflow. 
 - Open file tabs, each tab’s source text, file URI, dirty indicator, cursor/selection range, and active-tab index are stored locally in app preferences so the editor can restore its session after a normal app restart.
 - Draft recovery remains a separate safety net for unsaved active edits. If stored tab data is malformed, AP-IDE discards the invalid tab snapshot rather than crashing.
 - Persisted document URIs still depend on Android storage-provider permissions remaining available; if access is revoked, the file may need to be reopened.
+
+
+### Editor history tests
+
+Undo/Redo state is handled by the unit-testable `EditorHistory` class. JVM tests cover undo/redo transitions, clearing redo after a new edit, the 100-snapshot bound, restoring persisted history, and missing history data. Run `./gradlew testDebugUnitTest` to execute the local unit tests.

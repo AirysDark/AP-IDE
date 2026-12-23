@@ -51,8 +51,7 @@ public final class MainActivity extends Activity {
     private static final class FileTab {
         String name, source, uri; boolean dirty;
         int selectionStart, selectionEnd;
-        final java.util.ArrayList<String> undoHistory = new java.util.ArrayList<>();
-        final java.util.ArrayList<String> redoHistory = new java.util.ArrayList<>();
+        final EditorHistory history = new EditorHistory();
         FileTab(String n, String s, String u, boolean d) { name=n; source=s; uri=u; dirty=d; }
     }
     private boolean dirty = false;
@@ -239,12 +238,7 @@ public final class MainActivity extends Activity {
                 if (suppressDirtyTracking || s == null) return;
                 FileTab tab = getActiveTab();
                 if (tab == null) return;
-                if (tab.undoHistory.isEmpty()
-                        || !tab.undoHistory.get(tab.undoHistory.size() - 1).equals(s.toString())) {
-                    tab.undoHistory.add(s.toString());
-                    if (tab.undoHistory.size() > 100) tab.undoHistory.remove(0);
-                }
-                tab.redoHistory.clear();
+                tab.history.recordBeforeEdit(s.toString());
             }
             @Override public void onTextChanged(CharSequence s, int start, int before, int count) {
                 updateLineNumbers();
@@ -1198,12 +1192,8 @@ public final class MainActivity extends Activity {
                 item.put("dirty", tab.dirty);
                 item.put("selectionStart", tab.selectionStart);
                 item.put("selectionEnd", tab.selectionEnd);
-                org.json.JSONArray undo = new org.json.JSONArray();
-                for (String snapshot : tab.undoHistory) undo.put(snapshot);
-                org.json.JSONArray redo = new org.json.JSONArray();
-                for (String snapshot : tab.redoHistory) redo.put(snapshot);
-                item.put("undoHistory", undo);
-                item.put("redoHistory", redo);
+                item.put("undoHistory", tab.history.toJsonArray(true));
+                item.put("redoHistory", tab.history.toJsonArray(false));
                 array.put(item);
             }
             getSharedPreferences(FILE_PREFS, MODE_PRIVATE).edit()
@@ -1230,8 +1220,7 @@ public final class MainActivity extends Activity {
                         item.optBoolean("dirty", false));
                 restored.selectionStart = Math.max(0, Math.min(item.optInt("selectionStart", restored.source.length()), restored.source.length()));
                 restored.selectionEnd = Math.max(0, Math.min(item.optInt("selectionEnd", restored.selectionStart), restored.source.length()));
-                restoreHistory(item.optJSONArray("undoHistory"), restored.undoHistory);
-                restoreHistory(item.optJSONArray("redoHistory"), restored.redoHistory);
+                restored.history.restore(item.optJSONArray("undoHistory"), item.optJSONArray("redoHistory"));
                 openTabs.add(restored);
             }
             if (!openTabs.isEmpty()) {
@@ -1241,15 +1230,6 @@ public final class MainActivity extends Activity {
             openTabs.clear();
             activeTabIndex = -1;
             prefs.edit().remove(OPEN_TABS_JSON).remove(ACTIVE_TAB_INDEX).apply();
-        }
-    }
-
-    private void restoreHistory(org.json.JSONArray saved, java.util.ArrayList<String> destination) {
-        if (saved == null) return;
-        int start = Math.max(0, saved.length() - 100);
-        for (int i = start; i < saved.length(); i++) {
-            String snapshot = saved.optString(i, null);
-            if (snapshot != null) destination.add(snapshot);
         }
     }
 
@@ -1381,15 +1361,11 @@ public final class MainActivity extends Activity {
     private void applyEditorHistory(boolean undo) {
         FileTab tab = getActiveTab();
         if (tab == null) return;
-        java.util.ArrayList<String> from = undo ? tab.undoHistory : tab.redoHistory;
-        java.util.ArrayList<String> to = undo ? tab.redoHistory : tab.undoHistory;
-        if (from.isEmpty()) {
+        if (!tab.history.canApply(undo)) {
             status.setText(undo ? "Nothing to undo in this tab." : "Nothing to redo in this tab.");
             return;
         }
-        to.add(sketchEditor.getText().toString());
-        if (to.size() > 100) to.remove(0);
-        String next = from.remove(from.size() - 1);
+        String next = tab.history.apply(undo, sketchEditor.getText().toString());
         suppressDirtyTracking = true;
         try {
             sketchEditor.setText(next);
