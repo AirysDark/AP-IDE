@@ -12,40 +12,44 @@ public class CustomPackageInstallRecoveryAdvisorTest {
     @Test public void reportsNoTransactionWithoutMutation() throws Exception {
         File root = Files.createTempDirectory("apide-recovery-none-").toFile();
         try {
-            CustomPackageInstallJournal journal = new CustomPackageInstallJournal(new File(root, "journal.properties"));
+            File journalFile = new File(root, "journal.properties");
             CustomPackageInstallRecoveryAdvisor.Assessment result =
-                    CustomPackageInstallRecoveryAdvisor.inspect(journal);
+                    CustomPackageInstallRecoveryAdvisor.inspect(new CustomPackageInstallJournal(journalFile));
             assertEquals(CustomPackageInstallRecoveryAdvisor.Status.NO_PENDING_TRANSACTION, result.status);
             assertFalse(result.requiresUserDecision());
-            assertFalse(new File(root, "journal.properties").exists());
+            assertFalse(journalFile.exists());
         } finally { deleteTree(root); }
     }
 
     @Test public void identifiesPartialActivationWithoutChangingJournalOrFiles() throws Exception {
-        File root = Files.createTempDirectory("apide-recovery-partial-").toFile();
+        Fixture f = new Fixture();
         try {
-            File staging = new File(root, "staging");
-            File destination = new File(root, "installed");
-            assertTrue(staging.mkdir());
-            assertTrue(destination.mkdir());
-            File sentinel = new File(destination, "keep.txt");
+            File sentinel = new File(f.destination, "keep.txt");
+            assertTrue(f.destination.mkdir());
             Files.write(sentinel.toPath(), "keep".getBytes("UTF-8"));
-            CustomPackageInstallJournal journal = new CustomPackageInstallJournal(new File(root, "journal.properties"));
-            journal.begin("example", "1.0", staging, destination);
-            journal.advance(CustomPackageInstallJournal.Stage.STAGED);
-            journal.advance(CustomPackageInstallJournal.Stage.VALIDATED);
-            journal.advance(CustomPackageInstallJournal.Stage.EXTRACTED);
-            journal.advance(CustomPackageInstallJournal.Stage.ACTIVATION_STARTED);
+            f.advanceTo(CustomPackageInstallJournal.Stage.ACTIVATION_STARTED);
 
             CustomPackageInstallRecoveryAdvisor.Assessment result =
-                    CustomPackageInstallRecoveryAdvisor.inspect(journal);
+                    CustomPackageInstallRecoveryAdvisor.inspect(f.journal);
             assertEquals(CustomPackageInstallRecoveryAdvisor.Status.ACTIVATION_MAY_BE_PARTIAL, result.status);
             assertTrue(result.requiresUserDecision());
             assertTrue(result.stagingExists);
             assertTrue(result.destinationExists);
             assertEquals("keep", new String(Files.readAllBytes(sentinel.toPath()), "UTF-8"));
-            assertEquals(CustomPackageInstallJournal.Stage.ACTIVATION_STARTED, journal.read().stage);
-        } finally { deleteTree(root); }
+            assertEquals(CustomPackageInstallJournal.Stage.ACTIVATION_STARTED, f.journal.read().stage);
+        } finally { f.delete(); }
+    }
+
+    @Test public void identifiesCommittedTransactionAsNeedingVerification() throws Exception {
+        Fixture f = new Fixture();
+        try {
+            f.advanceTo(CustomPackageInstallJournal.Stage.COMMITTED);
+            CustomPackageInstallRecoveryAdvisor.Assessment result =
+                    CustomPackageInstallRecoveryAdvisor.inspect(f.journal);
+            assertEquals(CustomPackageInstallRecoveryAdvisor.Status.COMMITTED_NEEDS_VERIFICATION, result.status);
+            assertTrue(result.requiresUserDecision());
+            assertTrue(result.explanation.contains("Verify"));
+        } finally { f.delete(); }
     }
 
     @Test public void refusesOverlappingJournalPaths() throws Exception {
@@ -62,6 +66,47 @@ public class CustomPackageInstallRecoveryAdvisorTest {
             assertTrue(result.requiresUserDecision());
             assertTrue(staging.isDirectory());
         } finally { deleteTree(root); }
+    }
+
+    @Test public void reportsMalformedJournalWithoutChangingIt() throws Exception {
+        File root = Files.createTempDirectory("apide-recovery-bad-journal-").toFile();
+        try {
+            File journalFile = new File(root, "journal.properties");
+            Files.write(journalFile.toPath(), "formatVersion=bad\n".getBytes("UTF-8"));
+            byte[] before = Files.readAllBytes(journalFile.toPath());
+            CustomPackageInstallRecoveryAdvisor.Assessment result =
+                    CustomPackageInstallRecoveryAdvisor.inspect(new CustomPackageInstallJournal(journalFile));
+            assertEquals(CustomPackageInstallRecoveryAdvisor.Status.INVALID_JOURNAL_OR_PATHS, result.status);
+            assertArrayEquals(before, Files.readAllBytes(journalFile.toPath()));
+        } finally { deleteTree(root); }
+    }
+
+    private static final class Fixture {
+        final File root;
+        final File staging;
+        final File destination;
+        final CustomPackageInstallJournal journal;
+        Fixture() throws Exception {
+            root = Files.createTempDirectory("apide-recovery-").toFile();
+            staging = new File(root, "staging");
+            destination = new File(root, "installed");
+            assertTrue(staging.mkdir());
+            journal = new CustomPackageInstallJournal(new File(root, "journal.properties"));
+            journal.begin("example", "1.0", staging, destination);
+        }
+        void advanceTo(CustomPackageInstallJournal.Stage stage) throws Exception {
+            if (stage.ordinal() >= CustomPackageInstallJournal.Stage.STAGED.ordinal())
+                journal.advance(CustomPackageInstallJournal.Stage.STAGED);
+            if (stage.ordinal() >= CustomPackageInstallJournal.Stage.VALIDATED.ordinal())
+                journal.advance(CustomPackageInstallJournal.Stage.VALIDATED);
+            if (stage.ordinal() >= CustomPackageInstallJournal.Stage.EXTRACTED.ordinal())
+                journal.advance(CustomPackageInstallJournal.Stage.EXTRACTED);
+            if (stage.ordinal() >= CustomPackageInstallJournal.Stage.ACTIVATION_STARTED.ordinal())
+                journal.advance(CustomPackageInstallJournal.Stage.ACTIVATION_STARTED);
+            if (stage == CustomPackageInstallJournal.Stage.COMMITTED)
+                journal.advance(CustomPackageInstallJournal.Stage.COMMITTED);
+        }
+        void delete() throws IOException { deleteTree(root); }
     }
 
     private static void deleteTree(File file) throws IOException {
