@@ -368,3 +368,20 @@ AP-IDE must remain usable on ordinary, non-rooted Android devices while offering
 ## License
 
 License to be selected before public distribution. Review the licenses of all bundled toolchains and libraries before redistributing them.
+
+
+## Current editor toolbar
+
+The editor toolbar provides these actions:
+
+- **Save** — saves the current sketch to its existing location; an unsaved sketch uses the app's save flow to choose a location and filename.
+- **Compile** — reserved for sketch compilation; the real Arduino compiler integration is still in development.
+- **Flash** — reserved for uploading compiled firmware to a board; hardware upload integration is still in development.
+- **Serial Monitor** — reserved for serial communication; the full serial connection workflow is still in development.
+- **Main menu** — contains sketch, editing, tools, board/core configuration, and other app options.
+
+The Save button is immediately to the left of Compile. The mistakenly added **Dave** toolbar button has been removed; no Dave button is part of the intended toolbar.
+
+## Build status
+
+Every push to `main` triggers the **Build AP-IDE APK** GitHub Actions workflow. Check the [latest workflow runs](https://github.com/AirysDark/AP-IDE/actions/workflows/build-apk.yml) for the current build result and APK artifact. A commit is not considered build-verified until its own workflow run succeeds.
