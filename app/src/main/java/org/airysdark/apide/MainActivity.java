@@ -1434,6 +1434,9 @@ public final class MainActivity extends Activity {
         Button state = new Button(this);
         state.setText("Selected core / installation state");
         panel.addView(state, new LinearLayout.LayoutParams(-1, -2));
+        Button compatibility = new Button(this);
+        compatibility.setText("Local toolchain compatibility");
+        panel.addView(compatibility, new LinearLayout.LayoutParams(-1, -2));
         AlertDialog dialog = new AlertDialog.Builder(this)
                 .setTitle("Manage SDKs / Cores")
                 .setView(panel)
@@ -1448,7 +1451,28 @@ public final class MainActivity extends Activity {
             refreshPackageIndexes(refresh);
         });
         state.setOnClickListener(v -> showSelectedPlatformState());
+        compatibility.setOnClickListener(v -> showLocalToolchainCompatibility());
         dialog.show();
+    }
+
+    private void showLocalToolchainCompatibility() {
+        String abi = "unknown";
+        String[] supportedAbis = android.os.Build.SUPPORTED_ABIS;
+        if (supportedAbis != null && supportedAbis.length > 0) abi = supportedAbis[0];
+        android.content.SharedPreferences prefs = getSharedPreferences("ap_ide_sdk_selection", MODE_PRIVATE);
+        String selected = prefs.getString("platform_name", "");
+        String version = prefs.getString("platform_version", "");
+        String detail = "Device ABI: " + abi
+                + "\\nSelected core: " + (selected.isEmpty() ? "none" : selected + " " + version)
+                + "\\n\\n" + ArduinoToolchainHostSupport.compatibilityMessage("aarch64-linux-gnu", abi)
+                + "\\n\\nAP-IDE has not installed or inspected any compiler/tool archives. "
+                + "This check is intentionally conservative: the package host label alone is not enough "
+                + "to establish that a compiler can run on Android. Core installation and compilation remain disabled.";
+        new AlertDialog.Builder(this)
+                .setTitle("Local toolchain compatibility")
+                .setMessage(detail)
+                .setPositiveButton("OK", (d, w) -> { })
+                .show();
     }
 
     private void showSelectedPlatformState() {
