@@ -5,6 +5,8 @@ import org.junit.Test;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
+import java.io.FileOutputStream;
+import java.util.Properties;
 
 import static org.junit.Assert.*;
 
@@ -57,13 +59,25 @@ public class CustomPackageInstallRecoveryAdvisorTest {
             File staging = new File(root, "tree");
             File destination = new File(staging, "installed");
             assertTrue(staging.mkdir());
-            CustomPackageInstallJournal journal = new CustomPackageInstallJournal(new File(root, "journal.properties"));
-            journal.begin("example", "1.0", staging, destination);
+            File journalFile = new File(root, "journal.properties");
+            Properties legacy = new Properties();
+            legacy.setProperty("formatVersion", "1");
+            legacy.setProperty("packageId", "example");
+            legacy.setProperty("version", "1.0");
+            legacy.setProperty("stagingPath", staging.getCanonicalPath());
+            legacy.setProperty("destinationPath", destination.getCanonicalPath());
+            legacy.setProperty("stage", CustomPackageInstallJournal.Stage.PREPARED.name());
+            try (FileOutputStream output = new FileOutputStream(journalFile)) {
+                legacy.store(output, "Simulated legacy overlapping transaction");
+            }
+            CustomPackageInstallJournal journal = new CustomPackageInstallJournal(journalFile);
+            byte[] journalBefore = Files.readAllBytes(journalFile.toPath());
             CustomPackageInstallRecoveryAdvisor.Assessment result =
                     CustomPackageInstallRecoveryAdvisor.inspect(journal);
             assertEquals(CustomPackageInstallRecoveryAdvisor.Status.INVALID_JOURNAL_OR_PATHS, result.status);
             assertTrue(result.requiresUserDecision());
             assertTrue(staging.isDirectory());
+            assertArrayEquals(journalBefore, Files.readAllBytes(journalFile.toPath()));
         } finally { deleteTree(root); }
     }
 
