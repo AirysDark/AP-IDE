@@ -161,6 +161,7 @@ public final class MainActivity extends Activity {
         sketchEditor.setOnScrollChangeListener((view, scrollX, scrollY, oldScrollX, oldScrollY) -> {
             if (lineNumbers != null) lineNumbers.scrollTo(0, scrollY);
         });
+        applySyntaxHighlighting(sketchEditor.getText());
 
         LinearLayout fileActions = new LinearLayout(this);
         fileActions.setOrientation(LinearLayout.HORIZONTAL);
