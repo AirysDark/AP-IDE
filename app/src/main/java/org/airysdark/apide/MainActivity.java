@@ -1210,6 +1210,7 @@ public final class MainActivity extends Activity {
             loadWarning = problem.getMessage();
         }
 
+        final String loadWarningMessage = loadWarning;
         LinearLayout panel = new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
         panel.setPadding(dp(8), dp(4), dp(8), dp(4));
@@ -1257,8 +1258,8 @@ public final class MainActivity extends Activity {
                 .setView(scroll)
                 .setNegativeButton("Cancel", (dialog, which) -> { })
                 .setPositiveButton("Save", null);
-        if (loadWarning != null) builder.setNeutralButton("Load warning", (dialog, which) ->
-                showPlannedFeature("Project settings could not be fully loaded", loadWarning));
+        if (loadWarningMessage != null) builder.setNeutralButton("Load warning", (dialog, which) ->
+                showPlannedFeature("Project settings could not be fully loaded", loadWarningMessage));
         AlertDialog dialog = builder.create();
         dialog.setOnShowListener(ignored -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
             try {
