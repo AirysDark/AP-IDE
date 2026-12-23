@@ -227,8 +227,13 @@ AP-IDE must remain usable on ordinary, non-rooted Android devices while offering
 - [x] Implement a strict manifest parser for schema version, package metadata, target features, HTTPS artifact URLs, SHA-256 format, and size limits
 - [x] Add JUnit parser tests for valid manifests, schema errors, HTTP URLs, credentials, malformed hashes, size limits, duplicate artifact IDs, malformed JSON, and manifest-size limits
 - [x] Implement bounded HTTPS artifact downloads to app-private staging storage, enforce declared and maximum byte counts, reject redirects, and verify SHA-256 before marking an artifact verified
-- [x] Add JUnit downloader tests for valid digest, digest mismatch, short/oversized responses, HTTP errors/redirects, and mismatched content length\n- [x] Add interrupted-stream cleanup test\n- [ ] Confirm the complete test suite in CI
-- [x] Add read-only ZIP inspection for traversal/absolute/ambiguous paths, duplicate paths, entry count, and declared expansion limits, with basic unit tests\n- [x] Inspect ZIP central-directory metadata and reject Unix symlinks; reject ZIP64/multi-disk archives\n- [x] Reject file-as-parent path conflicts and test symlink metadata/path conflicts\n- [ ] Support selecting a driver/package source, reviewing its metadata and target compatibility, and installing, updating, disabling, and removing packages with clear status and error logs
+- [x] Add JUnit downloader tests for valid digest, digest mismatch, short/oversized responses, HTTP errors/redirects, and mismatched content length
+- [x] Add interrupted-stream cleanup test
+- [ ] Confirm the complete test suite in CI
+- [x] Add read-only ZIP inspection for traversal/absolute/ambiguous paths, duplicate paths, entry count, and declared expansion limits, with basic unit tests
+- [x] Inspect ZIP central-directory metadata and reject Unix symlinks; reject ZIP64/multi-disk archives
+- [x] Reject file-as-parent path conflicts and test symlink metadata/path conflicts
+- [ ] Support selecting a driver/package source, reviewing its metadata and target compatibility, and installing, updating, disabling, and removing packages with clear status and error logs
 - [ ] Prefer app-private or user-selected storage and normal Android APIs; use root only for a specific operation that demonstrably requires elevated access
 - [ ] Before any root-assisted installation, verify package integrity (such as a published checksum), show the exact files and destination, and require explicit confirmation
 - [ ] Keep board support packages, Arduino core/toolchain packages, and Android kernel/device drivers as distinct package types with separate compatibility checks
