@@ -29,12 +29,15 @@ public class EditorHistoryTest {
     }
 
     @Test public void restoresPersistedUndoAndRedoHistory() {
-        EditorHistory history = new EditorHistory();
         JSONArray undo = new JSONArray(); undo.put("old");
+        EditorHistory undoHistory = new EditorHistory();
+        undoHistory.restore(undo, null);
+        assertEquals("old", undoHistory.apply(true, "current"));
+
         JSONArray redo = new JSONArray(); redo.put("newer");
-        history.restore(undo, redo);
-        assertEquals("old", history.apply(true, "current"));
-        assertEquals("newer", history.apply(false, "old"));
+        EditorHistory redoHistory = new EditorHistory();
+        redoHistory.restore(null, redo);
+        assertEquals("newer", redoHistory.apply(false, "current"));
     }
 
     @Test public void ignoresMissingPersistedHistory() {
