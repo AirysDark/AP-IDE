@@ -138,6 +138,29 @@ public final class CustomPackageArchiveExtractor {
         }
     }
 
+    /** Extracts and validates a library as one staging operation; invalid layouts are removed. */
+    public static final class ValidatedLibrary {
+        public final File directory;
+        public final CustomArduinoLibraryValidator.Report layout;
+
+        private ValidatedLibrary(File directory, CustomArduinoLibraryValidator.Report layout) {
+            this.directory = directory;
+            this.layout = layout;
+        }
+    }
+
+    public static ValidatedLibrary extractAndValidateLibrary(File verifiedArchive,
+            CustomBoardPackageManifest.Artifact artifact, File stagingRoot) throws IOException {
+        File extracted = extractVerifiedArchive(verifiedArchive, artifact, stagingRoot);
+        try {
+            return new ValidatedLibrary(extracted, CustomArduinoLibraryValidator.validate(extracted));
+        } catch (IOException invalidLayout) {
+            deleteTree(extracted);
+            throw new IOException("Extracted archive failed Arduino library layout validation: "
+                    + invalidLayout.getMessage(), invalidLayout);
+        }
+    }
+
     private static String canonicalRootPath(File directory) throws IOException {
         String path = directory.getCanonicalPath();
         return path.endsWith(File.separator) ? path : path + File.separator;
