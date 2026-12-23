@@ -601,7 +601,7 @@ public final class MainActivity extends Activity {
         String rootState = RootAccessChecker.hasRootIndicator()
                 ? "Root indicator detected; authorization not verified."
                 : "No common root indicator detected; root access not verified.";
-        modeView.setText("Mode: " + mode + "\\n" + rootState);
+        modeView.setText("Mode: " + mode + "\n" + rootState);
     }
 
     private void showExecutionModeDialog() {
