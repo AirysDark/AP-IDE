@@ -228,7 +228,7 @@ AP-IDE must remain usable on ordinary, non-rooted Android devices while offering
 - [x] Add JUnit parser tests for valid manifests, schema errors, HTTP URLs, credentials, malformed hashes, size limits, duplicate artifact IDs, malformed JSON, and manifest-size limits
 - [x] Implement bounded HTTPS artifact downloads to app-private staging storage, enforce declared and maximum byte counts, reject redirects, and verify SHA-256 before marking an artifact verified
 - [ ] Add automated downloader tests for digest mismatch, short/oversized responses, HTTP errors, redirects, and interrupted transfers
-- [ ] Support selecting a driver/package source, reviewing its metadata and target compatibility, and installing, updating, disabling, and removing packages with clear status and error logs
+- [x] Add read-only ZIP inspection for traversal/absolute/ambiguous paths, duplicate paths, entry count, and declared expansion limits, with basic unit tests\n- [ ] Add ZIP central-directory symlink detection and tests for conflicting file/directory paths before enabling extraction\n- [ ] Support selecting a driver/package source, reviewing its metadata and target compatibility, and installing, updating, disabling, and removing packages with clear status and error logs
 - [ ] Prefer app-private or user-selected storage and normal Android APIs; use root only for a specific operation that demonstrably requires elevated access
 - [ ] Before any root-assisted installation, verify package integrity (such as a published checksum), show the exact files and destination, and require explicit confirmation
 - [ ] Keep board support packages, Arduino core/toolchain packages, and Android kernel/device drivers as distinct package types with separate compatibility checks
