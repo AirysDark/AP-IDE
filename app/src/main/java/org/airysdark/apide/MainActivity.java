@@ -7,6 +7,8 @@ import android.database.Cursor;
 import android.graphics.Typeface;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.provider.OpenableColumns;
 import android.view.Gravity;
 import android.widget.Button;
@@ -26,6 +28,7 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 
 /** AP-IDE editor prototype with Android document-picker support. */
 public final class MainActivity extends Activity {
@@ -208,6 +211,11 @@ public final class MainActivity extends Activity {
         boardManagerButton.setText("Board Manager URLs");
         boardManagerButton.setOnClickListener(v -> showBoardManagerUrls());
         root.addView(boardManagerButton, new LinearLayout.LayoutParams(-1, -2));
+
+        Button refreshIndexesButton = new Button(this);
+        refreshIndexesButton.setText("Refresh package indexes");
+        refreshIndexesButton.setOnClickListener(v -> refreshPackageIndexes(refreshIndexesButton));
+        root.addView(refreshIndexesButton, new LinearLayout.LayoutParams(-1, -2));
 
         status = new TextView(this);
         status.setText(recoveredDraft
@@ -572,6 +580,88 @@ public final class MainActivity extends Activity {
         } else {
             status.setText("Basic checks passed. This is not a compile; board and library errors are not detected.");
         }
+    }
+
+    /** Edit and persist one additional Arduino package-index URL per line. */
+    private void showBoardManagerUrls() {
+        EditText input = new EditText(this);
+        input.setGravity(Gravity.TOP | Gravity.START);
+        input.setMinLines(4);
+        input.setMaxLines(10);
+        input.setSingleLine(false);
+        input.setHint("https://example.com/package_index.json");
+        input.setInputType(android.text.InputType.TYPE_CLASS_TEXT
+                | android.text.InputType.TYPE_TEXT_VARIATION_URI
+                | android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+        StringBuilder existing = new StringBuilder();
+        for (String url : BoardManagerUrlStore.load(this)) {
+            if (existing.length() > 0) existing.append('\\n');
+            existing.append(url);
+        }
+        input.setText(existing.toString());
+
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle("Additional Boards Manager URLs")
+                .setMessage("Enter one package-index URL per line. Use complete HTTP or HTTPS URLs.")
+                .setView(input)
+                .setNegativeButton("Cancel", (d, which) -> { })
+                .setNeutralButton("Clear all", null)
+                .setPositiveButton("Save", null)
+                .create();
+        dialog.setOnShowListener(ignored -> {
+            dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v -> input.setText(""));
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+                String error = BoardManagerUrlStore.save(this, input.getText().toString());
+                if (error != null) {
+                    status.setText(error);
+                    return;
+                }
+                status.setText("Board Manager URLs saved.");
+                dialog.dismiss();
+            });
+        });
+        dialog.show();
+    }
+
+    /** Download indexes on a worker thread; never block Android's UI thread. */
+    private void refreshPackageIndexes(Button refreshButton) {
+        List<String> urls = BoardManagerUrlStore.load(this);
+        if (urls.isEmpty()) {
+            status.setText("Add at least one package-index URL first.");
+            showBoardManagerUrls();
+            return;
+        }
+        refreshButton.setEnabled(false);
+        status.setText("Refreshing " + urls.size() + " package index(es)...");
+        Thread worker = new Thread(() -> {
+            StringBuilder report = new StringBuilder();
+            int successful = 0;
+            for (String url : urls) {
+                if (report.length() > 0) report.append("\\n\\n");
+                report.append(url).append("\\n");
+                try {
+                    report.append(ArduinoPackageIndexClient.fetchAndSummarize(url));
+                    successful++;
+                } catch (Exception e) {
+                    String detail = e.getMessage();
+                    report.append("FAILED: ").append(detail == null || detail.trim().isEmpty()
+                            ? e.getClass().getSimpleName() : detail);
+                }
+            }
+            final String finalReport = report.toString();
+            final int successCount = successful;
+            new Handler(Looper.getMainLooper()).post(() -> {
+                refreshButton.setEnabled(true);
+                status.setText("Package indexes: " + successCount + " of "
+                        + urls.size() + " succeeded. No cores installed.");
+                new AlertDialog.Builder(MainActivity.this)
+                        .setTitle("Board package index results")
+                        .setMessage(finalReport)
+                        .setPositiveButton("Close", (dialog, which) -> { })
+                        .show();
+            });
+        }, "AP-IDE-package-index-refresh");
+        worker.start();
     }
 
     private int dp(int value) {
