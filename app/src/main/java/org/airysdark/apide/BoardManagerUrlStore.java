@@ -46,14 +46,14 @@ public final class BoardManagerUrlStore {
                 if (url.isEmpty()) continue;
                 if (!isValidUrl(url)) {
                     return "Invalid URL: " + url
-                            + "\\nUse a complete http:// or https:// URL with a hostname.";
+                            + "\nUse a complete http:// or https:// URL with a hostname.";
                 }
                 unique.add(url);
             }
         }
         StringBuilder serialized = new StringBuilder();
         for (String url : unique) {
-            if (serialized.length() > 0) serialized.append('\\n');
+            if (serialized.length() > 0) serialized.append('\n');
             serialized.append(url);
         }
         preferences(context).edit().putString(KEY_URLS, serialized.toString()).apply();
