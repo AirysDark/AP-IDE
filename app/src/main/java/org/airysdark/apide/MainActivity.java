@@ -329,8 +329,9 @@ public final class MainActivity extends Activity {
                 status.setText("Saved " + currentFileName);
                 return;
             } catch (Exception writeFailure) {
-                // A provider may revoke persisted access or become unavailable. Let the
-                // user choose a destination again rather than silently losing the draft.
+                // A provider may revoke persisted access or become unavailable. Forget the
+                // stale target so later saves do not repeatedly fail against the same URI.
+                files.edit().remove(LAST_SAVE_URI).apply();
                 status.setText("Previous save location unavailable. Choose a location again.");
             }
         }
@@ -356,19 +357,17 @@ public final class MainActivity extends Activity {
     }
 
     private void rememberDocumentUri(Uri uri, Intent result) {
-        if (uri == null) return;
-        if (result != null) {
-            int grantFlags = result.getFlags()
-                    & (Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
-            if ((grantFlags & Intent.FLAG_GRANT_READ_URI_PERMISSION) != 0
-                    || (grantFlags & Intent.FLAG_GRANT_WRITE_URI_PERMISSION) != 0) {
-                try {
-                    getContentResolver().takePersistableUriPermission(uri, grantFlags);
-                } catch (SecurityException ignored) {
-                    // Some document providers grant only temporary access. The next save
-                    // will safely fall back to the document picker if access expires.
-                }
-            }
+        if (uri == null || result == null) return;
+        int grantFlags = result.getFlags()
+                & (Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+        // A document opened read-only is not a valid Save target. Only persist a URI when
+        // Android explicitly granted write access to it.
+        if ((grantFlags & Intent.FLAG_GRANT_WRITE_URI_PERMISSION) == 0) return;
+        try {
+            getContentResolver().takePersistableUriPermission(uri, grantFlags);
+        } catch (SecurityException ignored) {
+            // Some providers grant temporary access only; the next save will fall back
+            // to the picker if that access expires.
         }
         getSharedPreferences(FILE_PREFS, MODE_PRIVATE).edit()
                 .putString(LAST_SAVE_URI, uri.toString()).apply();
