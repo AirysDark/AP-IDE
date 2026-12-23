@@ -817,13 +817,13 @@ public final class MainActivity extends Activity {
                     sketchEditor.selectAll();
                     return true;
                 case 118:
-                    sketchEditor.cut();
+                    sketchEditor.onTextContextMenuItem(android.R.id.cut);
                     return true;
                 case 119:
-                    sketchEditor.copy();
+                    sketchEditor.onTextContextMenuItem(android.R.id.copy);
                     return true;
                 case 120:
-                    sketchEditor.paste();
+                    sketchEditor.onTextContextMenuItem(android.R.id.paste);
                     return true;
                 case 121:
                     toggleLineComment();
