@@ -10,6 +10,7 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.OpenableColumns;
+import android.provider.DocumentsContract;
 import android.view.Gravity;
 import android.widget.Button;
 import android.widget.EditText;
@@ -34,6 +35,7 @@ import java.util.List;
 public final class MainActivity extends Activity {
     private static final int REQUEST_OPEN_SKETCH = 101;
     private static final int REQUEST_SAVE_SKETCH = 102;
+    private static final int REQUEST_NEW_FILE_FOLDER = 103;
 
     private EditText sketchEditor;
     private TextView status;
@@ -50,6 +52,8 @@ public final class MainActivity extends Activity {
     private static final String RECOVERY_PREFS = "ap_ide_recovery";
     private static final String FILE_PREFS = "ap_ide_files";
     private static final String LAST_SAVE_URI = "last_save_uri";
+    private static final String SKETCH_FOLDER_URI = "sketch_folder_uri";
+    private static final String PENDING_NEW_FILE_NAME = "pending_new_file_name";
 
     @Override
     protected void onDestroy() {
@@ -308,6 +312,84 @@ public final class MainActivity extends Activity {
                 .show();
     }
 
+    /** Create a companion source/header file in the selected sketch folder. */
+    private void promptNewCompanionFile() {
+        EditText nameInput = new EditText(this);
+        nameInput.setSingleLine(true);
+        nameInput.setHint("test.h or test.cpp");
+        nameInput.setText("test.h");
+        nameInput.setSelection(nameInput.getText().length());
+        new AlertDialog.Builder(this)
+                .setTitle("New file in sketch")
+                .setMessage("Enter a filename ending in .h, .hpp, .c, .cc, .cpp, .cxx, or .ino. The file will be created in your selected sketch folder.")
+                .setView(nameInput)
+                .setNegativeButton("Cancel", (dialog, which) -> { })
+                .setPositiveButton("Create", (dialog, which) -> {
+                    String name = nameInput.getText().toString().trim();
+                    if (!name.matches("[A-Za-z0-9_-][A-Za-z0-9_.-]*\\.(?i:ino|h|hpp|c|cc|cpp|cxx)")
+                            || name.contains("..") || name.endsWith(".")) {
+                        status.setText("Invalid filename. Use a simple name such as test.h or test.cpp.");
+                        return;
+                    }
+                    getSharedPreferences(FILE_PREFS, MODE_PRIVATE).edit()
+                            .putString(PENDING_NEW_FILE_NAME, name).apply();
+                    String folder = getSharedPreferences(FILE_PREFS, MODE_PRIVATE)
+                            .getString(SKETCH_FOLDER_URI, null);
+                    if (folder != null && !folder.isEmpty()) {
+                        try {
+                            createCompanionFile(Uri.parse(folder), name);
+                            return;
+                        } catch (Exception staleFolder) {
+                            getSharedPreferences(FILE_PREFS, MODE_PRIVATE).edit()
+                                    .remove(SKETCH_FOLDER_URI).apply();
+                        }
+                    }
+                    Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+                    intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION
+                            | Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                            | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+                    startActivityForResult(intent, REQUEST_NEW_FILE_FOLDER);
+                })
+                .show();
+    }
+
+    private void createCompanionFile(Uri folderUri, String name) throws Exception {
+        Uri fileUri = DocumentsContract.createDocument(
+                getContentResolver(), folderUri, "text/plain", name);
+        if (fileUri == null) throw new IllegalStateException("The selected folder did not create the file.");
+        String starter = "";
+        if (name.endsWith(".h") || name.endsWith(".hpp")) {
+            String guard = name.toUpperCase(java.util.Locale.ROOT).replaceAll("[^A-Z0-9]", "_");
+            starter = "#ifndef " + guard + "\\n#define " + guard + "\\n\\n\\n#endif // " + guard + "\\n";
+        } else if (name.endsWith(".cpp") || name.endsWith(".cc") || name.endsWith(".cxx")) {
+            starter = "// " + name + "\\n\\n";
+        } else if (name.endsWith(".c")) {
+            starter = "/* " + name + " */\\n\\n";
+        }
+        try (OutputStream out = getContentResolver().openOutputStream(fileUri, "wt")) {
+            if (out == null) throw new IllegalStateException("Could not open the new file for writing.");
+            out.write(starter.getBytes(StandardCharsets.UTF_8));
+            out.flush();
+        }
+        suppressDirtyTracking = true;
+        try {
+            sketchEditor.setText(starter);
+            sketchEditor.setSelection(0);
+        } finally {
+            suppressDirtyTracking = false;
+        }
+        currentFileName = name;
+        dirty = false;
+        recoveredDraft = false;
+        clearRecoveryDraft();
+        getSharedPreferences(FILE_PREFS, MODE_PRIVATE).edit()
+                .putString(LAST_SAVE_URI, fileUri.toString()).apply();
+        updateFileName();
+        updateLineNumbers();
+        applySyntaxHighlighting(sketchEditor.getText());
+        status.setText("Created " + name + " in the selected sketch folder. Save writes back to this file.");
+    }
+
     private void openSketchPicker() {
         Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
         intent.addCategory(Intent.CATEGORY_OPENABLE);
@@ -376,7 +458,7 @@ public final class MainActivity extends Activity {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
-        if (requestCode != REQUEST_OPEN_SKETCH && requestCode != REQUEST_SAVE_SKETCH) return;
+        if (requestCode != REQUEST_OPEN_SKETCH && requestCode != REQUEST_SAVE_SKETCH\n                && requestCode != REQUEST_NEW_FILE_FOLDER) return;
         if (resultCode != RESULT_OK) {
             status.setText(requestCode == REQUEST_OPEN_SKETCH ? "Open cancelled." : "Save cancelled.");
             return;
