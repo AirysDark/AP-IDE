@@ -227,7 +227,11 @@ public final class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
-        confirmDiscardIfNeeded(this::finish);
+        confirmDiscardIfNeeded(() -> {
+            clearRecoveryDraft();
+            dirty = false;
+            finish();
+        });
     }
 
     private void confirmDiscardIfNeeded(Runnable action) {
