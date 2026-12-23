@@ -43,6 +43,21 @@ public final class ArduinoCoreArchiveExtractor {
         if (tx == null || tx.stage != CustomPackageInstallJournal.Stage.VALIDATED) {
             throw new IOException("Journal must be VALIDATED before extraction.");
         }
+        // Extraction is permitted only beneath this transaction's staging directory, never in
+        // the final destination or an unrelated caller-selected path.
+        File stagingRoot = new File(tx.stagingPath).getCanonicalFile();
+        File destinationRoot = new File(tx.destinationPath).getCanonicalFile();
+        File requestedRoot = extractionRoot.getCanonicalFile();
+        String stagingPrefix = stagingRoot.getPath() + File.separator;
+        String destinationPrefix = destinationRoot.getPath() + File.separator;
+        if (requestedRoot.equals(stagingRoot) || !requestedRoot.getPath().startsWith(stagingPrefix)) {
+            throw new IOException("Extraction root must be a child of the transaction staging directory.");
+        }
+        if (requestedRoot.equals(destinationRoot)
+                || requestedRoot.getPath().startsWith(destinationPrefix)
+                || destinationRoot.getPath().startsWith(requestedRoot.getPath() + File.separator)) {
+            throw new IOException("Extraction staging must not overlap the installation destination.");
+        }
         if (staged.artifacts.size() != validated.artifacts.size() || staged.artifacts.isEmpty()) {
             throw new IOException("Staged and validated artifact batches do not match.");
         }

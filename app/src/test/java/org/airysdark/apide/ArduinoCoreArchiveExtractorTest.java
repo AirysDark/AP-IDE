@@ -16,7 +16,7 @@ public class ArduinoCoreArchiveExtractorTest {
         ArduinoArtifactBatchValidator.Result validated =
                 ArduinoArtifactBatchValidator.validate(fixture.batch, fixture.journal);
         ArduinoCoreArchiveExtractor.Result result = ArduinoCoreArchiveExtractor.extractValidatedBatch(
-                fixture.batch, validated, fixture.journal, new File(fixture.root, "extracted"));
+                fixture.batch, validated, fixture.journal, new File(fixture.root, "staging/extracted"));
         assertEquals(1, result.extractedDirectories.size());
         File output = new File(result.extractedDirectories.get(0), "platform/boards.txt");
         assertTrue(output.isFile());
@@ -24,6 +24,20 @@ public class ArduinoCoreArchiveExtractorTest {
                 java.nio.charset.StandardCharsets.UTF_8));
         assertEquals(CustomPackageInstallJournal.Stage.EXTRACTED, fixture.journal.read().stage);
         assertFalse(new File(fixture.root, "installed/platform/boards.txt").exists());
+    }
+
+    @Test public void rejectsExtractionRootOutsideTransactionStaging() throws Exception {
+        Fixture fixture = new Fixture("apide-core-extract-path");
+        ArduinoArtifactBatchValidator.Result validated =
+                ArduinoArtifactBatchValidator.validate(fixture.batch, fixture.journal);
+        try {
+            ArduinoCoreArchiveExtractor.extractValidatedBatch(fixture.batch, validated, fixture.journal,
+                    new File(fixture.root, "unrelated-extraction"));
+            fail("Expected extraction path to be rejected");
+        } catch (java.io.IOException expected) {
+            assertTrue(expected.getMessage().contains("staging directory"));
+        }
+        assertEquals(CustomPackageInstallJournal.Stage.VALIDATED, fixture.journal.read().stage);
     }
 
     @Test public void rejectsArchiveMutationAfterValidationAndRequiresRollback() throws Exception {
@@ -39,7 +53,7 @@ public class ArduinoCoreArchiveExtractorTest {
         }
         try {
             ArduinoCoreArchiveExtractor.extractValidatedBatch(fixture.batch, validated, fixture.journal,
-                    new File(fixture.root, "extracted"));
+                    new File(fixture.root, "staging/extracted"));
             fail("Expected post-validation digest mismatch");
         } catch (java.io.IOException expected) {
             assertTrue(expected.getMessage().contains("SHA-256"));
