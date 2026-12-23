@@ -22,7 +22,7 @@ public class ArduinoCoreArchiveExtractorTest {
         assertTrue(output.isFile());
         assertEquals("board data", new String(Files.readAllBytes(output.toPath()),
                 java.nio.charset.StandardCharsets.UTF_8));
-        assertEquals(CustomPackageInstallJournal.Stage.VALIDATED, fixture.journal.read().stage);
+        assertEquals(CustomPackageInstallJournal.Stage.EXTRACTED, fixture.journal.read().stage);
         assertFalse(new File(fixture.root, "installed/platform/boards.txt").exists());
     }
 

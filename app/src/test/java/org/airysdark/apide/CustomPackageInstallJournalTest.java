@@ -20,6 +20,7 @@ public class CustomPackageInstallJournalTest {
             first.begin("org.airysdark.apide.max", "1.2.0", staging, destination);
             first.advance(CustomPackageInstallJournal.Stage.STAGED);
             first.advance(CustomPackageInstallJournal.Stage.VALIDATED);
+            first.advance(CustomPackageInstallJournal.Stage.EXTRACTED);
 
             CustomPackageInstallJournal.Transaction recovered =
                     new CustomPackageInstallJournal(new File(root, "install.properties")).read();
@@ -28,7 +29,7 @@ public class CustomPackageInstallJournalTest {
             assertEquals("1.2.0", recovered.version);
             assertEquals(staging.getCanonicalPath(), recovered.stagingPath);
             assertEquals(destination.getCanonicalPath(), recovered.destinationPath);
-            assertEquals(CustomPackageInstallJournal.Stage.VALIDATED, recovered.stage);
+            assertEquals(CustomPackageInstallJournal.Stage.EXTRACTED, recovered.stage);
         } finally { deleteTree(root); }
     }
 
@@ -63,6 +64,7 @@ public class CustomPackageInstallJournalTest {
             journal.begin("org.airysdark.apide.max", "1.0.0", staging, new File(root, "installed"));
             journal.advance(CustomPackageInstallJournal.Stage.STAGED);
             journal.advance(CustomPackageInstallJournal.Stage.VALIDATED);
+            journal.advance(CustomPackageInstallJournal.Stage.EXTRACTED);
             journal.advance(CustomPackageInstallJournal.Stage.ACTIVATION_STARTED);
             journal.advance(CustomPackageInstallJournal.Stage.COMMITTED);
             try {

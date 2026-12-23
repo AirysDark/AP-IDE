@@ -63,6 +63,7 @@ public final class ArduinoCoreArchiveExtractor {
                 }
                 outputs.add(extractOne(stagedArtifact, extractionRoot));
             }
+            journal.advance(CustomPackageInstallJournal.Stage.EXTRACTED);
             return new Result(outputs);
         } catch (IOException | RuntimeException failure) {
             for (File output : outputs) {

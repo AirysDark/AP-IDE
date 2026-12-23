@@ -22,6 +22,7 @@ public final class CustomPackageInstallJournal {
         PREPARED,
         STAGED,
         VALIDATED,
+        EXTRACTED,
         ACTIVATION_STARTED,
         COMMITTED,
         ROLLBACK_REQUIRED
@@ -157,7 +158,8 @@ public final class CustomPackageInstallJournal {
         switch (current) {
             case PREPARED: return next == Stage.STAGED;
             case STAGED: return next == Stage.VALIDATED;
-            case VALIDATED: return next == Stage.ACTIVATION_STARTED;
+            case VALIDATED: return next == Stage.EXTRACTED;
+            case EXTRACTED: return next == Stage.ACTIVATION_STARTED;
             case ACTIVATION_STARTED: return next == Stage.COMMITTED;
             case COMMITTED:
             case ROLLBACK_REQUIRED:
