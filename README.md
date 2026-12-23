@@ -205,11 +205,11 @@ Every phase is divided into **four parts** so work can be tracked in smaller, re
 AP-IDE must remain usable on ordinary, non-rooted Android devices while offering an explicitly opt-in root mode on rooted devices. Root access is an optional capability, not a requirement for normal editing or supported workflows. The app must never silently elevate a command or assume that an unlocked bootloader means root access is available.
 
 #### Part 1 — Mode detection and user choice
-- [ ] Detect whether a usable root-management path is available without repeatedly prompting for access
-- [ ] Add a clear mode selector: **Non-root (recommended)** and **Root (advanced)**
-- [ ] Explain the capability differences and security implications before enabling root mode
-- [ ] Keep non-root mode fully functional when root is unavailable, denied, or revoked
-- [ ] Persist the user's mode choice and show the active mode visibly
+- [x] Check common `su` paths without executing commands or triggering a root-manager prompt; report this only as a root indicator, not proof of usable authorization
+- [x] Add a clear mode selector: **Non-root (recommended)** and **Root (advanced)**
+- [x] Explain the current limitations and security implications before enabling root mode
+- [x] Keep existing editor and catalogue features usable in non-root mode; no root commands are executed in this milestone
+- [x] Persist the user's mode choice and show the active mode and root-indicator status visibly
 
 #### Part 2 — Root command boundary and security
 - [ ] Implement a small, audited root-command runner with strict argument handling and bounded execution time
