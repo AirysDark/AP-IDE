@@ -1872,6 +1872,9 @@ public final class MainActivity extends Activity {
         Button clearCore = new Button(this);
         clearCore.setText("Clear selected core");
         panel.addView(clearCore, new LinearLayout.LayoutParams(-1, -2));
+        Button validateCore = new Button(this);
+        validateCore.setText("Validate selected core metadata");
+        panel.addView(validateCore, new LinearLayout.LayoutParams(-1, -2));
         Button compatibility = new Button(this);
         compatibility.setText("Local toolchain compatibility");
         panel.addView(compatibility, new LinearLayout.LayoutParams(-1, -2));
@@ -1890,8 +1893,44 @@ public final class MainActivity extends Activity {
         });
         state.setOnClickListener(v -> showSelectedPlatformState());
         clearCore.setOnClickListener(v -> confirmClearSelectedCore());
+        validateCore.setOnClickListener(v -> validateSelectedCoreMetadata());
         compatibility.setOnClickListener(v -> showLocalToolchainCompatibility());
         dialog.show();
+    }
+
+    private void validateSelectedCoreMetadata() {
+        android.content.SharedPreferences prefs = getSharedPreferences("ap_ide_sdk_selection", MODE_PRIVATE);
+        String packageName = prefs.getString("package_name", "");
+        String packageId = prefs.getString("package_id", "");
+        String platformName = prefs.getString("platform_name", "");
+        String version = prefs.getString("platform_version", "");
+        String architecture = prefs.getString("platform_architecture", "");
+        String url = prefs.getString("platform_url", "");
+        String checksum = prefs.getString("platform_checksum", "");
+        long sizeBytes = prefs.getLong("platform_size_bytes", 0L);
+        if (platformName.trim().isEmpty() || version.trim().isEmpty()) {
+            new AlertDialog.Builder(this)
+                    .setTitle("Core metadata check")
+                    .setMessage("No platform version is selected. Refresh the package catalogue and select a core version first.")
+                    .setPositiveButton("OK", (d, w) -> { })
+                    .show();
+            return;
+        }
+        ArduinoArtifactMetadata metadata = ArduinoArtifactMetadata.parse(url, checksum, sizeBytes);
+        String detail = "Package: " + packageName + (packageId.isEmpty() ? "" : " (" + packageId + ")")
+                + "\nPlatform: " + platformName
+                + "\nVersion: " + version
+                + "\nArchitecture: " + architecture
+                + "\nArchive size: " + (sizeBytes > 0 ? sizeBytes + " bytes" : "missing")
+                + "\nHTTPS archive URL: " + (metadata != null ? "valid" : "invalid or incomplete")
+                + "\nSHA-256 metadata: " + (metadata != null ? "valid" : "invalid or incomplete")
+                + "\n\nThis check validates only the selected platform archive metadata. "
+                + "It does not resolve tool dependencies, download files, install a core, or prove that its compiler can run on Android.";
+        new AlertDialog.Builder(this)
+                .setTitle(metadata != null ? "Core metadata is valid" : "Core metadata needs attention")
+                .setMessage(detail)
+                .setPositiveButton("OK", (d, w) -> { })
+                .show();
     }
 
     private void showLocalToolchainCompatibility() {
