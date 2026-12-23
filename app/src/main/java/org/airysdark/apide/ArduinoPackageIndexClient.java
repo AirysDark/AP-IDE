@@ -56,7 +56,7 @@ public final class ArduinoPackageIndexClient {
                 String name = item.optString("name", "").trim();
                 if (name.isEmpty()) continue;
                 validPackages++;
-                if (summary.length() > 0) summary.append("\\n");
+                if (summary.length() > 0) summary.append("\n");
                 summary.append("• ").append(name);
                 String maintainer = item.optString("maintainer", "").trim();
                 if (!maintainer.isEmpty()) summary.append(" — ").append(maintainer);
@@ -75,13 +75,13 @@ public final class ArduinoPackageIndexClient {
                     String platformName = platform.optString("name", "").trim();
                     String version = platform.optString("version", "").trim();
                     String architecture = platform.optString("architecture", "").trim();
-                    summary.append("\\n    - ")
+                    summary.append("\n    - ")
                             .append(platformName.isEmpty() ? "(unnamed platform)" : platformName);
                     if (!version.isEmpty()) summary.append(" · ").append(version);
                     if (!architecture.isEmpty()) summary.append(" · ").append(architecture);
                     JSONArray boards = platform.optJSONArray("boards");
                     if (boards != null && boards.length() > 0) {
-                        summary.append("\\n      Boards: ");
+                        summary.append("\n      Boards: ");
                         int shown = Math.min(boards.length(), 8);
                         for (int k = 0; k < shown; k++) {
                             JSONObject board = boards.optJSONObject(k);
@@ -99,11 +99,11 @@ public final class ArduinoPackageIndexClient {
                 throw new JSONException("No valid packages found in 'packages' array");
             }
             String suffix = platformCount > platformsShown
-                    ? "\\n\\nShowing " + platformsShown + " of " + platformCount + " platform versions."
+                    ? "\n\nShowing " + platformsShown + " of " + platformCount + " platform versions."
                     : "";
-            return "HTTP " + status + " · Valid index\\n"
-                    + "Packages: " + validPackages + "\\n"
-                    + "Platform versions listed: " + platformCount + "\\n\\n"
+            return "HTTP " + status + " · Valid index\n"
+                    + "Packages: " + validPackages + "\n"
+                    + "Platform versions listed: " + platformCount + "\n\n"
                     + summary + suffix;
         } finally {
             if (connection != null) connection.disconnect();
