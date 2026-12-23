@@ -45,7 +45,9 @@ Every phase is divided into **four parts** so work can be tracked in smaller, re
 - [x] Open and save `.ino` files through Android's document picker
 - [x] Warn before discarding edits when opening another sketch or exiting
 - [x] Preserve editor text, filename, and dirty state during activity recreation
-- [x] Persist dirty drafts locally and restore them after process death (file-error hardening remains outstanding)
+- [x] Persist dirty drafts locally and restore them after process death
+- [x] Clear the recovery draft when the user confirms discarding edits on exit
+- [ ] Harden file-error handling and recovery edge cases
 
 #### Part 3 — Code editing experience
 - [x] Add basic newline auto-indentation (inherit leading whitespace and indent four spaces after an opening brace)
@@ -186,7 +188,7 @@ Every phase is divided into **four parts** so work can be tracked in smaller, re
 - **Native Android app:** the APK is the IDE interface and build/upload controller; toolchains must be deliberately selected and integrated, not assumed to exist on Android.
 - **Incremental hardware support:** begin with one well-defined AVR target, prove the complete compile/upload cycle, then expand to other AVR boards and ESP32.
 - **USB reality:** firmware cannot replace the electrical/interface requirements of USB, UART, or a board's bootloader. Upload support depends on the board and physical connection.
-- **Draft recovery:** unsaved source is stored locally in app-private preferences and restored on a fresh launch after process death; successfully opening or saving a sketch clears the recovery draft.
+- **Draft recovery:** unsaved source is stored locally in app-private preferences and restored on a fresh launch after process death; successfully opening or saving a sketch clears the recovery draft. Confirming discard on exit also clears it, so an intentionally discarded sketch is not restored on the next launch.
 - **Honest status:** distinguish editor checks, successful compilation, and successful hardware upload as three separate outcomes.
 - **Reproducibility:** record toolchain/core versions, test known examples, and keep CI as the first check for each change.
 
