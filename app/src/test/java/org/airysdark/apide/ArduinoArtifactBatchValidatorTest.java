@@ -60,9 +60,10 @@ public class ArduinoArtifactBatchValidatorTest {
     private static ArduinoArtifactBatchStager.StagedArtifact fakeStaged(String id, File file, long size)
             throws Exception {
         java.lang.reflect.Constructor<ArduinoArtifactBatchStager.StagedArtifact> constructor =
-                ArduinoArtifactBatchStager.StagedArtifact.class.getDeclaredConstructor(String.class, File.class, long.class);
+                ArduinoArtifactBatchStager.StagedArtifact.class.getDeclaredConstructor(
+                        String.class, File.class, long.class, String.class);
         constructor.setAccessible(true);
-        return constructor.newInstance(id, file, size);
+        return constructor.newInstance(id, file, size, ArduinoArtifactDownloader.hashFile(file));
     }
 
     private static ArduinoArtifactBatchStager.Result fakeBatch(
