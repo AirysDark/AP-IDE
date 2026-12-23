@@ -104,6 +104,26 @@ public class CustomPackageArchiveExtractorTest {
         }
     }
 
+    @Test
+    public void combinedExtractionRejectsAndCleansInvalidLibraryLayout() throws Exception {
+        byte[] archiveBytes = zip("README.md", "not a library");
+        File archive = writeTemp(archiveBytes);
+        File root = freshDirectory();
+        try {
+            try {
+                CustomPackageArchiveExtractor.extractAndValidateLibrary(
+                        archive, artifact(archiveBytes), root);
+                fail("Expected invalid library layout to be rejected");
+            } catch (IOException expected) {
+                assertTrue(expected.getMessage().contains("layout validation"));
+            }
+            assertEquals(0, root.list().length);
+        } finally {
+            deleteTree(root);
+            assertTrue(archive.delete());
+        }
+    }
+
     private CustomBoardPackageManifest.Artifact artifact(byte[] bytes) throws JSONException, Exception {
         String json = "{"
                 + "\"schemaVersion\":1,"
