@@ -220,10 +220,15 @@ AP-IDE must remain usable on ordinary, non-rooted Android devices while offering
 - [x] Add a Cancel root test control that terminates the tracked child process and cancel an active test when the activity is destroyed
 - [ ] Verify authorization denial, timeout, cancellation, and revoked-root behaviour on a physical device; root-manager prompt dismissal may vary by manager
 
-#### Part 3 — Root-assisted toolchain and filesystem options
+#### Part 3 — Root-assisted toolchain, custom drivers, and filesystem options
 - [ ] Evaluate whether root mode can safely support executable/toolchain locations that non-root Android restrictions prevent
 - [ ] Compare app-private storage, shared storage, and root-accessible paths before choosing any installation location
-- [ ] Add root-assisted setup only where testing proves a concrete benefit over Android's normal APIs
+- [ ] Design a custom driver/package installer for board-specific support packages, including the Keyestudio MAX and its display, touch, storage, and USB-connected peripherals where applicable
+- [ ] Support selecting a driver/package source, reviewing its metadata and target compatibility, and installing, updating, disabling, and removing packages with clear status and error logs
+- [ ] Prefer app-private or user-selected storage and normal Android APIs; use root only for a specific operation that demonstrably requires elevated access
+- [ ] Before any root-assisted installation, verify package integrity (such as a published checksum), show the exact files and destination, and require explicit confirmation
+- [ ] Keep board support packages, Arduino core/toolchain packages, and Android kernel/device drivers as distinct package types with separate compatibility checks
+- [ ] Detect and explain when a requested driver requires a compatible Android kernel module, kernel build, or vendor support; root access alone cannot add unsupported kernel drivers
 - [ ] Keep downloads, checksums, package metadata, and project settings consistent between modes
 - [ ] Prevent root mode from changing Android system files or permissions outside an explicit, documented operation
 
