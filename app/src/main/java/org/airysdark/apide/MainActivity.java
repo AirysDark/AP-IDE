@@ -15,6 +15,11 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.text.Editable;
 import android.text.TextWatcher;
+import android.text.Spannable;
+import android.text.style.ForegroundColorSpan;
+
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import java.io.BufferedReader;
 import java.io.InputStream;
@@ -35,6 +40,7 @@ public final class MainActivity extends Activity {
     private boolean dirty = false;
     private boolean suppressDirtyTracking = false;
     private boolean applyingAutoIndent = false;
+    private boolean applyingSyntaxHighlighting = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -123,30 +129,33 @@ public final class MainActivity extends Activity {
                 }
             }
             @Override public void afterTextChanged(Editable s) {
-                if (applyingAutoIndent || suppressDirtyTracking) return;
-                int cursor = sketchEditor.getSelectionStart();
-                if (cursor <= 0 || cursor != sketchEditor.getSelectionEnd()
-                        || s.charAt(cursor - 1) != '\n') return;
-                int previousLineEnd = cursor - 1;
-                int previousLineStart = previousLineEnd - 1;
-                while (previousLineStart >= 0 && s.charAt(previousLineStart) != '\n') {
-                    previousLineStart--;
+                if (!applyingAutoIndent && !suppressDirtyTracking && s.length() > 0) {
+                    int cursor = sketchEditor.getSelectionStart();
+                    if (cursor > 0 && cursor == sketchEditor.getSelectionEnd()
+                            && s.charAt(cursor - 1) == '\n') {
+                        int previousLineEnd = cursor - 1;
+                        int previousLineStart = previousLineEnd - 1;
+                        while (previousLineStart >= 0 && s.charAt(previousLineStart) != '\n') {
+                            previousLineStart--;
+                        }
+                        previousLineStart++;
+                        int indentEnd = previousLineStart;
+                        while (indentEnd < previousLineEnd
+                                && (s.charAt(indentEnd) == ' ' || s.charAt(indentEnd) == '\t')) {
+                            indentEnd++;
+                        }
+                        String indent = s.subSequence(previousLineStart, indentEnd).toString();
+                        String previousLine = s.subSequence(indentEnd, previousLineEnd).toString().trim();
+                        if (previousLine.endsWith("{")) indent += "    ";
+                        if (!indent.isEmpty()) {
+                            applyingAutoIndent = true;
+                            s.insert(cursor, indent);
+                            sketchEditor.setSelection(cursor + indent.length());
+                            applyingAutoIndent = false;
+                        }
+                    }
                 }
-                previousLineStart++;
-                int indentEnd = previousLineStart;
-                while (indentEnd < previousLineEnd
-                        && (s.charAt(indentEnd) == ' ' || s.charAt(indentEnd) == '\t')) {
-                    indentEnd++;
-                }
-                String indent = s.subSequence(previousLineStart, indentEnd).toString();
-                String previousLine = s.subSequence(indentEnd, previousLineEnd).toString().trim();
-                if (previousLine.endsWith("{")) indent += "    ";
-                if (!indent.isEmpty()) {
-                    applyingAutoIndent = true;
-                    s.insert(cursor, indent);
-                    sketchEditor.setSelection(cursor + indent.length());
-                    applyingAutoIndent = false;
-                }
+                if (!applyingSyntaxHighlighting) applySyntaxHighlighting(s);
             }
         });
         sketchEditor.setOnScrollChangeListener((view, scrollX, scrollY, oldScrollX, oldScrollY) -> {
@@ -306,6 +315,36 @@ public final class MainActivity extends Activity {
             numbers.append(i);
         }
         lineNumbers.setText(numbers.toString());
+    }
+
+    /** Lightweight C/C++ token coloring for Arduino sketches; not a parser. */
+    private void applySyntaxHighlighting(Editable text) {
+        applyingSyntaxHighlighting = true;
+        ForegroundColorSpan[] existing = text.getSpans(0, text.length(), ForegroundColorSpan.class);
+        for (ForegroundColorSpan span : existing) text.removeSpan(span);
+
+        String source = text.toString();
+        // Default source color is restored before applying token colors.
+        text.setSpan(new ForegroundColorSpan(0xFFE6EDF3), 0, text.length(),
+                Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
+        colorMatches(text, source,
+                "\\b(void|bool|char|short|int|long|float|double|unsigned|const|static|return|if|else|for|while|do|switch|case|break|continue|true|false|nullptr)\\b",
+                0xFF80CBC4);
+        colorMatches(text, source,
+                "\\b(setup|loop|pinMode|digitalWrite|digitalRead|analogRead|analogWrite|delay|millis|micros|Serial|HIGH|LOW|INPUT|OUTPUT|INPUT_PULLUP|LED_BUILTIN)\\b",
+                0xFF82AAFF);
+        colorMatches(text, source, "\\b[0-9]+(\\.[0-9]+)?([uUlLfF]*)\\b", 0xFFFFCB6B);
+        colorMatches(text, source, "\\\"([^\\\"\\\\]|\\\\.)*\\\"|'([^'\\\\]|\\\\.)*'", 0xFFC3E88D);
+        colorMatches(text, source, "//[^\\n]*|/\\*[\\s\\S]*?\\*/", 0xFF7F8C98);
+        applyingSyntaxHighlighting = false;
+    }
+
+    private void colorMatches(Editable text, String source, String regex, int color) {
+        Matcher matcher = Pattern.compile(regex).matcher(source);
+        while (matcher.find()) {
+            text.setSpan(new ForegroundColorSpan(color), matcher.start(), matcher.end(),
+                    Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
+        }
     }
 
     /** Finds the matching brace near the cursor, ignoring braces in strings and comments. */
