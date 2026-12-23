@@ -47,7 +47,7 @@ Every phase is divided into **four parts** so work can be tracked in smaller, re
 - [ ] Add process-death recovery and robust handling of file errors
 
 #### Part 3 — Code editing experience
-- [ ] Add auto-indentation and matching-brace support
+- [x] Add basic newline auto-indentation (inherit leading whitespace and indent four spaces after an opening brace)\n- [ ] Add matching-brace support
 - [ ] Add C/C++ syntax highlighting
 - [ ] Present diagnostics and compiler output in a readable format
 
