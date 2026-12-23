@@ -35,6 +35,9 @@ public final class ArduinoCorePreparationPipeline {
         if (staged == null || journal == null || extractionRoot == null) {
             throw new IllegalArgumentException("Staged batch, journal and extraction root are required.");
         }
+        if (staged.journalStage != CustomPackageInstallJournal.Stage.STAGED || staged.artifacts.isEmpty()) {
+            throw new IOException("A non-empty batch recorded as STAGED is required.");
+        }
         CustomPackageInstallJournal.Transaction transaction = journal.read();
         if (transaction == null || transaction.stage != CustomPackageInstallJournal.Stage.STAGED) {
             throw new IOException("A durable STAGED transaction is required before core preparation.");

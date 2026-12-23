@@ -7,6 +7,8 @@ import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.HashSet;
+import java.util.Set;
 
 /**
  * Preflight validation for staged Arduino archives.
@@ -58,11 +60,20 @@ public final class ArduinoArtifactBatchValidator {
             File stagingRoot = new File(tx.stagingPath).getCanonicalFile();
             File destinationRoot = new File(tx.destinationPath).getCanonicalFile();
             String stagingPrefix = stagingRoot.getPath() + File.separator;
+            Set<String> artifactIds = new HashSet<>();
+            Set<String> archivePaths = new HashSet<>();
             for (ArduinoArtifactBatchStager.StagedArtifact artifact : staged.artifacts) {
                 if (artifact == null || artifact.file == null || !artifact.file.isFile()) {
                     throw new IOException("A staged archive is missing.");
                 }
+                if (artifact.artifactId == null || !artifact.artifactId.matches("[A-Za-z0-9._-]{1,100}")
+                        || !artifactIds.add(artifact.artifactId)) {
+                    throw new IOException("Staged batch contains an invalid or duplicate artifact ID.");
+                }
                 File canonicalArchive = artifact.file.getCanonicalFile();
+                if (!archivePaths.add(canonicalArchive.getPath())) {
+                    throw new IOException("Staged batch references the same archive more than once.");
+                }
                 if (Files.isSymbolicLink(artifact.file.toPath())
                         || !canonicalArchive.getPath().startsWith(stagingPrefix)
                         || canonicalArchive.equals(destinationRoot)
