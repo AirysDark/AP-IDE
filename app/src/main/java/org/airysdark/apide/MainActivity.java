@@ -1130,14 +1130,17 @@ public final class MainActivity extends Activity {
     }
 
     private void addOrSelectTab(String name, String source, String uri) {
-        syncActiveTab();
         for (int i = 0; i < openTabs.size(); i++) {
             FileTab tab = openTabs.get(i);
             if ((uri != null && uri.equals(tab.uri)) || (uri == null && name.equals(tab.name))) {
-                tab.name=name; tab.source=source; tab.uri=uri; tab.dirty=false; activateTab(i); return;
+                tab.name=name; tab.source=source; tab.uri=uri; tab.dirty=false; activeTabIndex=i;
+                getSharedPreferences(FILE_PREFS,MODE_PRIVATE).edit().putString(LAST_SAVE_URI,uri==null?"":uri).apply();
+                renderTabs(); return;
             }
         }
-        openTabs.add(new FileTab(name, source, uri, false)); activateTab(openTabs.size()-1);
+        openTabs.add(new FileTab(name, source, uri, false)); activeTabIndex=openTabs.size()-1;
+        getSharedPreferences(FILE_PREFS,MODE_PRIVATE).edit().putString(LAST_SAVE_URI,uri==null?"":uri).apply();
+        renderTabs();
     }
 
     private void activateTab(int index) {
