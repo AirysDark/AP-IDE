@@ -41,7 +41,7 @@ public class CustomPackageArchiveExtractorTest {
         try {
             CustomBoardPackageManifest.Artifact artifact = artifact(archiveBytes);
             try (FileOutputStream out = new FileOutputStream(archive, false)) {
-                out.write(zip("library/src/library.cpp", "tampered"));
+                out.write(zip("library/src/library.cpp", "tamper"));
             }
             try {
                 CustomPackageArchiveExtractor.extractVerifiedArchive(archive, artifact, root);
