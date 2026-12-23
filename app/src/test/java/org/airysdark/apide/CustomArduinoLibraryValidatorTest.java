@@ -94,6 +94,27 @@ public class CustomArduinoLibraryValidatorTest {
         }
     }
 
+    @Test
+    public void rejectsSymbolicLinkUsedAsLibraryWrapperWhenSupported() throws Exception {
+        File root = freshDirectory();
+        File outside = freshDirectory();
+        try {
+            File src = new File(outside, "src");
+            assertTrue(src.mkdir());
+            write(new File(src, "Example.cpp"), "void setup() {}");
+            File link = new File(root, "library-wrapper");
+            try {
+                Files.createSymbolicLink(link.toPath(), outside.toPath());
+            } catch (UnsupportedOperationException | IOException | SecurityException unavailable) {
+                return; // Symlink creation is not supported in this test environment.
+            }
+            expectInvalid(root);
+        } finally {
+            deleteTree(root);
+            deleteTree(outside);
+        }
+    }
+
     private void expectInvalid(File root) throws IOException {
         try {
             CustomArduinoLibraryValidator.validate(root);
