@@ -50,7 +50,7 @@ public final class ArduinoCoreInventory {
         identity(id,version,architecture);
         if(boards==null || boards.size()>500) throw new IOException("Invalid board list.");
         List<String> clean=new ArrayList<>();
-        for(String b:boards) { if(b==null||!b.matches("[A-Za-z0-9._-]{1,128}")) throw new IOException("Invalid board ID."); if(!clean.contains(b))clean.add(b); }
+        for(String b:boards) { if(b==null||!b.matches("[A-Za-z0-9._:-]{1,160}")) throw new IOException("Invalid board ID."); if(!clean.contains(b))clean.add(b); }
         if(sha256==null||!sha256.matches("(?i)[0-9a-f]{64}")) throw new IOException("A valid archive SHA-256 is required.");
         File f=inside(directory==null?null:directory.getPath());
         if(!f.isDirectory()||!new File(f,"platform.txt").isFile()||Files.isSymbolicLink(new File(f,"platform.txt").toPath()))
@@ -120,5 +120,15 @@ public final class ArduinoCoreInventory {
     private static String enc(String s){return Base64.getEncoder().encodeToString(s.getBytes(java.nio.charset.StandardCharsets.UTF_8));}
     private static String dec(String s)throws IOException{try{return new String(Base64.getDecoder().decode(s),java.nio.charset.StandardCharsets.UTF_8);}catch(IllegalArgumentException e){throw new IOException("Invalid encoded core inventory field.",e);}}
     private static String encodeBoards(List<String> b){List<String> out=new ArrayList<>();for(String s:b)out.add(enc(s));return String.join(",",out);}
-    private static List<String> decodeBoards(String s)throws IOException{List<String> out=new ArrayList<>();if(!s.isEmpty())for(String part:s.split(",",-1))out.add(dec(part));if(out.size()>500)throw new IOException("Core board list exceeds limit.");return out;}
+    private static List<String> decodeBoards(String s)throws IOException{
+        List<String> out=new ArrayList<>();
+        if(!s.isEmpty()) for(String part:s.split(",",-1)) {
+            String board=dec(part);
+            if(!board.matches("[A-Za-z0-9._:-]{1,160}")) throw new IOException("Invalid board ID in core inventory.");
+            if(out.contains(board)) throw new IOException("Duplicate board ID in core inventory.");
+            out.add(board);
+        }
+        if(out.size()>500)throw new IOException("Core board list exceeds limit.");
+        return out;
+    }
 }
