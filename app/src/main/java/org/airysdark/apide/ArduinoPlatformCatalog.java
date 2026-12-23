@@ -72,6 +72,7 @@ public final class ArduinoPlatformCatalog {
                     .append(" ").append(version);
             if (!architecture.isEmpty()) out.append(" [").append(architecture).append("]");
             if (!boards.isEmpty()) out.append("\nBoards: ").append(joinBoards(boards, 4));
+            out.append("\nTool dependencies: ").append(toolDependencies.size());
             if (url.isEmpty()) out.append("\nNo platform archive URL in index");
             else out.append("\nArchive: ").append(humanSize(sizeBytes));
             return out.toString();
