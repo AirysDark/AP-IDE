@@ -217,7 +217,8 @@ Every phase is divided into **four parts** so work can be tracked in smaller, re
 - [x] Bound library-index responses and require HTTPS without redirects for the catalogue fetch
 - [x] Add a reusable library install pipeline that downloads verified index archives, safely extracts and validates layouts, installs version-specific directories, and records the inventory
 - [x] Add safe removal for inventoried libraries with directory staging and inventory recovery on registry-write failure
-- [ ] Wire install/remove actions into the catalogue UI and dependency-plan execution
+- [x] Add a catalogue Install action for metadata-valid, dependency-free library versions; perform download, verification, extraction, installation, and inventory updates off the UI thread
+- [ ] Add dependency-aware installation actions and a user interface for listing, enabling, updating, and removing installed libraries
 - [x] Resolve dependency trees into dependency-first plans; honor exact declared versions, choose the highest dotted version when unspecified, and reject missing dependencies or unsafe archive metadata
 - [x] Record exact library version requirements in project-local settings
 - [x] Add a durable, atomic library inventory for validated installed versions, with SHA-256 metadata, enable/disable state, and record-only removal

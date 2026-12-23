@@ -1256,11 +1256,23 @@ public final class MainActivity extends Activity {
                                                 details.append(version.dependencies.get(d).toString());
                                             }
                                         }
-                                        details.append("\n\nCatalogue only: installation, installed-version tracking, and dependency resolution are not yet available.");
+                                        boolean installable = version.hasVerifiedArchiveMetadata()
+                                                && version.dependencies.isEmpty()
+                                                && version.sizeBytes <= CustomPackageArchiveInspector.MAX_ARCHIVE_BYTES;
+                                        if (version.dependencies.isEmpty()) {
+                                            details.append("\n\n").append(installable
+                                                    ? "This version has no declared dependencies and can be installed after archive verification."
+                                                    : "Install is unavailable because archive metadata is invalid or the archive exceeds the safe ZIP limit.");
+                                        } else {
+                                            details.append("\n\nInstall is not offered yet: this version declares dependencies. Dependency-plan execution is still being connected.");
+                                        }
                                         new AlertDialog.Builder(MainActivity.this)
                                                 .setTitle("Library details")
                                                 .setMessage(details.toString())
-                                                .setPositiveButton("Close", (d, w) -> { })
+                                                .setPositiveButton(installable ? "Install" : "Close", (d, w) -> {
+                                                    if (installable) installLibraryVersion(version);
+                                                })
+                                                .setNegativeButton("Cancel", (d, w) -> { })
                                                 .show();
                                     })
                                     .setNegativeButton("Close", (d, w) -> { })
@@ -1274,6 +1286,42 @@ public final class MainActivity extends Activity {
                     worker.start();
                 })
                 .show();
+    }
+
+
+    /** Install a dependency-free catalogue version on a worker thread, using app-private storage. */
+    private void installLibraryVersion(ArduinoLibraryCatalog.LibraryVersion version) {
+        status.setText("Preparing library install: " + version.name + " " + version.version + "…");
+        Thread worker = new Thread(() -> {
+            String outcome;
+            try {
+                File privateRoot = new File(getFilesDir(), "arduino");
+                File staging = new File(privateRoot, "library-staging");
+                File libraries = new File(privateRoot, "libraries");
+                File inventory = new File(privateRoot, "library-inventory.properties");
+                ArduinoLibraryInstallPipeline.Result installed =
+                        ArduinoLibraryInstallPipeline.install(version, staging, libraries, inventory);
+                outcome = "Installed " + installed.name + " " + installed.version
+                        + "\\nLocation: " + installed.installedDirectory.getAbsolutePath()
+                        + "\\nSHA-256 verified and inventory updated.";
+            } catch (Exception failure) {
+                String reason = failure.getMessage();
+                outcome = "Library installation failed safely.\\n"
+                        + (reason == null || reason.trim().isEmpty()
+                        ? failure.getClass().getSimpleName() : reason);
+            }
+            final String message = outcome;
+            new Handler(Looper.getMainLooper()).post(() -> {
+                status.setText(message.startsWith("Installed ") ? "Library installed." : "Library install failed.");
+                new AlertDialog.Builder(MainActivity.this)
+                        .setTitle(message.startsWith("Installed ") ? "Library installed" : "Library install failed")
+                        .setMessage(message)
+                        .setPositiveButton("OK", (d, w) -> { })
+                        .show();
+            });
+        }, "ap-ide-library-install");
+        worker.setDaemon(true);
+        worker.start();
     }
 
     private void showPlannedFeature(String title, String message) {
