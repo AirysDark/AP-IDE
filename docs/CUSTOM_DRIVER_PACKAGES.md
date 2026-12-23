@@ -1,6 +1,6 @@
 # Custom board driver and support-package design
 
-This document defines the safe package-management boundary for AP-IDE. The metadata parser and bounded artifact downloader are implemented. Read-only ZIP inspection now checks entry paths, Unix symlink metadata, conflicting parent/file paths, and declared expansion limits. Extraction, installation, and UI integration remain future work.
+This document defines the safe package-management boundary for AP-IDE. The metadata parser, bounded artifact downloader, read-only ZIP inspector, and isolated staging extractor are implemented. Extraction re-verifies artifact size and SHA-256, runs ZIP preflight inspection, writes only into a newly created staging child, enforces actual streamed per-file and total expanded-byte limits, refuses overwrites, and removes the staging tree after failures. Activation, package-layout validation, installation UI, and installation/removal remain future work. The extractor does not execute package content.
 
 ## Package categories
 
@@ -53,8 +53,8 @@ The initial `CustomBoardPackageManifest` parser validates schema version, requir
 1. Parse the manifest as untrusted input and reject unknown schema versions, missing required fields, malformed identifiers, invalid URLs, negative or excessive artifact sizes, and malformed SHA-256 values.
 2. Enforce HTTPS for remote artifacts unless the user explicitly imports a local file through Android's document picker.
 3. Download to app-private staging storage with connection/read timeouts and a strict byte limit; never extract directly into a destination.
-4. Verify the complete artifact size and SHA-256 digest before extraction or activation. A digest proves consistency with the manifest, not publisher identity; signed metadata or a trusted repository is a later hardening requirement.
-5. The current read-only ZIP inspector rejects traversal/absolute/ambiguous paths, duplicate normalized paths, file-as-parent conflicts, Unix symlink entries, unsupported ZIP64/multi-disk layouts, excessive entry counts, and excessive declared expansion. It is a preflight check, not permission to extract directly into a final destination.
+4. Verify the complete artifact size and SHA-256 digest before extraction or activation. The extractor independently re-checks both before reading the ZIP. A digest proves consistency with the manifest, not publisher identity; signed metadata or a trusted repository is a later hardening requirement.
+5. The read-only ZIP inspector rejects traversal/absolute/ambiguous paths, duplicate normalized paths, file-as-parent conflicts, Unix symlink entries, unsupported ZIP64/multi-disk layouts, excessive entry counts, and excessive declared expansion. The staging extractor re-checks each entry path and applies actual byte limits while writing. It accepts only the declared Arduino-library archive kind, re-hashes the artifact before extraction, and refuses an existing staging destination. Extraction is still not installation: callers must validate library layout and target compatibility before any activation.
 6. Show the package name, version, target board, requested file destinations, source, and licence before installation. Require explicit user confirmation.
 7. Install board-support libraries in an app-managed package directory. Keep a manifest of installed files so update, disable, and removal can be performed without deleting user sketches or unrelated files.
 8. Use atomic staging and activation so interrupted installs do not leave a half-installed package active. Preserve the previous version until the new version passes validation.
