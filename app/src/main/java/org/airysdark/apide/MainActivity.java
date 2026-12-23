@@ -166,6 +166,11 @@ public final class MainActivity extends Activity {
         fileActions.addView(saveButton, new LinearLayout.LayoutParams(0, -2, 1));
         root.addView(fileActions, new LinearLayout.LayoutParams(-1, -2));
 
+        Button matchButton = new Button(this);
+        matchButton.setText("Match brace");
+        matchButton.setOnClickListener(v -> findMatchingBrace());
+        root.addView(matchButton, new LinearLayout.LayoutParams(-1, -2));
+
         Button checkButton = new Button(this);
         checkButton.setText("Check sketch");
         checkButton.setOnClickListener(v -> checkSketch());
@@ -301,6 +306,74 @@ public final class MainActivity extends Activity {
             numbers.append(i);
         }
         lineNumbers.setText(numbers.toString());
+    }
+
+    /** Finds the matching brace near the cursor, ignoring braces in strings and comments. */
+    private void findMatchingBrace() {
+        String source = sketchEditor.getText().toString();
+        int cursor = sketchEditor.getSelectionStart();
+        int brace = -1;
+        if (cursor < source.length() && isBrace(source.charAt(cursor))) brace = cursor;
+        else if (cursor > 0 && isBrace(source.charAt(cursor - 1))) brace = cursor - 1;
+        if (brace < 0) {
+            status.setText("Place the cursor next to an opening or closing brace.");
+            return;
+        }
+
+        boolean[] code = codeCharacterMask(source);
+        if (!code[brace]) {
+            status.setText("The selected brace is inside a string or comment.");
+            return;
+        }
+        char target = source.charAt(brace);
+        int direction = target == '{' ? 1 : -1;
+        int depth = 0;
+        for (int i = brace; i >= 0 && i < source.length(); i += direction) {
+            if (!code[i]) continue;
+            char ch = source.charAt(i);
+            if (ch == '{') depth += direction;
+            else if (ch == '}') depth -= direction;
+            if (depth == 0) {
+                sketchEditor.requestFocus();
+                sketchEditor.setSelection(i);
+                status.setText("Matching brace found at character " + (i + 1) + ".");
+                return;
+            }
+        }
+        status.setText("No matching brace found.");
+    }
+
+    private boolean isBrace(char c) {
+        return c == '{' || c == '}';
+    }
+
+    /** Marks source characters that are outside C/C++ strings, character literals, and comments. */
+    private boolean[] codeCharacterMask(String source) {
+        boolean[] code = new boolean[source.length()];
+        final int NORMAL = 0, STRING = 1, CHARACTER = 2, LINE_COMMENT = 3, BLOCK_COMMENT = 4;
+        int state = NORMAL;
+        boolean escaped = false;
+        for (int i = 0; i < source.length(); i++) {
+            char ch = source.charAt(i);
+            char next = i + 1 < source.length() ? source.charAt(i + 1) : 0;
+            if (state == NORMAL) {
+                if (ch == '/' && next == '/') { state = LINE_COMMENT; i++; continue; }
+                if (ch == '/' && next == '*') { state = BLOCK_COMMENT; i++; continue; }
+                if (ch == '"') { state = STRING; escaped = false; continue; }
+                if (ch == '\'') { state = CHARACTER; escaped = false; continue; }
+                code[i] = true;
+            } else if (state == STRING || state == CHARACTER) {
+                if (escaped) escaped = false;
+                else if (ch == '\\') escaped = true;
+                else if ((state == STRING && ch == '"') || (state == CHARACTER && ch == '\'')) state = NORMAL;
+            } else if (state == LINE_COMMENT) {
+                if (ch == '\n') state = NORMAL;
+            } else if (state == BLOCK_COMMENT && ch == '*' && next == '/') {
+                state = NORMAL;
+                i++;
+            }
+        }
+        return code;
     }
 
     /** Lightweight source sanity check, not a C++ compiler. */
