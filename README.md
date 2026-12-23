@@ -55,6 +55,7 @@ Every phase is divided into **four parts** so work can be tracked in smaller, re
 
 #### Part 4 — Projects and verification
 - [x] Basic source sanity checks (not a compiler)
+- [x] Create a named sketch from a starter template and save it through Android's document picker
 - [ ] Organise sketches as named projects and follow Arduino sketch-folder/file naming conventions
 - [ ] Add tests for open/save, empty files, unusual filenames, malformed source, and recovery
 
