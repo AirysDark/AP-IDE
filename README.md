@@ -216,7 +216,7 @@ Every phase is divided into **four parts** so work can be tracked in smaller, re
 - [x] Show version details, target architectures, archive metadata validity, declared size, and dependency names before any download is considered
 - [x] Bound library-index responses and require HTTPS without redirects for the catalogue fetch
 - [ ] Download, verify, structurally validate, install, update, and safely remove libraries
-- [ ] Resolve library dependencies recursively and report missing-library errors
+- [x] Resolve dependency trees into dependency-first plans; honor exact declared versions, choose the highest dotted version when unspecified, and reject missing dependencies or unsafe archive metadata
 - [x] Record exact library version requirements in project-local settings
 - [ ] Persist a real installed-library inventory and offline cache status
 
