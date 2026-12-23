@@ -24,6 +24,46 @@ public class CustomPackageActivationCoordinatorTest {
         f.delete();
     }
 
+    @Test public void writesOwnershipManifestBeforeCommittingTransaction() throws Exception {
+        Fixture f = new Fixture();
+        File source = new File(f.staging, "source.txt");
+        Files.write(source.toPath(), "owned".getBytes("UTF-8"));
+        File manifestFile = new File(f.root, "ownership.json");
+        CustomPackageActivationCoordinator.Result result =
+                CustomPackageActivationCoordinator.activateWithOwnershipManifest(
+                        Arrays.asList(new CustomPackageActivationCoordinator.InstallFile(source, "src/source.txt")),
+                        f.journal, manifestFile);
+        assertTrue(manifestFile.isFile());
+        CustomPackageFileOwnershipManifest manifest = CustomPackageFileOwnershipManifest.parse(
+                new String(Files.readAllBytes(manifestFile.toPath()), "UTF-8"));
+        assertEquals("example", manifest.packageId);
+        assertEquals("1.0", manifest.version);
+        assertTrue(CustomPackageOwnershipVerifier.verify(f.destination, manifest).isValid());
+        assertEquals(CustomPackageInstallJournal.Stage.COMMITTED, f.journal.read().stage);
+        assertEquals(1, result.files.size());
+        f.delete();
+    }
+
+    @Test public void refusesExistingOwnershipManifestBeforeActivatingFiles() throws Exception {
+        Fixture f = new Fixture();
+        File source = new File(f.staging, "source.txt");
+        Files.write(source.toPath(), "owned".getBytes("UTF-8"));
+        File manifestFile = new File(f.root, "ownership.json");
+        Files.write(manifestFile.toPath(), "keep".getBytes("UTF-8"));
+        try {
+            CustomPackageActivationCoordinator.activateWithOwnershipManifest(
+                    Arrays.asList(new CustomPackageActivationCoordinator.InstallFile(source, "src/source.txt")),
+                    f.journal, manifestFile);
+            fail("Existing manifest must not be replaced");
+        } catch (IOException expected) {
+            assertTrue(expected.getMessage().contains("already exists"));
+        }
+        assertEquals("keep", new String(Files.readAllBytes(manifestFile.toPath()), "UTF-8"));
+        assertFalse(f.destination.exists());
+        assertEquals(CustomPackageInstallJournal.Stage.EXTRACTED, f.journal.read().stage);
+        f.delete();
+    }
+
     @Test public void refusesPreexistingDestinationWithoutChangingIt() throws Exception {
         Fixture f = new Fixture();
         File source = new File(f.staging, "source.txt");

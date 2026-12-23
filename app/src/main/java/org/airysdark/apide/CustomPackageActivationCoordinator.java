@@ -59,6 +59,21 @@ public final class CustomPackageActivationCoordinator {
 
     public static Result activate(List<InstallFile> plan, CustomPackageInstallJournal journal)
             throws IOException {
+        return activateInternal(plan, journal, null);
+    }
+
+    /**
+     * Activates files, writes a durable ownership manifest, and only then commits the journal.
+     * The manifest must live outside both staging and the installed package tree.
+     */
+    public static Result activateWithOwnershipManifest(List<InstallFile> plan,
+            CustomPackageInstallJournal journal, File manifestFile) throws IOException {
+        if (manifestFile == null) throw new IllegalArgumentException("Ownership manifest path is required.");
+        return activateInternal(plan, journal, manifestFile);
+    }
+
+    private static Result activateInternal(List<InstallFile> plan, CustomPackageInstallJournal journal,
+            File manifestFile) throws IOException {
         if (plan == null || plan.isEmpty() || journal == null) {
             throw new IllegalArgumentException("A non-empty install plan and transaction journal are required.");
         }
@@ -109,8 +124,33 @@ public final class CustomPackageActivationCoordinator {
             prepared.add(new Prepared(source, target, item.destinationRelativePath, size, hash(source)));
         }
 
+        File canonicalManifest = null;
+        if (manifestFile != null) {
+            canonicalManifest = manifestFile.getAbsoluteFile();
+            File manifestParent = canonicalManifest.getParentFile();
+            if (manifestParent == null || !manifestParent.isDirectory()) {
+                throw new IOException("Ownership manifest parent directory must already exist.");
+            }
+            File canonicalParent = manifestParent.getCanonicalFile();
+            canonicalManifest = new File(canonicalParent, canonicalManifest.getName());
+            if (canonicalManifest.toPath().startsWith(destinationRoot.toPath())
+                    || canonicalManifest.toPath().startsWith(stagingRoot.toPath())
+                    || destinationRoot.toPath().startsWith(canonicalManifest.toPath())
+                    || stagingRoot.toPath().startsWith(canonicalManifest.toPath())) {
+                throw new IOException("Ownership manifest must be outside staging and installed package trees.");
+            }
+            if (!tx.packageId.matches("[A-Za-z0-9][A-Za-z0-9._-]{0,159}")
+                    || !tx.version.matches("[A-Za-z0-9][A-Za-z0-9.+_-]{0,159}")) {
+                throw new IOException("Transaction package identity cannot be represented in an ownership manifest.");
+            }
+            if (canonicalManifest.exists() || Files.isSymbolicLink(canonicalManifest.toPath())) {
+                throw new IOException("Ownership manifest already exists; refusing to replace it.");
+            }
+        }
+
         List<File> createdFiles = new ArrayList<>();
         List<File> createdDirectories = new ArrayList<>();
+        boolean manifestWritten = false;
         try {
             if (!destinationRoot.exists()) {
                 if (!destinationRoot.mkdirs()) throw new IOException("Cannot create installation destination.");
@@ -146,13 +186,21 @@ public final class CustomPackageActivationCoordinator {
                     throw new IOException("Installed file verification failed: " + item.relativePath);
                 }
             }
-            journal.advance(CustomPackageInstallJournal.Stage.COMMITTED);
             List<ActivatedFile> activated = new ArrayList<>();
             for (Prepared item : prepared) {
                 activated.add(new ActivatedFile(item.relativePath, item.size, item.sha256));
             }
+            if (canonicalManifest != null) {
+                CustomPackageOwnershipManifestStore.writeNew(canonicalManifest, tx.packageId, tx.version, activated);
+                manifestWritten = true;
+            }
+            journal.advance(CustomPackageInstallJournal.Stage.COMMITTED);
             return new Result(activated);
         } catch (IOException | RuntimeException failure) {
+            if (manifestWritten && canonicalManifest != null) {
+                try { Files.deleteIfExists(canonicalManifest.toPath()); }
+                catch (IOException cleanup) { failure.addSuppressed(cleanup); }
+            }
             for (int i = createdFiles.size() - 1; i >= 0; i--) {
                 try { Files.deleteIfExists(createdFiles.get(i).toPath()); }
                 catch (IOException cleanup) { failure.addSuppressed(cleanup); }
