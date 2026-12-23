@@ -601,44 +601,9 @@ public final class MainActivity extends Activity {
 
     /** Lightweight source sanity check, not a C++ compiler. */
     private void checkSketch() {
-        String source = sketchEditor.getText().toString();
-        if (source.trim().isEmpty()) {
-            status.setText("Check failed: sketch is empty.");
-            return;
-        }
-        if (!source.contains("void setup(")) {
-            status.setText("Check failed: missing void setup().");
-            return;
-        }
-        if (!source.contains("void loop(")) {
-            status.setText("Check failed: missing void loop().");
-            return;
-        }
-        int braces = 0;
-        boolean inString = false;
-        boolean escaped = false;
-        for (int i = 0; i < source.length(); i++) {
-            char c = source.charAt(i);
-            if (inString) {
-                if (escaped) escaped = false;
-                else if (c == 92) escaped = true;
-                else if (c == '"') inString = false;
-                continue;
-            }
-            if (c == '"') inString = true;
-            else if (c == '{') braces++;
-            else if (c == '}' && --braces < 0) {
-                status.setText("Check failed: extra closing brace near character " + i + ".");
-                return;
-            }
-        }
-        if (braces != 0) {
-            status.setText("Check failed: braces are unbalanced.");
-        } else if (inString) {
-            status.setText("Check warning: a string literal may not be closed.");
-        } else {
-            status.setText("Basic checks passed. This is not a compile; board and library errors are not detected.");
-        }
+        SketchSourceAnalyzer.Result result = SketchSourceAnalyzer.analyze(
+                sketchEditor.getText().toString());
+        status.setText(result.message);
     }
 
     /** Edit and persist one additional Arduino package-index URL per line. */
