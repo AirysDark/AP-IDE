@@ -60,6 +60,9 @@ public final class ArduinoExtractedPackageValidator {
             throw new IOException("Staged and extracted package counts do not match.");
         }
         List<PackageReport> reports = new ArrayList<>();
+        // Only clean directories after their canonical location has been proven to be inside
+        // this transaction's isolated staging tree. Never delete paths from an untrusted Result.
+        List<File> safeDirectories = new ArrayList<>();
         try {
             int platformCount = 0;
             for (int i = 0; i < staged.artifacts.size(); i++) {
@@ -80,6 +83,7 @@ public final class ArduinoExtractedPackageValidator {
                         || Files.isSymbolicLink(directory.toPath())) {
                     throw new IOException("Extracted package directory is outside its expected isolated staging path.");
                 }
+                safeDirectories.add(canonicalDirectory);
                 Scan scan = scanTree(canonicalDirectory);
                 File platformMetadata = null;
                 if (artifact.artifactId.startsWith("platform-")) {
@@ -100,7 +104,7 @@ public final class ArduinoExtractedPackageValidator {
             }
             return new Result(reports);
         } catch (IOException | RuntimeException failure) {
-            for (File directory : extracted.extractedDirectories) {
+            for (File directory : safeDirectories) {
                 try { deleteTree(directory); } catch (IOException cleanupFailure) {
                     failure.addSuppressed(cleanupFailure);
                 }
