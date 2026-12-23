@@ -81,6 +81,22 @@ public final class CustomBoardPackageManifest {
             this.sha256 = sha256.toLowerCase(Locale.ROOT);
             this.sizeBytes = sizeBytes;
         }
+
+        /** Creates a validated artifact descriptor from official Arduino library-index metadata. */
+        public static Artifact forArduinoLibrary(String id, String url, String sha256, long sizeBytes)
+                throws JSONException {
+            if (id == null || !IDENTIFIER.matcher(id).matches()) {
+                throw new JSONException("Invalid Arduino library artifact ID.");
+            }
+            if (sizeBytes <= 0 || sizeBytes > MAX_ARTIFACT_BYTES) {
+                throw new JSONException("Arduino library archive size is outside the allowed range.");
+            }
+            if (sha256 == null || !SHA256.matcher(sha256).matches()) {
+                throw new JSONException("Arduino library archive requires a valid SHA-256 digest.");
+            }
+            validateHttpsUrl(url);
+            return new Artifact(id, "arduino-library-archive", url, sha256, sizeBytes);
+        }
     }
 
     /** Parse and validate a manifest, throwing JSONException with a user-readable reason. */

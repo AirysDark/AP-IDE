@@ -215,11 +215,14 @@ Every phase is divided into **four parts** so work can be tracked in smaller, re
 - [x] Add a Libraries menu catalogue browser that searches the official Arduino library index on a worker thread and displays matching versions (Java lambda parameter collision fixed after CI compile failure)
 - [x] Show version details, target architectures, archive metadata validity, declared size, and dependency names before any download is considered
 - [x] Bound library-index responses and require HTTPS without redirects for the catalogue fetch
-- [ ] Download, verify, structurally validate, install, update, and safely remove libraries
+- [x] Add a reusable library install pipeline that downloads verified index archives, safely extracts and validates layouts, installs version-specific directories, and records the inventory
+- [x] Add safe removal for inventoried libraries with directory staging and inventory recovery on registry-write failure
+- [ ] Wire install/remove actions into the catalogue UI and dependency-plan execution
 - [x] Resolve dependency trees into dependency-first plans; honor exact declared versions, choose the highest dotted version when unspecified, and reject missing dependencies or unsafe archive metadata
 - [x] Record exact library version requirements in project-local settings
 - [x] Add a durable, atomic library inventory for validated installed versions, with SHA-256 metadata, enable/disable state, and record-only removal
-- [ ] Connect the inventory to a real library installer and report offline cache status
+- [x] Connect a reusable installer pipeline to the durable library inventory
+- [ ] Wire installed-library inventory and verified archive cache into the UI and project offline-readiness report
 
 #### Part 4 — Project configuration and offline readiness
 - [x] Add a project-local settings format for board ID, exact pinned core package/version, and required library versions
