@@ -79,7 +79,8 @@ public final class ArduinoLibraryInstallPipeline {
         File extractedRoot = extracted.layout.libraryRoot.getCanonicalFile();
         File extractionParent = extracted.directory.getCanonicalFile();
         String extractionPrefix = extractionParent.getPath() + File.separator;
-        if (!extractedRoot.getPath().startsWith(extractionPrefix)) {
+        if (!extractedRoot.equals(extractionParent)
+                && !extractedRoot.getPath().startsWith(extractionPrefix)) {
             deleteTree(extracted.directory);
             throw new IOException("Validated library root is outside its extraction staging directory.");
         }
