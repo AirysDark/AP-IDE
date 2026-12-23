@@ -38,11 +38,11 @@ The roadmap is ordered by dependencies: first make the editor dependable, then a
 - [x] Basic sketch editing
 - [x] Open and save `.ino` files through Android's document picker
 - [x] Basic source sanity checks
-- [ ] Keep the current sketch and filename visible in the UI
+- [x] Keep the current sketch filename visible in the UI and indicate unsaved edits
 - [ ] Add line numbers, auto-indentation, matching-brace support, and improved editing/navigation
 - [ ] Add C/C++ syntax highlighting and readable compiler-output presentation
 - [ ] Support organising sketches as named projects and handling Arduino's sketch-folder/file naming convention
-- [ ] Add safe unsaved-changes prompts and recoverable editor state after activity/process recreation
+- [x] Warn before discarding edits when opening another sketch or exiting\n- [x] Preserve editor text, filename, and dirty state during activity recreation\n- [ ] Add process-death recovery and tests for file open/save, unusual filenames, and malformed source
 - [ ] Add tests for file open/save, empty files, unusual filenames, and malformed source
 
 **Exit criteria:** users can create, reopen, edit, and save sketches reliably without losing unsaved work.
