@@ -30,58 +30,33 @@ public final class CustomPackageInventory {
         public final State state;
 
         private Entry(CustomBoardPackageManifest manifest, File stagedDirectory, State state) {
-            this.packageId = manifest.packageId;
-            this.displayName = manifest.displayName;
-            this.version = manifest.version;
-            this.packageType = manifest.packageType;
-            List<String> targets = new ArrayList<>();
-            for (CustomBoardPackageManifest.Target target : manifest.targets) {
-                if (!targets.contains(target.boardId)) targets.add(target.boardId);
-            }
-            this.targetBoardIds = Collections.unmodifiableList(targets);
-            this.stagedDirectory = stagedDirectory;
-            this.state = state;
+            this(manifest.packageId, manifest.displayName, manifest.version, manifest.packageType,
+                    collectTargetIds(manifest), stagedDirectory, state);
         }
 
-        private Entry withState(State next) {
-            Entry copy = new EntryData(packageId, displayName, version, packageType,
-                    targetBoardIds, stagedDirectory, next).toEntry();
-            return copy;
-        }
-    }
-
-    // Private value-copy helper keeps Entry immutable without needing a manifest during transitions.
-    private static final class EntryData {
-        final String packageId, displayName, version, packageType;
-        final List<String> targets;
-        final File directory;
-        final State state;
-
-        EntryData(String packageId, String displayName, String version, String packageType,
+        private Entry(String packageId, String displayName, String version, String packageType,
                 List<String> targets, File directory, State state) {
             this.packageId = packageId;
             this.displayName = displayName;
             this.version = version;
             this.packageType = packageType;
-            this.targets = targets;
-            this.directory = directory;
+            this.targetBoardIds = Collections.unmodifiableList(new ArrayList<>(targets));
+            this.stagedDirectory = directory;
             this.state = state;
         }
 
-        Entry toEntry() {
-            return new Entry(packageId, displayName, version, packageType, targets, directory, state);
+        private Entry withState(State next) {
+            return new Entry(packageId, displayName, version, packageType,
+                    targetBoardIds, stagedDirectory, next);
         }
-    }
 
-    private Entry(String packageId, String displayName, String version, String packageType,
-            List<String> targets, File directory, State state) {
-        this.packageId = packageId;
-        this.displayName = displayName;
-        this.version = version;
-        this.packageType = packageType;
-        this.targetBoardIds = Collections.unmodifiableList(new ArrayList<>(targets));
-        this.stagedDirectory = directory;
-        this.state = state;
+        private static List<String> collectTargetIds(CustomBoardPackageManifest manifest) {
+            List<String> targets = new ArrayList<>();
+            for (CustomBoardPackageManifest.Target target : manifest.targets) {
+                if (!targets.contains(target.boardId)) targets.add(target.boardId);
+            }
+            return targets;
+        }
     }
 
     private final Map<String, Entry> entries = new LinkedHashMap<>();
