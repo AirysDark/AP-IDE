@@ -101,6 +101,49 @@ public final class ArduinoLibraryInstallPipeline {
         }
     }
 
+    /**
+     * Installs a dependency-first catalogue plan as a guarded operation. Existing exact versions
+     * are reused. If any new package fails, packages installed by this call are removed in reverse
+     * order; rollback failures are attached to the original failure for diagnosis.
+     */
+    public static List<Result> installPlan(ArduinoLibraryDependencyResolver.Plan plan,
+            File privateStagingRoot, File libraryRoot, File inventoryFile) throws IOException {
+        if (plan == null || plan.installOrder == null || plan.installOrder.isEmpty()) {
+            throw new IOException("A non-empty resolved library installation plan is required.");
+        }
+        List<Result> installedThisRun = new java.util.ArrayList<>();
+        try {
+            for (ArduinoLibraryCatalog.LibraryVersion candidate : plan.installOrder) {
+                if (candidate == null || !candidate.hasVerifiedArchiveMetadata()) {
+                    throw new IOException("The dependency plan contains invalid archive metadata.");
+                }
+                if (candidate.sizeBytes > CustomPackageArchiveInspector.MAX_ARCHIVE_BYTES) {
+                    throw new IOException("Library archive exceeds the safe ZIP inspector limit: " + candidate.key());
+                }
+                boolean alreadyInstalled = false;
+                for (ArduinoLibraryInventory.Entry entry : listInstalled(libraryRoot, inventoryFile)) {
+                    if (entry.name.equals(candidate.name) && entry.version.equals(candidate.version)) {
+                        alreadyInstalled = true;
+                        break;
+                    }
+                }
+                if (alreadyInstalled) continue;
+                installedThisRun.add(install(candidate, privateStagingRoot, libraryRoot, inventoryFile));
+            }
+            return java.util.Collections.unmodifiableList(new java.util.ArrayList<>(installedThisRun));
+        } catch (IOException failure) {
+            for (int i = installedThisRun.size() - 1; i >= 0; i--) {
+                Result installed = installedThisRun.get(i);
+                try {
+                    remove(libraryRoot, inventoryFile, installed.name, installed.version);
+                } catch (IOException rollbackFailure) {
+                    failure.addSuppressed(rollbackFailure);
+                }
+            }
+            throw failure;
+        }
+    }
+
     public static List<ArduinoLibraryInventory.Entry> listInstalled(File libraryRoot, File inventoryFile)
             throws IOException {
         return new ArduinoLibraryInventory(libraryRoot, inventoryFile).list();

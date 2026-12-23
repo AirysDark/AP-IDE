@@ -5,6 +5,8 @@ import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.Collections;
@@ -170,13 +172,16 @@ public final class ArduinoLibraryInventory {
             properties.store(output, "AP-IDE Arduino library inventory");
             output.getFD().sync();
         }
-        if (inventoryFile.exists() && !inventoryFile.delete()) {
+        try {
+            try {
+                Files.move(temporary.toPath(), inventoryFile.toPath(),
+                        StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            } catch (AtomicMoveNotSupportedException unsupported) {
+                Files.move(temporary.toPath(), inventoryFile.toPath(), StandardCopyOption.REPLACE_EXISTING);
+            }
+        } catch (IOException failure) {
             temporary.delete();
-            throw new IOException("Cannot replace previous library inventory.");
-        }
-        if (!temporary.renameTo(inventoryFile)) {
-            temporary.delete();
-            throw new IOException("Cannot finalize library inventory.");
+            throw new IOException("Cannot finalize library inventory; previous inventory was preserved when replacement failed.", failure);
         }
     }
 

@@ -1257,21 +1257,31 @@ public final class MainActivity extends Activity {
                                                 details.append(version.dependencies.get(d).toString());
                                             }
                                         }
-                                        boolean installable = version.hasVerifiedArchiveMetadata()
-                                                && version.dependencies.isEmpty()
-                                                && version.sizeBytes <= CustomPackageArchiveInspector.MAX_ARCHIVE_BYTES;
-                                        if (version.dependencies.isEmpty()) {
-                                            details.append("\n\n").append(installable
-                                                    ? "This version has no declared dependencies and can be installed after archive verification."
-                                                    : "Install is unavailable because archive metadata is invalid or the archive exceeds the safe ZIP limit.");
-                                        } else {
-                                            details.append("\n\nInstall is not offered yet: this version declares dependencies. Dependency-plan execution is still being connected.");
+                                        boolean installable = false;
+                                        String planDescription = "Install is unavailable because the dependency plan or archive metadata is invalid.";
+                                        try {
+                                            ArduinoLibraryDependencyResolver.Plan plan =
+                                                    ArduinoLibraryDependencyResolver.resolve(all, version);
+                                            boolean safe = !plan.installOrder.isEmpty();
+                                            StringBuilder planText = new StringBuilder();
+                                            for (ArduinoLibraryCatalog.LibraryVersion planned : plan.installOrder) {
+                                                safe &= planned.hasVerifiedArchiveMetadata()
+                                                        && planned.sizeBytes <= CustomPackageArchiveInspector.MAX_ARCHIVE_BYTES;
+                                                if (planText.length() > 0) planText.append(" → ");
+                                                planText.append(planned.name).append(" ").append(planned.version);
+                                            }
+                                            installable = safe;
+                                            if (safe) planDescription = "Verified-metadata plan (dependency first): " + planText;
+                                        } catch (ArduinoLibraryDependencyResolver.ResolutionException invalidPlan) {
+                                            planDescription = "Install unavailable: " + invalidPlan.getMessage();
                                         }
+                                        details.append("\n\n").append(planDescription);
+                                        final boolean planInstallable = installable;
                                         new AlertDialog.Builder(MainActivity.this)
                                                 .setTitle("Library details")
                                                 .setMessage(details.toString())
-                                                .setPositiveButton(installable ? "Install" : "Close", (d, w) -> {
-                                                    if (installable) installLibraryVersion(version);
+                                                .setPositiveButton(planInstallable ? "Install plan" : "Close", (d, w) -> {
+                                                    if (planInstallable) installLibraryPlan(version, all);
                                                 })
                                                 .setNegativeButton("Cancel", (d, w) -> { })
                                                 .show();
@@ -1378,8 +1388,58 @@ public final class MainActivity extends Activity {
         worker.start();
     }
 
-    /** Install a dependency-free catalogue version on a worker thread, using app-private storage. */
+    /** Resolve and execute a complete dependency-first install plan off the UI thread. */
+    private void installLibraryPlan(ArduinoLibraryCatalog.LibraryVersion requested,
+            List<ArduinoLibraryCatalog.LibraryVersion> catalogue) {
+        final ArduinoLibraryDependencyResolver.Plan plan;
+        try {
+            plan = ArduinoLibraryDependencyResolver.resolve(catalogue, requested);
+        } catch (ArduinoLibraryDependencyResolver.ResolutionException invalid) {
+            showPlannedFeature("Library dependency plan unavailable", invalid.getMessage());
+            return;
+        }
+        status.setText("Installing library dependency plan…");
+        Thread worker = new Thread(() -> {
+            String failure = null;
+            List<ArduinoLibraryInstallPipeline.Result> installed = java.util.Collections.emptyList();
+            try {
+                File root = new File(getFilesDir(), "arduino");
+                installed = ArduinoLibraryInstallPipeline.installPlan(plan,
+                        new File(root, "library-staging"), new File(root, "libraries"),
+                        new File(root, "library-inventory.properties"));
+            } catch (Exception e) {
+                String detail = e.getMessage();
+                failure = detail == null || detail.trim().isEmpty()
+                        ? e.getClass().getSimpleName() : detail;
+                if (e.getSuppressed().length > 0) {
+                    failure += "\nRollback also reported " + e.getSuppressed().length + " error(s).";
+                }
+            }
+            final String problem = failure;
+            final int installedCount = installed.size();
+            new Handler(Looper.getMainLooper()).post(() -> {
+                if (problem == null) {
+                    status.setText("Library plan complete; installed " + installedCount + " new version(s).");
+                    new AlertDialog.Builder(MainActivity.this).setTitle("Library installation complete")
+                            .setMessage("Installed " + installedCount + " new version(s). Existing exact versions were reused. Libraries remain in AP-IDE private storage and are not yet connected to compilation.")
+                            .setPositiveButton("Installed libraries", (d, w) -> showInstalledLibrariesDialog())
+                            .setNegativeButton("Close", (d, w) -> { }).show();
+                } else {
+                    status.setText("Library plan failed.");
+                    showPlannedFeature("Library installation failed", problem);
+                }
+            });
+        }, "ap-ide-library-plan-install");
+        worker.setDaemon(true);
+        worker.start();
+    }
+
+    /** Backwards-compatible single-version entry point; all installs use the plan pipeline. */
     private void installLibraryVersion(ArduinoLibraryCatalog.LibraryVersion version) {
+        installLibraryPlan(version, java.util.Collections.singletonList(version));
+    }
+
+
         status.setText("Preparing library install: " + version.name + " " + version.version + "…");
         Thread worker = new Thread(() -> {
             String outcome;
