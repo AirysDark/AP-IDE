@@ -3,6 +3,7 @@ package org.airysdark.apide;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
+import java.nio.file.Path;
 
 /**
  * Preflight policy for package-install paths under AP-IDE's private files directory.
@@ -71,11 +72,15 @@ public final class CustomPackagePathPolicy {
     }
 
     private static boolean hasSymlinkComponent(File path) throws IOException {
-        File absolute = path.getAbsoluteFile();
-        File cursor = absolute.getRoot() == null ? new File(".").getAbsoluteFile() : new File(absolute.getRoot());
-        for (File part : absolute.getAbsoluteFile().toPath()) {
-            cursor = new File(cursor, part.toString());
-            if (Files.isSymbolicLink(cursor.toPath())) return true;
+        Path absolute = path.getAbsoluteFile().toPath().normalize();
+        Path root = absolute.getRoot();
+        if (root == null) {
+            throw new IOException("Unable to resolve absolute package path.");
+        }
+        Path cursor = root;
+        for (Path part : absolute) {
+            cursor = cursor.resolve(part);
+            if (Files.isSymbolicLink(cursor)) return true;
         }
         return false;
     }
