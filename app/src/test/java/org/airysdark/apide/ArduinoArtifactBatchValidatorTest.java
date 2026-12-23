@@ -27,7 +27,7 @@ public class ArduinoArtifactBatchValidatorTest {
         byte[] bytes = new byte[] {0x1f, (byte) 0x8b, 8, 0};
         try (FileOutputStream out = new FileOutputStream(archive)) { out.write(bytes); }
         CustomPackageInstallJournal journal = new CustomPackageInstallJournal(new File(root, "journal.properties"));
-        journal.begin("example", "1.0", new File(root, "staging"), new File(root, "installed"));
+        journal.begin("example", "1.0", staging, new File(root, "installed"));
         journal.advance(CustomPackageInstallJournal.Stage.STAGED);
         ArduinoArtifactBatchStager.StagedArtifact artifact = fakeStaged("tool", archive, bytes.length);
         ArduinoArtifactBatchStager.Result batch = fakeBatch(Collections.singletonList(artifact));
@@ -96,7 +96,9 @@ public class ArduinoArtifactBatchValidatorTest {
 
     @Test public void acceptsSmallSafeZipAndAdvancesJournal() throws Exception {
         File root = Files.createTempDirectory("apide-validator-zip").toFile();
-        File archive = new File(root, "platform.zip");
+        File staging = new File(root, "staging");
+        assertTrue(staging.mkdirs());
+        File archive = new File(staging, "platform.zip");
         try (ZipOutputStream zip = new ZipOutputStream(new FileOutputStream(archive))) {
             zip.putNextEntry(new ZipEntry("platform/boards.txt"));
             zip.write("test".getBytes(java.nio.charset.StandardCharsets.UTF_8));
