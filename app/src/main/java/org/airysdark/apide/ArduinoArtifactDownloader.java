@@ -118,7 +118,7 @@ public final class ArduinoArtifactDownloader {
         }
     }
 
-    private static String hashFile(File file) throws IOException {
+    static String hashFile(File file) throws IOException {
         try {
             MessageDigest digest = sha256();
             try (InputStream input = new BufferedInputStream(new FileInputStream(file))) {
