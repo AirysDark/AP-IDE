@@ -1869,6 +1869,9 @@ public final class MainActivity extends Activity {
         Button state = new Button(this);
         state.setText("Selected core / installation state");
         panel.addView(state, new LinearLayout.LayoutParams(-1, -2));
+        Button clearCore = new Button(this);
+        clearCore.setText("Clear selected core");
+        panel.addView(clearCore, new LinearLayout.LayoutParams(-1, -2));
         Button compatibility = new Button(this);
         compatibility.setText("Local toolchain compatibility");
         panel.addView(compatibility, new LinearLayout.LayoutParams(-1, -2));
@@ -1886,6 +1889,7 @@ public final class MainActivity extends Activity {
             refreshPackageIndexes(refresh);
         });
         state.setOnClickListener(v -> showSelectedPlatformState());
+        clearCore.setOnClickListener(v -> confirmClearSelectedCore());
         compatibility.setOnClickListener(v -> showLocalToolchainCompatibility());
         dialog.show();
     }
@@ -1908,6 +1912,32 @@ public final class MainActivity extends Activity {
                 .setTitle("Local toolchain compatibility")
                 .setMessage(detail)
                 .setPositiveButton("OK", (d, w) -> { })
+                .show();
+    }
+
+    private void confirmClearSelectedCore() {
+        new AlertDialog.Builder(this)
+                .setTitle("Clear selected core?")
+                .setMessage("This removes the saved core version and archive metadata from AP-IDE. "
+                        + "It does not delete installed files; core installation is not enabled yet.")
+                .setNegativeButton("Cancel", (d, w) -> { })
+                .setPositiveButton("Clear core", (d, w) -> {
+                    android.content.SharedPreferences prefs =
+                            getSharedPreferences("ap_ide_sdk_selection", MODE_PRIVATE);
+                    prefs.edit()
+                            .remove("package_name")
+                            .remove("package_id")
+                            .remove("platform_name")
+                            .remove("platform_version")
+                            .remove("platform_architecture")
+                            .remove("platform_url")
+                            .remove("platform_checksum")
+                            .remove("platform_size_bytes")
+                            .remove("install_metadata_complete")
+                            .putString("install_state", "NOT_INSTALLED")
+                            .apply();
+                    status.setText("Selected core cleared. Choose a board and core version when ready.");
+                })
                 .show();
     }
 
