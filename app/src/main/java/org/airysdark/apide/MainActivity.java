@@ -170,7 +170,7 @@ public final class MainActivity extends Activity {
             char c = source.charAt(i);
             if (inString) {
                 if (escaped) escaped = false;
-                else if (c == '\\\\') escaped = true;
+                else if (c == 92) escaped = true;
                 else if (c == '"') inString = false;
                 continue;
             }
