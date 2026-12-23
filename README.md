@@ -4,7 +4,7 @@ AP-IDE is a native Android Arduino IDE project, designed to run on Android phone
 
 ## Current milestone
 
-The app has a native sketch editor, Android document-picker support for opening and saving `.ino` files, persistent recovery for unsaved drafts, a lightweight source sanity check, a basic editor for saving additional Arduino Boards Manager URLs, and a package-index refresh that downloads and validates JSON indexes off the UI thread, merges configured indexes, reports duplicate package/platform entries, and lists platform names, versions, architectures, and sample board names. Core installation, compilation, and uploading are not implemented yet. The SDK manager can now parse available platform versions, let the user select an exact version, and persist selection metadata with the explicit `NOT_INSTALLED` state; no toolchain archives are installed by this feature. GitHub Actions is configured to build a debug APK.
+The app has a native sketch editor, Android document-picker support for opening and saving `.ino` files, persistent recovery for unsaved drafts, a lightweight source sanity check, a basic editor for saving additional Arduino Boards Manager URLs, and a package-index refresh that downloads and validates JSON indexes off the UI thread, merges configured indexes, reports duplicate package/platform entries, and lists platform names, versions, architectures, and sample board names. Core installation, compilation, and uploading are not implemented yet. The SDK manager can parse available platform versions and their declared tool dependencies, let the user select an exact version, and persist selection metadata with the explicit `NOT_INSTALLED` state. Dependency requirements are displayed for inspection, but no toolchain archives are downloaded or installed. GitHub Actions is configured to build a debug APK.
 
 **Important:** “Check sketch” is only a basic sanity check; it does not compile C++ or verify board-specific APIs, libraries, or toolchain settings. Actual AVR/ESP32 compilation and board uploading are not implemented yet.
 
@@ -193,6 +193,7 @@ Every phase is divided into **four parts** so work can be tracked in smaller, re
 - [x] Merge successfully fetched package indexes and report duplicate package/platform entries; deduplicate catalogue metadata without modifying installed platform data
 - [ ] Show available, installed, and selected board/core versions
 - [x] Parse available platform versions into structured package/version/architecture/archive metadata, let users choose an exact version, and persist the selection plus an explicit `NOT_INSTALLED` state (selection does not install files)
+- [x] Parse declared `toolsDependencies` for each platform version and show exact package/name/version requirements in the selection details (dependency archives are not yet resolved or installed)
 - [ ] Provide a board selection screen with clear supported-target status
 - [x] Persist a basic board-profile preference and show the Circuit Editor menu item only for the Arduino Uno profile (profile selection does not enable compilation/upload)
 
