@@ -211,10 +211,15 @@ public final class MainActivity extends Activity {
         root.addView(status, statusParams);
 
         setContentView(root);
-        if (!getSharedPreferences("ap_ide_setup", MODE_PRIVATE)
-                .getBoolean("setup_reviewed", false)) {
-            root.post(this::showFirstRunSetup);
-        }
+        root.post(() -> {
+            if (!getSharedPreferences("ap_ide_setup", MODE_PRIVATE)
+                    .getBoolean("setup_reviewed", false)) {
+                showFirstRunSetup();
+            } else {
+                checkStorageAccessAtStartup();
+                checkRootAccessAtStartup();
+            }
+        });
     }
 
     @Override
@@ -721,6 +726,67 @@ public final class MainActivity extends Activity {
         if (status != null) status.setText(message);
         updateModeLabel();
         dialog.dismiss();
+        checkStorageAccessAtStartup();
+        checkRootAccessAtStartup();
+    }
+
+    /** Check storage access on launch. Android 11+ uses a dedicated system Settings screen. */
+    private void checkStorageAccessAtStartup() {
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+            if (!android.os.Environment.isExternalStorageManager()) {
+                new AlertDialog.Builder(this)
+                        .setTitle("Storage access")
+                        .setMessage("AP-IDE can use Android's document picker without broad storage access. To let the IDE browse and manage shared storage directly, Android requires you to enable 'Allow access to manage all files' in system settings. This is optional for opening and saving individual sketches.")
+                        .setNegativeButton("Use document picker", (d, w) ->
+                                status.setText("Storage: document picker access only."))
+                        .setPositiveButton("Open storage settings", (d, w) -> {
+                            try {
+                                Intent intent = new Intent(
+                                        android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+                                        Uri.parse("package:" + getPackageName()));
+                                startActivity(intent);
+                            } catch (Exception e) {
+                                Intent intent = new Intent(
+                                        android.provider.Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION);
+                                startActivity(intent);
+                            }
+                        })
+                        .show();
+            } else {
+                status.setText("Storage access: shared storage access granted.");
+            }
+        } else if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M
+                && checkSelfPermission(android.Manifest.permission.READ_EXTERNAL_STORAGE)
+                != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{android.Manifest.permission.READ_EXTERNAL_STORAGE}, 201);
+        }
+    }
+
+    /** Check real root authorization on launch when advanced root mode is selected. */
+    private void checkRootAccessAtStartup() {
+        if (!RootModeStore.isRootMode(this)) {
+            boolean indicator = RootAccessChecker.hasRootIndicator();
+            status.setText(indicator
+                    ? "Startup root check: root indicator detected; authorization not tested in non-root mode."
+                    : "Startup root check: no common root indicator detected; authorization not tested in non-root mode.");
+            updateModeLabel();
+            return;
+        }
+        if (activeRootCheck != null) return;
+        RootCommandRunner.Session session = new RootCommandRunner.Session();
+        activeRootCheck = session;
+        status.setText("Startup root check: waiting for the root manager authorization prompt...");
+        Thread worker = new Thread(() -> {
+            RootCommandRunner.Result result = session.runIdentityCheck();
+            new Handler(Looper.getMainLooper()).post(() -> {
+                if (activeRootCheck == session) activeRootCheck = null;
+                status.setText(result.success
+                        ? "Startup root check passed: " + result.output
+                        : "Startup root check failed: " + result.message);
+                updateModeLabel();
+            });
+        }, "AP-IDE-startup-root-check");
+        worker.start();
     }
 
     private void showExecutionModeDialog() {
