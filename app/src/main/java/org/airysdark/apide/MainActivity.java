@@ -1463,11 +1463,12 @@ public final class MainActivity extends Activity {
         String selected = prefs.getString("platform_name", "");
         String version = prefs.getString("platform_version", "");
         String detail = "Device ABI: " + abi
-                + "\\nSelected core: " + (selected.isEmpty() ? "none" : selected + " " + version)
-                + "\\n\\n" + ArduinoToolchainHostSupport.compatibilityMessage("aarch64-linux-gnu", abi)
-                + "\\n\\nAP-IDE has not installed or inspected any compiler/tool archives. "
-                + "This check is intentionally conservative: the package host label alone is not enough "
-                + "to establish that a compiler can run on Android. Core installation and compilation remain disabled.";
+                + "\nSelected core: " + (selected.isEmpty() ? "none" : selected + " " + version)
+                + "\n\nExample host check (aarch64-linux-gnu): "
+                + ArduinoToolchainHostSupport.compatibilityMessage("aarch64-linux-gnu", abi)
+                + "\n\nAP-IDE has not installed or inspected any compiler/tool archives. "
+                + "This check is a diagnostic example only: package host labels and device ABI "
+                + "do not prove that a compiler can run on Android. Core installation and compilation remain disabled.";
         new AlertDialog.Builder(this)
                 .setTitle("Local toolchain compatibility")
                 .setMessage(detail)
