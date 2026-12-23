@@ -4,7 +4,7 @@ AP-IDE is a native Android Arduino IDE project, designed to run on Android phone
 
 ## Current milestone
 
-The app has a native sketch editor, Android document-picker support for opening and saving `.ino` files, and a lightweight source sanity check. GitHub Actions is configured to build a debug APK.
+The app has a native sketch editor, Android document-picker support for opening and saving `.ino` files, persistent recovery for unsaved drafts, and a lightweight source sanity check. GitHub Actions is configured to build a debug APK.
 
 **Important:** “Check sketch” is only a basic sanity check; it does not compile C++ or verify board-specific APIs, libraries, or toolchain settings. Actual AVR/ESP32 compilation and board uploading are not implemented yet.
 
@@ -45,7 +45,7 @@ Every phase is divided into **four parts** so work can be tracked in smaller, re
 - [x] Open and save `.ino` files through Android's document picker
 - [x] Warn before discarding edits when opening another sketch or exiting
 - [x] Preserve editor text, filename, and dirty state during activity recreation
-- [ ] Add process-death recovery and robust handling of file errors
+- [x] Persist dirty drafts locally and restore them after process death (file-error hardening remains outstanding)
 
 #### Part 3 — Code editing experience
 - [x] Add basic newline auto-indentation (inherit leading whitespace and indent four spaces after an opening brace)
@@ -186,6 +186,7 @@ Every phase is divided into **four parts** so work can be tracked in smaller, re
 - **Native Android app:** the APK is the IDE interface and build/upload controller; toolchains must be deliberately selected and integrated, not assumed to exist on Android.
 - **Incremental hardware support:** begin with one well-defined AVR target, prove the complete compile/upload cycle, then expand to other AVR boards and ESP32.
 - **USB reality:** firmware cannot replace the electrical/interface requirements of USB, UART, or a board's bootloader. Upload support depends on the board and physical connection.
+- **Draft recovery:** unsaved source is stored locally in app-private preferences and restored on a fresh launch after process death; successfully opening or saving a sketch clears the recovery draft.
 - **Honest status:** distinguish editor checks, successful compilation, and successful hardware upload as three separate outcomes.
 - **Reproducibility:** record toolchain/core versions, test known examples, and keep CI as the first check for each change.
 
