@@ -3,6 +3,7 @@ package org.airysdark.apide;
 import java.io.File;
 import java.io.IOException;
 import java.io.RandomAccessFile;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -54,9 +55,19 @@ public final class ArduinoArtifactBatchValidator {
         List<ValidatedArtifact> validated = new ArrayList<>();
         try {
             if (staged.artifacts.isEmpty()) throw new IOException("Staged batch contains no artifacts.");
+            File stagingRoot = new File(tx.stagingPath).getCanonicalFile();
+            File destinationRoot = new File(tx.destinationPath).getCanonicalFile();
+            String stagingPrefix = stagingRoot.getPath() + File.separator;
             for (ArduinoArtifactBatchStager.StagedArtifact artifact : staged.artifacts) {
                 if (artifact == null || artifact.file == null || !artifact.file.isFile()) {
                     throw new IOException("A staged archive is missing.");
+                }
+                File canonicalArchive = artifact.file.getCanonicalFile();
+                if (Files.isSymbolicLink(artifact.file.toPath())
+                        || !canonicalArchive.getPath().startsWith(stagingPrefix)
+                        || canonicalArchive.equals(destinationRoot)
+                        || canonicalArchive.getPath().startsWith(destinationRoot.getPath() + File.separator)) {
+                    throw new IOException("Staged archive must be a regular file inside the transaction staging directory.");
                 }
                 if (artifact.file.length() != artifact.sizeBytes) {
                     throw new IOException("Staged archive size changed after download: " + artifact.artifactId);

@@ -21,7 +21,9 @@ public class ArduinoArtifactBatchValidatorTest {
 
     @Test public void rejectsUnsupportedArchiveFormatAndMarksRollbackRequired() throws Exception {
         File root = Files.createTempDirectory("apide-validator-format").toFile();
-        File archive = new File(root, "tool.tar.gz");
+        File staging = new File(root, "staging");
+        assertTrue(staging.mkdirs());
+        File archive = new File(staging, "tool.tar.gz");
         byte[] bytes = new byte[] {0x1f, (byte) 0x8b, 8, 0};
         try (FileOutputStream out = new FileOutputStream(archive)) { out.write(bytes); }
         CustomPackageInstallJournal journal = new CustomPackageInstallJournal(new File(root, "journal.properties"));
@@ -40,7 +42,9 @@ public class ArduinoArtifactBatchValidatorTest {
 
     @Test public void rejectsSameSizeArchiveMutationByDigest() throws Exception {
         File root = Files.createTempDirectory("apide-validator-digest").toFile();
-        File archive = new File(root, "platform.zip");
+        File staging = new File(root, "staging");
+        assertTrue(staging.mkdirs());
+        File archive = new File(staging, "platform.zip");
         try (ZipOutputStream zip = new ZipOutputStream(new FileOutputStream(archive))) {
             zip.putNextEntry(new ZipEntry("platform/boards.txt"));
             zip.write("test".getBytes(java.nio.charset.StandardCharsets.UTF_8));
@@ -62,6 +66,30 @@ public class ArduinoArtifactBatchValidatorTest {
             fail("Expected modified archive to be rejected");
         } catch (java.io.IOException expected) {
             assertTrue(expected.getMessage().contains("SHA-256"));
+        }
+        assertEquals(CustomPackageInstallJournal.Stage.ROLLBACK_REQUIRED, journal.read().stage);
+    }
+
+    @Test public void rejectsArchiveOutsideTransactionStaging() throws Exception {
+        File root = Files.createTempDirectory("apide-validator-outside").toFile();
+        File staging = new File(root, "staging");
+        assertTrue(staging.mkdirs());
+        File archive = new File(root, "outside.zip");
+        try (ZipOutputStream zip = new ZipOutputStream(new FileOutputStream(archive))) {
+            zip.putNextEntry(new ZipEntry("platform/boards.txt"));
+            zip.write("test".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            zip.closeEntry();
+        }
+        CustomPackageInstallJournal journal = new CustomPackageInstallJournal(new File(root, "journal.properties"));
+        journal.begin("example", "1.0", staging, new File(root, "installed"));
+        journal.advance(CustomPackageInstallJournal.Stage.STAGED);
+        ArduinoArtifactBatchStager.Result batch = fakeBatch(Collections.singletonList(
+                fakeStaged("platform", archive, archive.length())));
+        try {
+            ArduinoArtifactBatchValidator.validate(batch, journal);
+            fail("Expected external archive to be rejected");
+        } catch (java.io.IOException expected) {
+            assertTrue(expected.getMessage().contains("staging directory"));
         }
         assertEquals(CustomPackageInstallJournal.Stage.ROLLBACK_REQUIRED, journal.read().stage);
     }

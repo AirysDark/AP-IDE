@@ -69,7 +69,9 @@ public class ArduinoCoreArchiveExtractorTest {
 
         Fixture(String prefix) throws Exception {
             root = Files.createTempDirectory(prefix).toFile();
-            archive = new File(root, "platform.zip");
+            File staging = new File(root, "staging");
+            assertTrue(staging.mkdirs());
+            archive = new File(staging, "platform.zip");
             try (ZipOutputStream zip = new ZipOutputStream(new FileOutputStream(archive))) {
                 zip.putNextEntry(new ZipEntry("platform/boards.txt"));
                 zip.write("board data".getBytes(java.nio.charset.StandardCharsets.UTF_8));

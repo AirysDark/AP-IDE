@@ -46,7 +46,9 @@ public class ArduinoExtractedPackageValidatorTest {
 
         Fixture(boolean includePlatformMetadata) throws Exception {
             root = Files.createTempDirectory("apide-layout-validator").toFile();
-            File archive = new File(root, "platform.zip");
+            File staging = new File(root, "staging");
+            assertTrue(staging.mkdirs());
+            File archive = new File(staging, "platform.zip");
             try (ZipOutputStream zip = new ZipOutputStream(new FileOutputStream(archive))) {
                 zip.putNextEntry(new ZipEntry("platform/boards.txt"));
                 zip.write("board data".getBytes(java.nio.charset.StandardCharsets.UTF_8));
