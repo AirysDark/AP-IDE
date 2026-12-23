@@ -50,7 +50,7 @@ Every phase is divided into **four parts** so work can be tracked in smaller, re
 #### Part 3 — Code editing experience
 - [x] Add basic newline auto-indentation (inherit leading whitespace and indent four spaces after an opening brace)
 - [x] Add matching-brace navigation that ignores strings and comments
-- [ ] Add C/C++ syntax highlighting
+- [x] Add lightweight C/C++ syntax highlighting for common Arduino tokens, literals, numbers, and comments
 - [ ] Present diagnostics and compiler output in a readable format
 
 #### Part 4 — Projects and verification
