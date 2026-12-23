@@ -227,7 +227,7 @@ Every phase is divided into **four parts** so work can be tracked in smaller, re
 - [x] Add a durable, atomic library inventory for validated installed versions, with SHA-256 metadata, enable/disable state, and record-only removal
 - [x] Connect a reusable installer pipeline to the durable library inventory
 - [x] Connect the durable enabled-library inventory to a per-sketch offline-readiness report for exact library-version matching
-- [x] Add a durable, atomic Arduino core inventory for validated platform directories, recording exact package/version, architecture, board IDs, archive SHA-256, and enabled state; reject outside-root paths, symlinked paths, malformed metadata, and missing `platform.txt`
+- [x] Add a durable, atomic Arduino core inventory for validated platform directories, recording exact package/version, architecture, board IDs, archive SHA-256, and enabled state; reject outside-root paths, symlinked paths, malformed metadata, and missing `platform.txt`; supports fully qualified board identifiers
 - [x] Connect the durable core inventory to the offline-readiness report so exact pinned core versions are checked against enabled inventory entries, with alternate versions and board-support metadata reported
 - [ ] Connect the durable core inventory to the core preparation/install pipeline\n- [ ] Add verified archive-cache accounting to the offline-readiness report
 
