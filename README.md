@@ -212,7 +212,9 @@ Every phase is divided into **four parts** so work can be tracked in smaller, re
 #### Part 3 — Library management
 - [x] Parse bounded Arduino library-index documents into versioned candidates with archive metadata and dependency lists
 - [x] Search parsed library candidates by name or summary text
-- [x] Validate candidate archive URL, SHA-256, and positive size metadata before considering a download
+- [x] Add a Libraries menu catalogue browser that searches the official Arduino library index on a worker thread and displays matching versions
+- [x] Show version details, target architectures, archive metadata validity, declared size, and dependency names before any download is considered
+- [x] Bound library-index responses and require HTTPS without redirects for the catalogue fetch
 - [ ] Download, verify, structurally validate, install, update, and safely remove libraries
 - [ ] Resolve library dependencies recursively and report missing-library errors
 - [x] Record exact library version requirements in project-local settings

@@ -1143,9 +1143,13 @@ public final class MainActivity extends Activity {
                     showFirstRunSetup();
                     return true;
                 case 147:
+                    showLibraryCatalogueDialog();
+                    return true;
                 case 148:
+                    showPlannedFeature("Add .ZIP Library", "ZIP import is not connected yet. Use Manage Libraries to search the online Arduino library catalogue; installation and dependency resolution are still in development.");
+                    return true;
                 case 149:
-                    showPlannedFeature("Libraries", "Library search, installation, ZIP import, dependency resolution, and installed/available lists are planned but not implemented yet.");
+                    showLibraryCatalogueDialog();
                     return true;
                 case 150:
                 case 157:
@@ -1173,6 +1177,103 @@ public final class MainActivity extends Activity {
             }
         });
         menu.show();
+    }
+
+    /** Search the public Arduino library index without blocking the editor UI. */
+    private void showLibraryCatalogueDialog() {
+        EditText queryInput = new EditText(this);
+        queryInput.setSingleLine(true);
+        queryInput.setHint("Library name or summary (blank = recent index entries)");
+        new AlertDialog.Builder(this)
+                .setTitle("Arduino Library Catalogue")
+                .setMessage("Search available library versions from the official Arduino index. This browses catalogue metadata only; it does not install libraries.")
+                .setView(queryInput)
+                .setNegativeButton("Cancel", (dialog, which) -> { })
+                .setPositiveButton("Search", (dialog, which) -> {
+                    String query = queryInput.getText().toString().trim();
+                    status.setText("Loading Arduino library catalogue…");
+                    Thread worker = new Thread(() -> {
+                        String failure = null;
+                        List<ArduinoLibraryCatalog.LibraryVersion> matches = new java.util.ArrayList<>();
+                        try {
+                            String document = ArduinoLibraryIndexClient.fetchIndexJson(
+                                    "https://downloads.arduino.cc/libraries/library_index.json");
+                            List<ArduinoLibraryCatalog.LibraryVersion> all =
+                                    ArduinoLibraryCatalog.parse(java.util.Collections.singletonList(document));
+                            matches.addAll(ArduinoLibraryCatalog.findVersions(all, query));
+                        } catch (Exception e) {
+                            String detail = e.getMessage();
+                            failure = "Could not load the Arduino library catalogue.\n"
+                                    + (detail == null || detail.trim().isEmpty()
+                                    ? e.getClass().getSimpleName() : detail);
+                        }
+                        final String finalFailure = failure;
+                        final List<ArduinoLibraryCatalog.LibraryVersion> results =
+                                new java.util.ArrayList<>(matches);
+                        new Handler(Looper.getMainLooper()).post(() -> {
+                            if (finalFailure != null) {
+                                status.setText("Library catalogue unavailable.");
+                                showPlannedFeature("Library catalogue error", finalFailure);
+                                return;
+                            }
+                            status.setText("Library catalogue: " + results.size() + " matching version(s).");
+                            if (results.isEmpty()) {
+                                showPlannedFeature("No matching libraries",
+                                        "No library versions matched that search. Try a shorter name or summary keyword.");
+                                return;
+                            }
+                            int count = Math.min(results.size(), 80);
+                            String[] labels = new String[count];
+                            for (int i = 0; i < count; i++) {
+                                ArduinoLibraryCatalog.LibraryVersion version = results.get(i);
+                                labels[i] = version.name + " · " + version.version
+                                        + (version.architectures.isEmpty() ? "" : " · " + version.architectures);
+                            }
+                            new AlertDialog.Builder(MainActivity.this)
+                                    .setTitle("Library versions (" + results.size() + " matches)")
+                                    .setItems(labels, (listDialog, which) -> {
+                                        ArduinoLibraryCatalog.LibraryVersion version = results.get(which);
+                                        StringBuilder details = new StringBuilder();
+                                        details.append(version.name).append(" ").append(version.version);
+                                        if (!version.sentence.isEmpty()) details.append("\n\n").append(version.sentence);
+                                        if (!version.author.isEmpty()) details.append("\nAuthor: ").append(version.author);
+                                        if (!version.maintainer.isEmpty()) details.append("\nMaintainer: ").append(version.maintainer);
+                                        details.append("\nArchitectures: ").append(version.architectures.isEmpty()
+                                                ? "not specified" : version.architectures);
+                                        details.append("\nArchive size: ").append(version.sizeBytes > 0
+                                                ? version.sizeBytes + " bytes" : "not supplied");
+                                        details.append("\nArchive metadata: ").append(version.hasVerifiedArchiveMetadata()
+                                                ? "HTTPS URL, SHA-256 and size fields look valid"
+                                                : "incomplete or invalid; download must not proceed");
+                                        details.append("\nArchive URL: ").append(version.url.isEmpty()
+                                                ? "(not supplied)" : version.url);
+                                        details.append("\nDependencies: ");
+                                        if (version.dependencies.isEmpty()) {
+                                            details.append("none listed");
+                                        } else {
+                                            for (int d = 0; d < version.dependencies.size(); d++) {
+                                                if (d > 0) details.append(", ");
+                                                details.append(version.dependencies.get(d).toString());
+                                            }
+                                        }
+                                        details.append("\n\nCatalogue only: installation, installed-version tracking, and dependency resolution are not yet available.");
+                                        new AlertDialog.Builder(MainActivity.this)
+                                                .setTitle("Library details")
+                                                .setMessage(details.toString())
+                                                .setPositiveButton("Close", (d, w) -> { })
+                                                .show();
+                                    })
+                                    .setNegativeButton("Close", (d, w) -> { })
+                                    .show();
+                            if (results.size() > count) {
+                                status.setText("Showing first " + count + " of " + results.size() + " matching library versions.");
+                            }
+                        });
+                    }, "ap-ide-library-catalogue");
+                    worker.setDaemon(true);
+                    worker.start();
+                })
+                .show();
     }
 
     private void showPlannedFeature(String title, String message) {
