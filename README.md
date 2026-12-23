@@ -423,3 +423,8 @@ Additional hardware-keyboard shortcuts:
 
 - **Ctrl+G** — Go to line, with bounds checking against the current file.
 - **Ctrl+/** — Comment or uncomment the current line(s) using the existing editor command.
+
+
+## Board-aware core selection
+
+The SDK core picker now filters the refreshed package indexes by the selected board's exact `packager:architecture` mapping when that mapping is known. It reports a clear no-match message instead of accidentally offering an unrelated core. `Not selected` continues to show the full catalogue. This is still selection/filtering only; installation and compilation remain disabled.

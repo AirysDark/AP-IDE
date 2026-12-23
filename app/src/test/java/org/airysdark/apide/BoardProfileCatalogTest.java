@@ -14,7 +14,7 @@ public class BoardProfileCatalogTest {
     @Test
     public void mapsUnoR4ToRenesasCoreRatherThanClassicAvr() {
         BoardProfileCatalog.Profile profile = BoardProfileCatalog.find("Arduino Uno R4");
-        assertEquals("renesas", profile.architecture);
+        assertEquals("renesas_uno", profile.architecture);
         assertEquals("arduino:renesas_uno", profile.corePackage);
     }
 

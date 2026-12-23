@@ -1916,12 +1916,30 @@ public final class MainActivity extends Activity {
             showPlannedFeature("Package catalogue", "Could not parse platform versions: " + invalid.getMessage());
             return;
         }
-        String[] labels = new String[platforms.size()];
-        for (int i = 0; i < platforms.size(); i++) labels[i] = platforms.get(i).label();
+        String selectedBoard = getSelectedBoardType();
+        List<ArduinoPlatformCatalog.PlatformVersion> boardMatches =
+                BoardProfileCatalog.filterPlatforms(platforms, selectedBoard);
+        final List<ArduinoPlatformCatalog.PlatformVersion> availablePlatforms;
+        if (!BoardProfileCatalog.find(selectedBoard).corePackage.isEmpty()) {
+            if (boardMatches.isEmpty()) {
+                showPlannedFeature("No matching core in catalogue",
+                        "Selected board: " + selectedBoard
+                                + "\\nExpected core package: "
+                                + BoardProfileCatalog.find(selectedBoard).corePackage
+                                + "\\n\\nNone of the currently loaded package indexes contains that exact package and architecture. Add the correct Boards Manager URL or choose another board profile, then refresh the catalogue.");
+                return;
+            }
+            availablePlatforms = boardMatches;
+        } else {
+            availablePlatforms = platforms;
+        }
+        String[] labels = new String[availablePlatforms.size()];
+        for (int i = 0; i < availablePlatforms.size(); i++) labels[i] = availablePlatforms.get(i).label();
         new AlertDialog.Builder(this)
-                .setTitle("Select Arduino core version")
+                .setTitle("Select Arduino core version" + (BoardProfileCatalog.find(selectedBoard).corePackage.isEmpty()
+                        ? "" : " · " + selectedBoard))
                 .setItems(labels, (dialog, which) -> {
-                    ArduinoPlatformCatalog.PlatformVersion platform = platforms.get(which);
+                    ArduinoPlatformCatalog.PlatformVersion platform = availablePlatforms.get(which);
                     boolean complete = ArduinoPlatformCatalog.isInstallMetadataComplete(platform);
                     android.content.SharedPreferences prefs = getSharedPreferences("ap_ide_sdk_selection", MODE_PRIVATE);
                     prefs.edit()

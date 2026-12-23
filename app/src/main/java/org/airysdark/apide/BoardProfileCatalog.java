@@ -26,7 +26,7 @@ public final class BoardProfileCatalog {
             new Profile("Arduino Mega 2560", "avr", "arduino:avr", "serial bootloader"),
             new Profile("Arduino Nano", "avr", "arduino:avr", "serial bootloader"),
             new Profile("Arduino Leonardo", "avr", "arduino:avr", "USB bootloader"),
-            new Profile("Arduino Uno R4", "renesas", "arduino:renesas_uno", "USB / serial; board variant dependent"),
+            new Profile("Arduino Uno R4", "renesas_uno", "arduino:renesas_uno", "USB / serial; board variant dependent"),
             new Profile("Arduino Due", "sam", "arduino:sam", "serial programming port"),
             new Profile("ESP8266", "xtensa-lx106", "esp8266:esp8266", "serial bootloader"),
             new Profile("ESP32", "xtensa / riscv", "esp32:esp32", "serial bootloader"),
@@ -43,6 +43,31 @@ public final class BoardProfileCatalog {
         String[] names = new String[PROFILES.size()];
         for (int i = 0; i < PROFILES.size(); i++) names[i] = PROFILES.get(i).displayName;
         return names;
+    }
+
+    /** Match an index platform to the package:architecture hint stored by a board profile. */
+    public static boolean matchesCorePackage(Profile profile, String packageId, String architecture) {
+        if (profile == null || profile.corePackage == null || profile.corePackage.isEmpty()) return false;
+        int separator = profile.corePackage.indexOf(':');
+        if (separator <= 0 || separator == profile.corePackage.length() - 1) return false;
+        String expectedPackage = profile.corePackage.substring(0, separator);
+        String expectedArchitecture = profile.corePackage.substring(separator + 1);
+        return expectedPackage.equalsIgnoreCase(packageId == null ? "" : packageId.trim())
+                && expectedArchitecture.equalsIgnoreCase(architecture == null ? "" : architecture.trim());
+    }
+
+    /** Filter to exact core-package matches; an empty result means no matching index entry exists. */
+    public static List<ArduinoPlatformCatalog.PlatformVersion> filterPlatforms(
+            List<ArduinoPlatformCatalog.PlatformVersion> platforms, String boardName) {
+        Profile profile = find(boardName);
+        if (profile.corePackage.isEmpty()) return platforms;
+        List<ArduinoPlatformCatalog.PlatformVersion> matching = new java.util.ArrayList<>();
+        for (ArduinoPlatformCatalog.PlatformVersion platform : platforms) {
+            if (matchesCorePackage(profile, platform.packageId, platform.architecture)) {
+                matching.add(platform);
+            }
+        }
+        return Collections.unmodifiableList(matching);
     }
 
     public static Profile find(String displayName) {
