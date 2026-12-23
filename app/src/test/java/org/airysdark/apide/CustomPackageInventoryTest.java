@@ -40,13 +40,10 @@ public class CustomPackageInventoryTest {
 
             assertEquals(CustomPackageInventory.State.ACTIVE,
                     inventory.activate("org.airysdark.apide.test-package", "1.0.0").state);
-            assertEquals(CustomPackageInventory.State.DISABLED,
-                    inventory.activate("org.airysdark.apide.test-package", "2.0.0")
-                            .state == CustomPackageInventory.State.ACTIVE
-                            ? inventory.get("org.airysdark.apide.test-package", "1.0.0").state
-                            : null);
             assertEquals(CustomPackageInventory.State.ACTIVE,
-                    inventory.get("org.airysdark.apide.test-package", "2.0.0").state);
+                    inventory.activate("org.airysdark.apide.test-package", "2.0.0").state);
+            assertEquals(CustomPackageInventory.State.DISABLED,
+                    inventory.get("org.airysdark.apide.test-package", "1.0.0").state);
 
             inventory.activate("org.airysdark.apide.test-package", "1.0.0");
             assertEquals(CustomPackageInventory.State.ACTIVE,
