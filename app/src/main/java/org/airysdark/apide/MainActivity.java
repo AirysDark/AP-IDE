@@ -66,12 +66,23 @@ public final class MainActivity extends Activity {
         root.setPadding(dp(16), dp(16), dp(16), dp(12));
         root.setBackgroundColor(0xFF101820);
 
+        LinearLayout topBar = new LinearLayout(this);
+        topBar.setOrientation(LinearLayout.HORIZONTAL);
+        topBar.setGravity(Gravity.CENTER_VERTICAL);
         TextView title = new TextView(this);
         title.setText("AP-IDE");
         title.setTextColor(0xFFFFFFFF);
         title.setTextSize(26);
         title.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
-        root.addView(title, new LinearLayout.LayoutParams(-1, -2));
+        topBar.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
+
+        Button overflowButton = new Button(this);
+        overflowButton.setText("⋮");
+        overflowButton.setContentDescription("Open AP-IDE menu");
+        overflowButton.setMinWidth(dp(48));
+        overflowButton.setOnClickListener(v -> showOverflowMenu(overflowButton));
+        topBar.addView(overflowButton, new LinearLayout.LayoutParams(-2, -2));
+        root.addView(topBar, new LinearLayout.LayoutParams(-1, -2));
 
         TextView subtitle = new TextView(this);
         subtitle.setText("Arduino development on Android");
@@ -188,66 +199,6 @@ public final class MainActivity extends Activity {
             if (lineNumbers != null) lineNumbers.scrollTo(0, scrollY);
         });
         applySyntaxHighlighting(sketchEditor.getText());
-
-        Button newButton = new Button(this);
-        newButton.setText("New sketch");
-        newButton.setOnClickListener(v -> confirmDiscardIfNeeded(this::promptNewSketch));
-        root.addView(newButton, new LinearLayout.LayoutParams(-1, -2));
-
-        LinearLayout fileActions = new LinearLayout(this);
-        fileActions.setOrientation(LinearLayout.HORIZONTAL);
-        Button openButton = new Button(this);
-        openButton.setText("Open .ino");
-        openButton.setOnClickListener(v -> confirmDiscardIfNeeded(this::openSketchPicker));
-        fileActions.addView(openButton, new LinearLayout.LayoutParams(0, -2, 1));
-
-        Button saveButton = new Button(this);
-        saveButton.setText("Save .ino");
-        saveButton.setOnClickListener(v -> saveSketch());
-        fileActions.addView(saveButton, new LinearLayout.LayoutParams(0, -2, 1));
-        root.addView(fileActions, new LinearLayout.LayoutParams(-1, -2));
-
-        Button matchButton = new Button(this);
-        matchButton.setText("Match brace");
-        matchButton.setOnClickListener(v -> findMatchingBrace());
-        root.addView(matchButton, new LinearLayout.LayoutParams(-1, -2));
-
-        Button checkButton = new Button(this);
-        checkButton.setText("Check sketch");
-        checkButton.setOnClickListener(v -> checkSketch());
-        root.addView(checkButton, new LinearLayout.LayoutParams(-1, -2));
-
-        modeView = new TextView(this);
-        modeView.setTextColor(0xFF80CBC4);
-        modeView.setTextSize(13);
-        updateModeLabel();
-        root.addView(modeView, new LinearLayout.LayoutParams(-1, -2));
-
-        Button modeButton = new Button(this);
-        modeButton.setText("Execution mode");
-        modeButton.setOnClickListener(v -> showExecutionModeDialog());
-        root.addView(modeButton, new LinearLayout.LayoutParams(-1, -2));
-
-        Button rootTestButton = new Button(this);
-        rootTestButton.setText("Test root authorization");
-        rootTestButton.setOnClickListener(v -> {
-            if (activeRootCheck != null) {
-                activeRootCheck.cancel();
-            } else {
-                testRootAuthorization(rootTestButton);
-            }
-        });
-        root.addView(rootTestButton, new LinearLayout.LayoutParams(-1, -2));
-
-        Button boardManagerButton = new Button(this);
-        boardManagerButton.setText("Board Manager URLs");
-        boardManagerButton.setOnClickListener(v -> showBoardManagerUrls());
-        root.addView(boardManagerButton, new LinearLayout.LayoutParams(-1, -2));
-
-        Button refreshIndexesButton = new Button(this);
-        refreshIndexesButton.setText("Refresh package indexes");
-        refreshIndexesButton.setOnClickListener(v -> refreshPackageIndexes(refreshIndexesButton));
-        root.addView(refreshIndexesButton, new LinearLayout.LayoutParams(-1, -2));
 
         status = new TextView(this);
         status.setText(recoveredDraft
@@ -646,6 +597,74 @@ public final class MainActivity extends Activity {
             });
         }, "AP-IDE-root-check");
         worker.start();
+    }
+
+    private void showOverflowMenu(Button anchor) {
+        android.widget.PopupMenu menu = new android.widget.PopupMenu(this, anchor);
+        menu.getMenu().add(0, 1, 1, "New sketch");
+        menu.getMenu().add(0, 2, 2, "Open sketch");
+        menu.getMenu().add(0, 3, 3, "Save sketch");
+        menu.getMenu().add(0, 4, 4, "Match brace");
+        menu.getMenu().add(0, 5, 5, "Check sketch");
+        menu.getMenu().add(0, 6, 6, "Execution mode");
+        menu.getMenu().add(0, 7, 7, "Test root authorization");
+        menu.getMenu().add(0, 8, 8, "Board Manager URLs");
+        menu.getMenu().add(0, 9, 9, "Refresh package indexes");
+        menu.getMenu().add(0, 10, 10, "Permissions & first-run setup");
+        menu.setOnMenuItemClickListener(item -> {
+            switch (item.getItemId()) {
+                case 1:
+                    confirmDiscardIfNeeded(this::promptNewSketch);
+                    return true;
+                case 2:
+                    confirmDiscardIfNeeded(this::openSketchPicker);
+                    return true;
+                case 3:
+                    saveSketch();
+                    return true;
+                case 4:
+                    findMatchingBrace();
+                    return true;
+                case 5:
+                    checkSketch();
+                    return true;
+                case 6:
+                    showExecutionModeDialog();
+                    return true;
+                case 7:
+                    if (activeRootCheck != null) {
+                        activeRootCheck.cancel();
+                    } else {
+                        Button rootAction = new Button(this);
+                        testRootAuthorization(rootAction);
+                    }
+                    return true;
+                case 8:
+                    showBoardManagerUrls();
+                    return true;
+                case 9:
+                    Button refreshAction = new Button(this);
+                    refreshPackageIndexes(refreshAction);
+                    return true;
+                case 10:
+                    showFirstRunSetup();
+                    return true;
+                default:
+                    return false;
+            }
+        });
+        menu.show();
+    }
+
+    private void showFirstRunSetup() {
+        new AlertDialog.Builder(this)
+                .setTitle("AP-IDE permissions & setup")
+                .setMessage("AP-IDE currently needs Internet access to refresh Board Manager indexes. Sketch files are opened and saved using Android's document picker, which asks you to choose the file when needed. USB access will be requested when USB support is implemented. Root authorization is only requested after you choose a root-only action; it is not required for normal use. Choose Execution mode to select non-root or advanced root mode, and Board Manager URLs to configure package indexes. Android permissions are requested when a feature actually needs them; Android does not provide one prompt that grants every permission at install.")
+                .setPositiveButton("OK", (dialog, which) -> {
+                    getSharedPreferences("ap_ide_setup", MODE_PRIVATE)
+                            .edit().putBoolean("setup_reviewed", true).apply();
+                })
+                .show();
     }
 
     private void showExecutionModeDialog() {
