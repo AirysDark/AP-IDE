@@ -30,7 +30,7 @@ Output: `app/build/outputs/apk/debug/app-debug.apk`.
 
 ## Main-screen navigation and first-run setup
 
-- The main screen uses a compact, editor-first top bar: **AP-IDE** on the left, then four square quick-action buttons, then the **⋮ main menu at the top-right**. Quick-action order is **Save** (💾), **Compile** (✓), **Flash** (⇧), and **Serial monitor** (≋). Save opens Android's document picker the first time; after a document is opened or saved, AP-IDE remembers that URI and attempts to save back to the same document on later taps. Persisted access depends on the document provider; if access is unavailable, AP-IDE falls back to the picker rather than claiming the save succeeded. These buttons are accessible-labelled placeholders until compiler, uploader, and USB serial integrations are implemented.
+- The main screen uses a compact, editor-first top bar: **AP-IDE** on the left, then four square quick-action buttons, then the **⋮ main menu at the top-right**. Quick-action order is **Save** (💾), **Compile** (✓), **Flash** (⇧), and **Serial monitor** (≋). Save opens Android's document picker the first time; after a document is saved to a destination that grants write access, AP-IDE remembers that URI and attempts to save back to the same document on later taps. Read-only documents are not remembered as Save destinations. Persisted access depends on the document provider; if access is unavailable, AP-IDE clears the stale target and falls back to the picker rather than claiming the save succeeded. These buttons are accessible-labelled placeholders until compiler, uploader, and USB serial integrations are implemented.
 
 ### Top-right main menu layout
 
