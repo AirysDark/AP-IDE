@@ -163,6 +163,11 @@ public final class MainActivity extends Activity {
         });
         applySyntaxHighlighting(sketchEditor.getText());
 
+        Button newButton = new Button(this);
+        newButton.setText("New sketch");
+        newButton.setOnClickListener(v -> confirmDiscardIfNeeded(this::promptNewSketch));
+        root.addView(newButton, new LinearLayout.LayoutParams(-1, -2));
+
         LinearLayout fileActions = new LinearLayout(this);
         fileActions.setOrientation(LinearLayout.HORIZONTAL);
         Button openButton = new Button(this);
@@ -220,6 +225,43 @@ public final class MainActivity extends Activity {
                 .setMessage("This sketch has unsaved changes. Continue and discard them?")
                 .setNegativeButton("Cancel", (dialog, which) -> { })
                 .setPositiveButton("Discard", (dialog, which) -> action.run())
+                .show();
+    }
+
+    private void promptNewSketch() {
+        EditText nameInput = new EditText(this);
+        nameInput.setSingleLine(true);
+        nameInput.setText("sketch");
+        nameInput.setSelection(nameInput.getText().length());
+        new AlertDialog.Builder(this)
+                .setTitle("New Arduino sketch")
+                .setMessage("Choose a sketch filename. The .ino extension is added automatically.")
+                .setView(nameInput)
+                .setNegativeButton("Cancel", (dialog, which) -> { })
+                .setPositiveButton("Create", (dialog, which) -> {
+                    String name = nameInput.getText().toString().trim();
+                    if (name.endsWith(".ino") || name.endsWith(".INO")) {
+                        name = name.substring(0, name.length() - 4);
+                    }
+                    name = name.replaceAll("[^A-Za-z0-9_-]", "_");
+                    if (name.isEmpty()) name = "sketch";
+                    currentFileName = name + ".ino";
+                    String template = "void setup() {\\n"
+                            + "  // Configure pins and peripherals here.\\n"
+                            + "}\\n\\n"
+                            + "void loop() {\\n"
+                            + "  // Add your main program here.\\n"
+                            + "}\\n";
+                    suppressDirtyTracking = true;
+                    sketchEditor.setText(template);
+                    sketchEditor.setSelection(0);
+                    suppressDirtyTracking = false;
+                    dirty = true;
+                    updateFileName();
+                    updateLineNumbers();
+                    applySyntaxHighlighting(sketchEditor.getText());
+                    status.setText("New sketch created in memory. Save it to choose its location.");
+                })
                 .show();
     }
 
