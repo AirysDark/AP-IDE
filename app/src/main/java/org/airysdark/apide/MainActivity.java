@@ -634,28 +634,39 @@ public final class MainActivity extends Activity {
         refreshButton.setEnabled(false);
         status.setText("Refreshing " + urls.size() + " package index(es)...");
         Thread worker = new Thread(() -> {
-            StringBuilder report = new StringBuilder();
-            int successful = 0;
+            List<String> documents = new java.util.ArrayList<>();
+            StringBuilder failures = new StringBuilder();
             for (String url : urls) {
-                if (report.length() > 0) report.append("\n\n");
-                report.append(url).append("\n");
                 try {
-                    report.append(ArduinoPackageIndexClient.fetchAndSummarize(url));
-                    successful++;
+                    documents.add(ArduinoPackageIndexClient.fetchIndexJson(url));
                 } catch (Exception e) {
+                    if (failures.length() > 0) failures.append("\n\n");
                     String detail = e.getMessage();
-                    report.append("FAILED: ").append(detail == null || detail.trim().isEmpty()
-                            ? e.getClass().getSimpleName() : detail);
+                    failures.append(url).append("\nFAILED: ")
+                            .append(detail == null || detail.trim().isEmpty()
+                                    ? e.getClass().getSimpleName() : detail);
                 }
             }
-            final String finalReport = report.toString();
-            final int successCount = successful;
+            String report;
+            try {
+                report = documents.isEmpty()
+                        ? "No package indexes could be loaded."
+                        : ArduinoPackageCatalog.mergeAndSummarize(documents);
+            } catch (Exception e) {
+                report = "Catalogue merge failed: " + (e.getMessage() == null
+                        ? e.getClass().getSimpleName() : e.getMessage());
+            }
+            if (failures.length() > 0) {
+                report += "\n\nIndex errors\n" + failures;
+            }
+            final String finalReport = report;
+            final int successCount = documents.size();
             new Handler(Looper.getMainLooper()).post(() -> {
                 refreshButton.setEnabled(true);
                 status.setText("Package indexes: " + successCount + " of "
-                        + urls.size() + " succeeded. No cores installed.");
+                        + urls.size() + " loaded. No cores installed.");
                 new AlertDialog.Builder(MainActivity.this)
-                        .setTitle("Board package index results")
+                        .setTitle("Merged board package catalogue")
                         .setMessage(finalReport)
                         .setPositiveButton("Close", (dialog, which) -> { })
                         .show();
