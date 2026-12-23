@@ -5,6 +5,7 @@ import org.junit.Test;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.RandomAccessFile;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
@@ -27,27 +28,32 @@ public class CustomPackageArchiveInspectorTest {
     @Test
     public void rejectsParentTraversal() throws Exception {
         File zip = makeZip("../outside.txt", "no");
-        try {
-            expectInvalid(zip);
-        } finally {
-            assertTrue(zip.delete());
-        }
+        try { expectInvalid(zip); } finally { assertTrue(zip.delete()); }
     }
 
     @Test
     public void rejectsAbsolutePaths() throws Exception {
         File zip = makeZip("/outside.txt", "no");
-        try {
-            expectInvalid(zip);
-        } finally {
-            assertTrue(zip.delete());
-        }
+        try { expectInvalid(zip); } finally { assertTrue(zip.delete()); }
     }
 
     @Test
     public void rejectsBackslashPaths() throws Exception {
         File zip = makeZip("..\\outside.txt", "no");
+        try { expectInvalid(zip); } finally { assertTrue(zip.delete()); }
+    }
+
+    @Test
+    public void rejectsFileUsedAsParentDirectory() throws Exception {
+        File zip = makeZipWithTwo("library", "file", "library/src/main.cpp", "source");
+        try { expectInvalid(zip); } finally { assertTrue(zip.delete()); }
+    }
+
+    @Test
+    public void rejectsUnixSymlinkFromCentralDirectoryMetadata() throws Exception {
+        File zip = makeZip("library/link", "target");
         try {
+            markFirstEntryAsUnixSymlink(zip);
             expectInvalid(zip);
         } finally {
             assertTrue(zip.delete());
@@ -60,11 +66,7 @@ public class CustomPackageArchiveInspectorTest {
         try (ZipOutputStream ignored = new ZipOutputStream(new FileOutputStream(zip))) {
             // Deliberately empty archive.
         }
-        try {
-            expectInvalid(zip);
-        } finally {
-            assertTrue(zip.delete());
-        }
+        try { expectInvalid(zip); } finally { assertTrue(zip.delete()); }
     }
 
     private File makeZip(String name, String body) throws IOException {
@@ -75,6 +77,53 @@ public class CustomPackageArchiveInspectorTest {
             output.closeEntry();
         }
         return file;
+    }
+
+    private File makeZipWithTwo(String firstName, String firstBody, String secondName, String secondBody)
+            throws IOException {
+        File file = File.createTempFile("apide-package-", ".zip");
+        try (ZipOutputStream output = new ZipOutputStream(new FileOutputStream(file))) {
+            output.putNextEntry(new ZipEntry(firstName));
+            output.write(firstBody.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            output.closeEntry();
+            output.putNextEntry(new ZipEntry(secondName));
+            output.write(secondBody.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            output.closeEntry();
+        }
+        return file;
+    }
+
+    private void markFirstEntryAsUnixSymlink(File zip) throws IOException {
+        try (RandomAccessFile file = new RandomAccessFile(zip, "rw")) {
+            long length = file.length();
+            long central = -1;
+            for (long pos = 0; pos <= length - 46; pos++) {
+                file.seek(pos);
+                if (readU32(file) == 0x02014b50L) { central = pos; break; }
+            }
+            if (central < 0) throw new IOException("Central directory not found in test ZIP.");
+            file.seek(central + 4);
+            file.write(20); // version made by low byte
+            file.write(3);  // Unix host OS in high byte
+            file.seek(central + 38);
+            writeU32(file, ((long) 0120777) << 16);
+        }
+    }
+
+    private long readU32(RandomAccessFile file) throws IOException {
+        long a = file.read();
+        long b = file.read();
+        long c = file.read();
+        long d = file.read();
+        if ((a | b | c | d) < 0) throw new IOException("Unexpected end of test ZIP.");
+        return a | (b << 8) | (c << 16) | (d << 24);
+    }
+
+    private void writeU32(RandomAccessFile file, long value) throws IOException {
+        file.write((int) value & 0xff);
+        file.write((int) (value >>> 8) & 0xff);
+        file.write((int) (value >>> 16) & 0xff);
+        file.write((int) (value >>> 24) & 0xff);
     }
 
     private void expectInvalid(File file) throws IOException {
