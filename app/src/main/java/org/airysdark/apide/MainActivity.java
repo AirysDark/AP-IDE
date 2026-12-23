@@ -3,11 +3,11 @@ package org.airysdark.apide;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Intent;
+import android.database.Cursor;
 import android.graphics.Typeface;
 import android.net.Uri;
-import android.database.Cursor;
-import android.provider.OpenableColumns;
 import android.os.Bundle;
+import android.provider.OpenableColumns;
 import android.view.Gravity;
 import android.widget.Button;
 import android.widget.EditText;
@@ -30,6 +30,7 @@ public final class MainActivity extends Activity {
     private EditText sketchEditor;
     private TextView status;
     private TextView fileNameView;
+    private TextView lineNumbers;
     private String currentFileName = "Untitled.ino";
     private boolean dirty = false;
     private boolean suppressDirtyTracking = false;
@@ -61,10 +62,22 @@ public final class MainActivity extends Activity {
         fileNameView = new TextView(this);
         fileNameView.setTextColor(0xFF80CBC4);
         fileNameView.setTextSize(13);
-        fileNameView.setText(currentFileName);
         LinearLayout.LayoutParams fileNameParams = new LinearLayout.LayoutParams(-1, -2);
         fileNameParams.bottomMargin = dp(6);
         root.addView(fileNameView, fileNameParams);
+
+        LinearLayout editorRow = new LinearLayout(this);
+        editorRow.setOrientation(LinearLayout.HORIZONTAL);
+        editorRow.setBackgroundColor(0xFF1B2630);
+
+        lineNumbers = new TextView(this);
+        lineNumbers.setTextColor(0xFF82909B);
+        lineNumbers.setTextSize(14);
+        lineNumbers.setTypeface(Typeface.MONOSPACE);
+        lineNumbers.setGravity(Gravity.TOP | Gravity.RIGHT);
+        lineNumbers.setPadding(dp(8), dp(12), dp(8), dp(12));
+        lineNumbers.setText("1");
+        editorRow.addView(lineNumbers, new LinearLayout.LayoutParams(-2, -1));
 
         sketchEditor = new EditText(this);
         sketchEditor.setGravity(Gravity.TOP | Gravity.START);
@@ -73,6 +86,12 @@ public final class MainActivity extends Activity {
         sketchEditor.setTextColor(0xFFE6EDF3);
         sketchEditor.setHintTextColor(0xFF91A0AA);
         sketchEditor.setHint("// Arduino sketch");
+        sketchEditor.setBackgroundColor(0xFF1B2630);
+        sketchEditor.setPadding(dp(8), dp(12), dp(12), dp(12));
+        sketchEditor.setSingleLine(false);
+        editorRow.addView(sketchEditor, new LinearLayout.LayoutParams(0, -1, 1));
+        root.addView(editorRow, new LinearLayout.LayoutParams(-1, 0, 1));
+
         sketchEditor.setText("void setup() {\n"
                 + "  pinMode(LED_BUILTIN, OUTPUT);\n"
                 + "}\n\n"
@@ -82,10 +101,7 @@ public final class MainActivity extends Activity {
                 + "  digitalWrite(LED_BUILTIN, LOW);\n"
                 + "  delay(500);\n"
                 + "}\n");
-        sketchEditor.setTextColor(0xFFE6EDF3);
-        sketchEditor.setBackgroundColor(0xFF1B2630);
-        sketchEditor.setPadding(dp(12), dp(12), dp(12), dp(12));
-        root.addView(sketchEditor, new LinearLayout.LayoutParams(-1, 0, 1));
+
         if (savedInstanceState != null) {
             currentFileName = savedInstanceState.getString("fileName", "Untitled.ino");
             dirty = savedInstanceState.getBoolean("dirty", false);
@@ -94,15 +110,21 @@ public final class MainActivity extends Activity {
             suppressDirtyTracking = false;
         }
         updateFileName();
+        updateLineNumbers();
+
         sketchEditor.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) { }
             @Override public void onTextChanged(CharSequence s, int start, int before, int count) {
+                updateLineNumbers();
                 if (!suppressDirtyTracking) {
                     dirty = true;
                     updateFileName();
                 }
             }
             @Override public void afterTextChanged(Editable s) { }
+        });
+        sketchEditor.setOnScrollChangeListener((view, scrollX, scrollY, oldScrollX, oldScrollY) -> {
+            if (lineNumbers != null) lineNumbers.scrollTo(0, scrollY);
         });
 
         LinearLayout fileActions = new LinearLayout(this);
@@ -134,11 +156,38 @@ public final class MainActivity extends Activity {
         setContentView(root);
     }
 
-    @Override\n    protected void onSaveInstanceState(Bundle outState) {\n        outState.putString("source", sketchEditor.getText().toString());\n        outState.putString("fileName", currentFileName);\n        outState.putBoolean("dirty", dirty);\n        super.onSaveInstanceState(outState);\n    }\n\n    @Override\n    public void onBackPressed() {\n        confirmDiscardIfNeeded(this::finish);\n    }\n\n    private void confirmDiscardIfNeeded(Runnable action) {\n        if (!dirty) { action.run(); return; }\n        new AlertDialog.Builder(this)\n                .setTitle("Unsaved changes")\n                .setMessage("This sketch has unsaved changes. Continue and discard them?")\n                .setNegativeButton("Cancel", (dialog, which) -> { })\n                .setPositiveButton("Discard", (dialog, which) -> action.run())\n                .show();\n    }\n\n    private void openSketchPicker() {
+    @Override
+    protected void onSaveInstanceState(Bundle outState) {
+        outState.putString("source", sketchEditor.getText().toString());
+        outState.putString("fileName", currentFileName);
+        outState.putBoolean("dirty", dirty);
+        super.onSaveInstanceState(outState);
+    }
+
+    @Override
+    public void onBackPressed() {
+        confirmDiscardIfNeeded(this::finish);
+    }
+
+    private void confirmDiscardIfNeeded(Runnable action) {
+        if (!dirty) {
+            action.run();
+            return;
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("Unsaved changes")
+                .setMessage("This sketch has unsaved changes. Continue and discard them?")
+                .setNegativeButton("Cancel", (dialog, which) -> { })
+                .setPositiveButton("Discard", (dialog, which) -> action.run())
+                .show();
+    }
+
+    private void openSketchPicker() {
         Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
         intent.addCategory(Intent.CATEGORY_OPENABLE);
         intent.setType("*/*");
-        intent.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"text/plain", "text/x-c++src", "application/octet-stream"});
+        intent.putExtra(Intent.EXTRA_MIME_TYPES,
+                new String[]{"text/plain", "text/x-c++src", "application/octet-stream"});
         startActivityForResult(intent, REQUEST_OPEN_SKETCH);
     }
 
@@ -146,7 +195,9 @@ public final class MainActivity extends Activity {
         Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
         intent.addCategory(Intent.CATEGORY_OPENABLE);
         intent.setType("text/plain");
-        intent.putExtra(Intent.EXTRA_TITLE, currentFileName == null || currentFileName.trim().isEmpty() ? "sketch.ino" : currentFileName);
+        String suggestedName = currentFileName == null || currentFileName.trim().isEmpty()
+                ? "sketch.ino" : currentFileName;
+        intent.putExtra(Intent.EXTRA_TITLE, suggestedName);
         startActivityForResult(intent, REQUEST_SAVE_SKETCH);
     }
 
@@ -158,29 +209,72 @@ public final class MainActivity extends Activity {
         try {
             if (requestCode == REQUEST_OPEN_SKETCH) {
                 StringBuilder text = new StringBuilder();
-                try (InputStream in = getContentResolver().openInputStream(uri);
-                     BufferedReader reader = new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8))) {
-                    String line;
-                    while ((line = reader.readLine()) != null) text.append(line).append('\n');
+                try (InputStream in = getContentResolver().openInputStream(uri)) {
+                    if (in == null) throw new IllegalStateException("Could not open selected file");
+                    try (BufferedReader reader = new BufferedReader(
+                            new InputStreamReader(in, StandardCharsets.UTF_8))) {
+                        String line;
+                        while ((line = reader.readLine()) != null) text.append(line).append('\n');
+                    }
                 }
+                suppressDirtyTracking = true;
                 sketchEditor.setText(text.toString());
-                status.setText("Opened " + displayName(uri));
+                suppressDirtyTracking = false;
+                currentFileName = displayName(uri);
+                dirty = false;
+                updateFileName();
+                updateLineNumbers();
+                status.setText("Opened " + currentFileName);
             } else if (requestCode == REQUEST_SAVE_SKETCH) {
                 try (OutputStream out = getContentResolver().openOutputStream(uri, "wt")) {
                     if (out == null) throw new IllegalStateException("Could not open destination");
                     out.write(sketchEditor.getText().toString().getBytes(StandardCharsets.UTF_8));
                     out.flush();
                 }
-                currentFileName = displayName(uri);\n                dirty = false;\n                updateFileName();\n                status.setText("Saved " + currentFileName);
+                currentFileName = displayName(uri);
+                dirty = false;
+                updateFileName();
+                status.setText("Saved " + currentFileName);
             }
         } catch (Exception e) {
+            suppressDirtyTracking = false;
             status.setText("File error: " + e.getMessage());
         }
     }
 
     private String displayName(Uri uri) {
+        try (Cursor cursor = getContentResolver().query(uri, null, null, null, null)) {
+            if (cursor != null && cursor.moveToFirst()) {
+                int index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME);
+                if (index >= 0) {
+                    String name = cursor.getString(index);
+                    if (name != null && !name.trim().isEmpty()) return name;
+                }
+            }
+        } catch (Exception ignored) { }
         String segment = uri.getLastPathSegment();
-        return segment == null ? "sketch" : segment;
+        return segment == null ? "sketch.ino" : segment;
+    }
+
+    private void updateFileName() {
+        if (fileNameView != null) {
+            fileNameView.setText(currentFileName + (dirty ? "  •  unsaved" : ""));
+        }
+    }
+
+    private void updateLineNumbers() {
+        if (lineNumbers == null || sketchEditor == null) return;
+        int count = 1;
+        String source = sketchEditor.getText().toString();
+        for (int i = 0; i < source.length(); i++) {
+            if (source.charAt(i) == '\n') count++;
+        }
+        StringBuilder numbers = new StringBuilder();
+        for (int i = 1; i <= count; i++) {
+            if (i > 1) numbers.append('\n');
+            numbers.append(i);
+        }
+        lineNumbers.setText(numbers.toString());
     }
 
     /** Lightweight source sanity check, not a C++ compiler. */
