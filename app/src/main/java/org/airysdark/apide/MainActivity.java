@@ -615,6 +615,7 @@ public final class MainActivity extends Activity {
         menu.getMenu().add(0, 8, 8, "Board Manager URLs");
         menu.getMenu().add(0, 9, 9, "Refresh package indexes");
         menu.getMenu().add(0, 10, 10, "Permissions & first-run setup");
+        menu.getMenu().add(0, 11, 11, "Go to line");
         menu.setOnMenuItemClickListener(item -> {
             switch (item.getItemId()) {
                 case 1:
@@ -652,6 +653,9 @@ public final class MainActivity extends Activity {
                     return true;
                 case 10:
                     showFirstRunSetup();
+                    return true;
+                case 11:
+                    showGoToLineDialog();
                     return true;
                 default:
                     return false;
@@ -746,6 +750,51 @@ public final class MainActivity extends Activity {
                 })
                 .setNegativeButton("Close", (dialog, which) -> dialog.dismiss())
                 .show();
+    }
+
+    /** Navigate the editor cursor to a one-based source line. */
+    private void showGoToLineDialog() {
+        String source = sketchEditor.getText().toString();
+        int lineCount = source.split("\\n", -1).length;
+        EditText lineInput = new EditText(this);
+        lineInput.setSingleLine(true);
+        lineInput.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+        lineInput.setHint("1–" + lineCount);
+        lineInput.setText("1");
+
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle("Go to line")
+                .setMessage("Enter a line number from 1 to " + lineCount + ".")
+                .setView(lineInput)
+                .setNegativeButton("Cancel", (d, which) -> { })
+                .setPositiveButton("Go", null)
+                .create();
+        dialog.setOnShowListener(ignored -> dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+                .setOnClickListener(v -> {
+                    String value = lineInput.getText().toString().trim();
+                    int requestedLine;
+                    try {
+                        requestedLine = Integer.parseInt(value);
+                    } catch (NumberFormatException e) {
+                        status.setText("Enter a valid line number.");
+                        return;
+                    }
+                    if (requestedLine < 1 || requestedLine > lineCount) {
+                        status.setText("Line must be between 1 and " + lineCount + ".");
+                        return;
+                    }
+                    int offset = 0;
+                    for (int line = 1; line < requestedLine; line++) {
+                        int newline = source.indexOf('\\n', offset);
+                        if (newline < 0) break;
+                        offset = newline + 1;
+                    }
+                    sketchEditor.requestFocus();
+                    sketchEditor.setSelection(Math.min(offset, sketchEditor.length()));
+                    status.setText("Cursor moved to line " + requestedLine + " of " + lineCount + ".");
+                    dialog.dismiss();
+                }));
+        dialog.show();
     }
 
     private void showBoardManagerUrls() {
