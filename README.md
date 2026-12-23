@@ -239,6 +239,8 @@ AP-IDE must remain usable on ordinary, non-rooted Android devices while offering
 - [x] Reject symlinked top-level archive wrappers during library-root discovery and add a regression test
 - [x] Add library layout tests for valid layouts, missing metadata/layout, missing source files, multiple roots, and symlinks where supported
 - [x] Provide a combined extract-and-validate operation that removes staged files when layout validation fails
+- [x] Add an in-memory package inventory state model for validated, active, and disabled versions, with explicit rollback-by-version transitions
+- [x] Add inventory tests for duplicate versions, invalid staging directories, activation/switching, rollback, and safe removal preconditions
 - [ ] Support selecting a driver/package source, reviewing its metadata and target compatibility, and installing, updating, disabling, and removing packages with clear status and error logs
 - [ ] Prefer app-private or user-selected storage and normal Android APIs; use root only for a specific operation that demonstrably requires elevated access
 - [ ] Before any root-assisted installation, verify package integrity (such as a published checksum), show the exact files and destination, and require explicit confirmation
