@@ -77,6 +77,25 @@ public class CustomPackageArtifactDownloaderTest {
     }
 
     @Test
+    public void rejectsInterruptedStreamAndDeletesPartialFile() throws Exception {
+        byte[] declared = "complete payload".getBytes("UTF-8");
+        byte[] partial = "partial".getBytes("UTF-8");
+        File root = freshDirectory();
+        try {
+            CustomBoardPackageManifest.Artifact artifact = artifact(declared, sha256(declared), declared.length);
+            try {
+                CustomPackageArtifactDownloader.downloadAndVerify(root, artifact,
+                        url -> new FakeConnection(url, 200, partial, -1, true));
+                fail("Expected interrupted stream to fail");
+            } catch (IOException expected) {
+                assertNotNull(expected.getMessage());
+            }
+            assertFalse(new File(root, "test-library.part").exists());
+            assertNoVerifiedFile(root);
+        } finally { deleteTree(root); }
+    }
+
+    @Test
     public void rejectsMismatchedContentLength() throws Exception {
         byte[] bytes = "package".getBytes("UTF-8");
         File root = freshDirectory();
@@ -154,12 +173,18 @@ public class CustomPackageArtifactDownloaderTest {
         private final int status;
         private final byte[] body;
         private final long contentLength;
+        private final boolean interruptAfterBody;
 
         FakeConnection(URL url, int status, byte[] body, long contentLength) {
+            this(url, status, body, contentLength, false);
+        }
+
+        FakeConnection(URL url, int status, byte[] body, long contentLength, boolean interruptAfterBody) {
             super(url);
             this.status = status;
             this.body = body;
             this.contentLength = contentLength;
+            this.interruptAfterBody = interruptAfterBody;
         }
 
         @Override public void connect() { connected = true; }
@@ -170,7 +195,26 @@ public class CustomPackageArtifactDownloaderTest {
         @Override public int getContentLength() { return contentLength < 0 ? -1 : (int) contentLength; }
         @Override public java.io.InputStream getInputStream() throws IOException {
             if (status != HTTP_OK) throw new IOException("No response body for HTTP error.");
-            return new ByteArrayInputStream(body);
+            if (!interruptAfterBody) return new ByteArrayInputStream(body);
+            return new java.io.InputStream() {
+                private boolean delivered;
+                @Override public int read() throws IOException {
+                    if (!delivered) {
+                        delivered = true;
+                        return body.length == 0 ? -1 : body[0] & 0xff;
+                    }
+                    throw new IOException("Simulated interrupted network stream.");
+                }
+                @Override public int read(byte[] buffer, int offset, int length) throws IOException {
+                    if (!delivered) {
+                        delivered = true;
+                        int count = Math.min(length, body.length);
+                        System.arraycopy(body, 0, buffer, offset, count);
+                        return count;
+                    }
+                    throw new IOException("Simulated interrupted network stream.");
+                }
+            };
         }
     }
 }
