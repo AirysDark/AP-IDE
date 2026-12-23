@@ -62,4 +62,18 @@ public class BoardProfileCatalogTest {
         assertEquals(platforms.size(),
                 BoardProfileCatalog.filterPlatforms(platforms, "Not selected").size());
     }
+
+    @Test
+    public void persistedCoreMustMatchNewBoardPackageAndArchitecture() {
+        BoardProfileCatalog.Profile uno = BoardProfileCatalog.find("Arduino Uno");
+        assertTrue(BoardProfileCatalog.matchesSelectedCore(uno, "arduino", "avr"));
+        assertFalse(BoardProfileCatalog.matchesSelectedCore(uno, "arduino", "renesas_uno"));
+        assertFalse(BoardProfileCatalog.matchesSelectedCore(uno, "esp32", "esp32"));
+    }
+
+    @Test
+    public void unmappedBoardDoesNotClaimCompatibilityMapping() {
+        assertFalse(BoardProfileCatalog.hasMappedCore(BoardProfileCatalog.find("Not selected")));
+        assertTrue(BoardProfileCatalog.hasMappedCore(BoardProfileCatalog.find("Arduino Uno")));
+    }
 }

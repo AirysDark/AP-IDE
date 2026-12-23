@@ -426,5 +426,7 @@ Additional hardware-keyboard shortcuts:
 
 
 ## Board-aware core selection
+Board-aware core selection now also guards persisted selections when the user changes board profile: if the new board has an explicit core mapping and the previously selected package/architecture does not match, AP-IDE clears the stale selection metadata and asks the user to select a compatible core. This prevents the SDK summary from silently implying that a core selected for another board is still applicable. Unmapped/custom board profiles do not trigger this automatic compatibility decision. This is metadata consistency only; it does not install or compile a core.
+
 
 The SDK core picker now filters the refreshed package indexes by the selected board's exact `packager:architecture` mapping when that mapping is known. It reports a clear no-match message instead of accidentally offering an unrelated core. `Not selected` continues to show the full catalogue. This is still selection/filtering only; installation and compilation remain disabled.

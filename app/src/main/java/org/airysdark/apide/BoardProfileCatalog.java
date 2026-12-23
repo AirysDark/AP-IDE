@@ -45,6 +45,16 @@ public final class BoardProfileCatalog {
         return names;
     }
 
+    /** True when the profile has an explicit package mapping. */
+    public static boolean hasMappedCore(Profile profile) {
+        return profile != null && profile.corePackage != null && !profile.corePackage.isEmpty();
+    }
+
+    /** Check a persisted SDK selection against the selected board's package and architecture. */
+    public static boolean matchesSelectedCore(Profile profile, String packageId, String architecture) {
+        return matchesCorePackage(profile, packageId, architecture);
+    }
+
     /** Match an index platform to the package:architecture hint stored by a board profile. */
     public static boolean matchesCorePackage(Profile profile, String packageId, String architecture) {
         if (profile == null || profile.corePackage == null || profile.corePackage.isEmpty()) return false;
