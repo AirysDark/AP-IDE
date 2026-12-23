@@ -38,7 +38,9 @@ Every phase is divided into **four parts** so work can be tracked in smaller, re
 - [x] Native Android app shell and debug-APK workflow
 - [x] Basic sketch editing
 - [x] Keep the current sketch filename visible in the UI and indicate unsaved edits
-- [x] Add a line-number gutter synchronized with editor scrolling\n- [ ] Improve editing/navigation
+- [x] Add a line-number gutter synchronized with editor scrolling
+- [x] Add matching-brace navigation that ignores strings and comments
+- [ ] Improve editing/navigation
 
 #### Part 2 — File handling and recovery
 - [x] Open and save `.ino` files through Android's document picker
@@ -47,7 +49,8 @@ Every phase is divided into **four parts** so work can be tracked in smaller, re
 - [ ] Add process-death recovery and robust handling of file errors
 
 #### Part 3 — Code editing experience
-- [x] Add basic newline auto-indentation (inherit leading whitespace and indent four spaces after an opening brace)\n- [ ] Add matching-brace support
+- [x] Add basic newline auto-indentation (inherit leading whitespace and indent four spaces after an opening brace)
+- [x] Add matching-brace navigation that ignores strings and comments
 - [ ] Add C/C++ syntax highlighting
 - [ ] Present diagnostics and compiler output in a readable format
 
