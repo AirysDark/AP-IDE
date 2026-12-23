@@ -1257,6 +1257,7 @@ public final class MainActivity extends Activity {
     private void finishCloseTab(int index) {
         if (index < 0 || index >= openTabs.size()) return;
         boolean closingActive = index == activeTabIndex;
+        String closedName = openTabs.get(index).name;
         openTabs.remove(index);
         if (openTabs.isEmpty()) {
             currentFileName = "Untitled.ino"; dirty = false; activeTabIndex = 0;
@@ -1271,7 +1272,7 @@ public final class MainActivity extends Activity {
             persistOpenTabs(); renderTabs();
         }
         clearRecoveryDraft(); updateFileName(); updateLineNumbers(); renderTabs(); persistOpenTabs();
-        status.setText("Closed tab " + (index < openTabs.size() ? openTabs.get(index).name : "file"));
+        status.setText("Closed tab " + closedName);
     }
     private void renameCurrentFile(String newName) {
         syncActiveTab(); if (activeTabIndex < 0) return; FileTab tab=openTabs.get(activeTabIndex);
