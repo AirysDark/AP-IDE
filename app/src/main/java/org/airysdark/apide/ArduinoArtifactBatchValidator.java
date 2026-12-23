@@ -61,6 +61,13 @@ public final class ArduinoArtifactBatchValidator {
                 if (artifact.file.length() != artifact.sizeBytes) {
                     throw new IOException("Staged archive size changed after download: " + artifact.artifactId);
                 }
+                if (artifact.expectedSha256 == null
+                        || !artifact.expectedSha256.matches("(?i)[0-9a-f]{64}")) {
+                    throw new IOException("Expected SHA-256 is missing or invalid for " + artifact.artifactId);
+                }
+                if (!artifact.expectedSha256.equalsIgnoreCase(ArduinoArtifactDownloader.hashFile(artifact.file))) {
+                    throw new IOException("Staged archive SHA-256 changed after download: " + artifact.artifactId);
+                }
                 if (!isZip(artifact.file)) {
                     throw new IOException("Unsupported Arduino archive format for " + artifact.artifactId
                             + "; only bounded ZIP archives are currently supported.");
