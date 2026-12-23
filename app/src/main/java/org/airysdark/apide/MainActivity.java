@@ -76,12 +76,24 @@ public final class MainActivity extends Activity {
         title.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
         topBar.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
 
+        Button compileButton = createToolbarButton("✓", "Compile sketch");
+        compileButton.setOnClickListener(v -> onCompileButton());
+        topBar.addView(compileButton, squareButtonParams());
+
+        Button flashButton = createToolbarButton("⇧", "Flash board");
+        flashButton.setOnClickListener(v -> onFlashButton());
+        topBar.addView(flashButton, squareButtonParams());
+
+        Button serialButton = createToolbarButton("≋", "Open serial monitor");
+        serialButton.setOnClickListener(v -> onSerialMonitorButton());
+        topBar.addView(serialButton, squareButtonParams());
+
         Button overflowButton = new Button(this);
         overflowButton.setText("⋮");
         overflowButton.setContentDescription("Open AP-IDE menu");
-        overflowButton.setMinWidth(dp(48));
+        overflowButton.setMinWidth(dp(40));
         overflowButton.setOnClickListener(v -> showOverflowMenu(overflowButton));
-        topBar.addView(overflowButton, new LinearLayout.LayoutParams(-2, -2));
+        topBar.addView(overflowButton, squareButtonParams());
         root.addView(topBar, new LinearLayout.LayoutParams(-1, -2));
 
         TextView subtitle = new TextView(this);
@@ -606,6 +618,52 @@ public final class MainActivity extends Activity {
             });
         }, "AP-IDE-root-check");
         worker.start();
+    }
+
+    private Button createToolbarButton(String symbol, String description) {
+        Button button = new Button(this);
+        button.setText(symbol);
+        button.setContentDescription(description);
+        button.setAllCaps(false);
+        button.setMinWidth(0);
+        button.setMinimumWidth(0);
+        button.setPadding(0, 0, 0, 0);
+        button.setTextSize(20);
+        return button;
+    }
+
+    private LinearLayout.LayoutParams squareButtonParams() {
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(dp(40), dp(40));
+        params.leftMargin = dp(2);
+        params.rightMargin = dp(2);
+        return params;
+    }
+
+    private void onCompileButton() {
+        new AlertDialog.Builder(this)
+                .setTitle("Compile sketch")
+                .setMessage("The Compile button is in place, but the Arduino compiler and selected board core are not integrated yet. Use Check sketch in the menu for a basic source sanity check; it is not a compilation.")
+                .setPositiveButton("Close", (d, w) -> { })
+                .show();
+        status.setText("Compile unavailable: compiler and board core integration are pending.");
+    }
+
+    private void onFlashButton() {
+        new AlertDialog.Builder(this)
+                .setTitle("Flash board")
+                .setMessage("Firmware upload is not implemented yet. AP-IDE still needs a supported board/core, a compiled firmware artifact, USB/OTG device discovery, and the board-specific upload protocol.")
+                .setPositiveButton("Close", (d, w) -> { })
+                .show();
+        status.setText("Flash unavailable: board upload and USB/OTG support are pending.");
+    }
+
+    private void onSerialMonitorButton() {
+        new AlertDialog.Builder(this)
+                .setTitle("Serial monitor")
+                .setMessage("The serial monitor interface is reserved here, but USB serial connection, baud-rate selection, receive display, and transmit controls are not implemented yet.")
+                .setPositiveButton("Close", (d, w) -> { })
+                .show();
+        status.setText("Serial monitor unavailable: USB serial support is pending.");
     }
 
     private void showOverflowMenu(Button anchor) {
