@@ -24,11 +24,10 @@ public class CustomPackageInstallRecoveryAdvisorTest {
     @Test public void identifiesPartialActivationWithoutChangingJournalOrFiles() throws Exception {
         Fixture f = new Fixture();
         try {
-            File sentinel = new File(f.destination, "keep.txt");
             assertTrue(f.destination.mkdir());
+            File sentinel = new File(f.destination, "keep.txt");
             Files.write(sentinel.toPath(), "keep".getBytes("UTF-8"));
             f.advanceTo(CustomPackageInstallJournal.Stage.ACTIVATION_STARTED);
-
             CustomPackageInstallRecoveryAdvisor.Assessment result =
                     CustomPackageInstallRecoveryAdvisor.inspect(f.journal);
             assertEquals(CustomPackageInstallRecoveryAdvisor.Status.ACTIVATION_MAY_BE_PARTIAL, result.status);
@@ -95,16 +94,11 @@ public class CustomPackageInstallRecoveryAdvisorTest {
             journal.begin("example", "1.0", staging, destination);
         }
         void advanceTo(CustomPackageInstallJournal.Stage stage) throws Exception {
-            if (stage.ordinal() >= CustomPackageInstallJournal.Stage.STAGED.ordinal())
-                journal.advance(CustomPackageInstallJournal.Stage.STAGED);
-            if (stage.ordinal() >= CustomPackageInstallJournal.Stage.VALIDATED.ordinal())
-                journal.advance(CustomPackageInstallJournal.Stage.VALIDATED);
-            if (stage.ordinal() >= CustomPackageInstallJournal.Stage.EXTRACTED.ordinal())
-                journal.advance(CustomPackageInstallJournal.Stage.EXTRACTED);
-            if (stage.ordinal() >= CustomPackageInstallJournal.Stage.ACTIVATION_STARTED.ordinal())
-                journal.advance(CustomPackageInstallJournal.Stage.ACTIVATION_STARTED);
-            if (stage == CustomPackageInstallJournal.Stage.COMMITTED)
-                journal.advance(CustomPackageInstallJournal.Stage.COMMITTED);
+            if (stage.ordinal() >= CustomPackageInstallJournal.Stage.STAGED.ordinal()) journal.advance(CustomPackageInstallJournal.Stage.STAGED);
+            if (stage.ordinal() >= CustomPackageInstallJournal.Stage.VALIDATED.ordinal()) journal.advance(CustomPackageInstallJournal.Stage.VALIDATED);
+            if (stage.ordinal() >= CustomPackageInstallJournal.Stage.EXTRACTED.ordinal()) journal.advance(CustomPackageInstallJournal.Stage.EXTRACTED);
+            if (stage.ordinal() >= CustomPackageInstallJournal.Stage.ACTIVATION_STARTED.ordinal()) journal.advance(CustomPackageInstallJournal.Stage.ACTIVATION_STARTED);
+            if (stage == CustomPackageInstallJournal.Stage.COMMITTED) journal.advance(CustomPackageInstallJournal.Stage.COMMITTED);
         }
         void delete() throws IOException { deleteTree(root); }
     }
