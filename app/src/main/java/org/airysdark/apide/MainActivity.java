@@ -1184,6 +1184,12 @@ public final class MainActivity extends Activity {
                 item.put("source", tab.source);
                 item.put("uri", tab.uri == null ? org.json.JSONObject.NULL : tab.uri);
                 item.put("dirty", tab.dirty);
+                org.json.JSONArray undo = new org.json.JSONArray();
+                for (String snapshot : tab.undoHistory) undo.put(snapshot);
+                org.json.JSONArray redo = new org.json.JSONArray();
+                for (String snapshot : tab.redoHistory) redo.put(snapshot);
+                item.put("undoHistory", undo);
+                item.put("redoHistory", redo);
                 array.put(item);
             }
             getSharedPreferences(FILE_PREFS, MODE_PRIVATE).edit()
@@ -1206,8 +1212,11 @@ public final class MainActivity extends Activity {
                 String name = item.optString("name", "");
                 if (name.isEmpty()) continue;
                 String uri = item.isNull("uri") ? null : item.optString("uri", null);
-                openTabs.add(new FileTab(name, item.optString("source", ""), uri,
-                        item.optBoolean("dirty", false)));
+                FileTab restored = new FileTab(name, item.optString("source", ""), uri,
+                        item.optBoolean("dirty", false));
+                restoreHistory(item.optJSONArray("undoHistory"), restored.undoHistory);
+                restoreHistory(item.optJSONArray("redoHistory"), restored.redoHistory);
+                openTabs.add(restored);
             }
             if (!openTabs.isEmpty()) {
                 activeTabIndex = Math.max(0, Math.min(prefs.getInt(ACTIVE_TAB_INDEX, 0), openTabs.size() - 1));
@@ -1219,13 +1228,22 @@ public final class MainActivity extends Activity {
         }
     }
 
+    private void restoreHistory(org.json.JSONArray saved, java.util.ArrayList<String> destination) {
+        if (saved == null) return;
+        int start = Math.max(0, saved.length() - 100);
+        for (int i = start; i < saved.length(); i++) {
+            String snapshot = saved.optString(i, null);
+            if (snapshot != null) destination.add(snapshot);
+        }
+    }
+
     private void addOrSelectTab(String name, String source, String uri) {
         for (int i = 0; i < openTabs.size(); i++) {
             FileTab tab = openTabs.get(i);
             if ((uri != null && uri.equals(tab.uri)) || (uri == null && name.equals(tab.name))) {
                 tab.name=name; tab.source=source; tab.uri=uri; tab.dirty=false; activeTabIndex=i;
                 getSharedPreferences(FILE_PREFS,MODE_PRIVATE).edit().putString(LAST_SAVE_URI,uri==null?"":uri).apply();
-                renderTabs(); return;
+                renderTabs(); persistOpenTabs(); return;
             }
         }
         openTabs.add(new FileTab(name, source, uri, false)); activeTabIndex=openTabs.size()-1;
