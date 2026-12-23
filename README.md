@@ -409,7 +409,7 @@ The Save button is immediately to the left of Compile. The mistakenly added **Da
 
 Every push to `main` triggers the **Build AP-IDE APK** GitHub Actions workflow. Check the [latest workflow runs](https://github.com/AirysDark/AP-IDE/actions/workflows/build-apk.yml) for the current build result and APK artifact. A commit is not considered build-verified until its own workflow run succeeds.
 
-The library dependency-plan work now rejects circular dependency graphs and rolls back newly installed dependencies in reverse order if a later install fails. A CI run exposed an obsolete duplicate single-library installer body left behind during that refactor; that orphaned block has been removed. The new commit's workflow must pass before the fix is considered verified.
+The library dependency-plan work rejects circular dependency graphs and rolls back newly installed dependencies in reverse order if a later install fails. The offline-readiness report now counts enabled library versions from the durable inventory. The latest CI run caught a variable-name mismatch in that report (`enabledVersions` versus `enabledVersionCount`); the reference has been corrected. The fix is not considered verified until the workflow for the fix commit passes.
 
 
 ## Multi-file editor and file operations
