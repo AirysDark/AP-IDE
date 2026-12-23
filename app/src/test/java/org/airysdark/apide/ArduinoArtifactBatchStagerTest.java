@@ -32,4 +32,12 @@ public class ArduinoArtifactBatchStagerTest {
         }
         assertNull(journal.read());
     }
+
+    @Test public void detectsNormalizedArtifactIdCollisions() {
+        assertFalse(ArduinoArtifactBatchStager.hasUniqueArtifactIds(
+                java.util.Arrays.asList("tool-vendor-compiler-1.0-linux", "tool-vendor-compiler-1.0-linux")));
+        assertTrue(ArduinoArtifactBatchStager.hasUniqueArtifactIds(
+                java.util.Arrays.asList("platform-example-board-1.0", "tool-vendor-compiler-1.0-linux")));
+        assertFalse(ArduinoArtifactBatchStager.hasUniqueArtifactIds(null));
+    }
 }

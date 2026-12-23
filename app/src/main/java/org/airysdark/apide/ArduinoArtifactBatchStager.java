@@ -5,6 +5,8 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.HashSet;
+import java.util.Set;
 
 /**
  * Stages a selected Arduino platform and its exact resolved tool dependencies.
@@ -67,9 +69,13 @@ public final class ArduinoArtifactBatchStager {
                     + "-" + safe(tool.version) + "-" + safe(tool.host), metadata));
         }
 
+        Set<String> requestIds = new HashSet<>();
         for (Request request : requests) {
             if (request.id.length() > 100 || !request.id.matches("[A-Za-z0-9._-]{1,100}")) {
                 throw new IOException("Generated artifact identifier is invalid.");
+            }
+            if (!requestIds.add(request.id)) {
+                throw new IOException("Resolved platform/tool metadata generates duplicate artifact IDs; no downloads were started.");
             }
             if (request.metadata == null || request.metadata.sizeBytes > ArduinoArtifactDownloader.DEFAULT_MAX_ARTIFACT_BYTES) {
                 throw new IOException("An archive exceeds the default staging limit; no downloads were started.");
@@ -93,6 +99,13 @@ public final class ArduinoArtifactBatchStager {
             }
             throw failure;
         }
+    }
+
+    static boolean hasUniqueArtifactIds(List<String> ids) {
+        if (ids == null) return false;
+        Set<String> unique = new HashSet<>();
+        for (String id : ids) if (id == null || !unique.add(id)) return false;
+        return true;
     }
 
     private static String safe(String value) {
