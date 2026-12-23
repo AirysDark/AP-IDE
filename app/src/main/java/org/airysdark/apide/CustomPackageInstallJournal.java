@@ -63,14 +63,17 @@ public final class CustomPackageInstallJournal {
         if (stagingDirectory == null || destinationDirectory == null) {
             throw new IllegalArgumentException("Staging and destination directories are required.");
         }
-        if (stagingDirectory.equals(destinationDirectory)) {
-            throw new IllegalArgumentException("Staging and destination directories must differ.");
+        File safeStaging = validateTransactionPath(stagingDirectory, "staging");
+        File safeDestination = validateTransactionPath(destinationDirectory, "destination");
+        String stagingPath = safeStaging.getPath();
+        String destinationPath = safeDestination.getPath();
+        if (pathsOverlap(stagingPath, destinationPath)) {
+            throw new IOException("Staging and destination paths must be separate, non-overlapping directories.");
         }
         if (read() != null) {
             throw new IllegalStateException("An install transaction already exists; recover or clear it first.");
         }
-        Transaction tx = new Transaction(packageId, version,
-                stagingDirectory.getCanonicalPath(), destinationDirectory.getCanonicalPath(), Stage.PREPARED);
+        Transaction tx = new Transaction(packageId, version, stagingPath, destinationPath, Stage.PREPARED);
         write(tx);
         return tx;
     }
@@ -149,6 +152,29 @@ public final class CustomPackageInstallJournal {
         } finally {
             if (!moved) Files.deleteIfExists(temporary.toPath());
         }
+    }
+
+    private static File validateTransactionPath(File supplied, String label) throws IOException {
+        java.nio.file.Path lexical = supplied.getAbsoluteFile().toPath().normalize();
+        java.nio.file.Path cursor = lexical.getRoot();
+        if (cursor == null) throw new IOException("Install " + label + " path must be absolute.");
+        for (java.nio.file.Path segment : lexical) {
+            cursor = cursor.resolve(segment);
+            if (Files.exists(cursor, java.nio.file.LinkOption.NOFOLLOW_LINKS) && Files.isSymbolicLink(cursor)) {
+                throw new IOException("Install " + label + " path contains a symbolic link.");
+            }
+        }
+        File canonical = supplied.getCanonicalFile();
+        if (canonical.equals(canonical.getParentFile())) {
+            throw new IOException("Install " + label + " path is invalid.");
+        }
+        return canonical;
+    }
+
+    private static boolean pathsOverlap(String first, String second) {
+        java.nio.file.Path a = new File(first).toPath().normalize();
+        java.nio.file.Path b = new File(second).toPath().normalize();
+        return a.equals(b) || a.startsWith(b) || b.startsWith(a);
     }
 
     private static boolean isAllowed(Stage current, Stage next) {
