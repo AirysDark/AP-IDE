@@ -307,6 +307,34 @@ public final class MainActivity extends Activity {
         });
     }
 
+    /** Keyboard shortcuts for hardware keyboards and desktop-mode use. */
+    @Override
+    public boolean onKeyShortcut(int keyCode, android.view.KeyEvent event) {
+        if (event != null && event.isCtrlPressed()) {
+            switch (keyCode) {
+                case android.view.KeyEvent.KEYCODE_S:
+                    saveSketch();
+                    return true;
+                case android.view.KeyEvent.KEYCODE_Z:
+                    if (event.isShiftPressed()) {
+                        applyEditorHistory(false);
+                    } else {
+                        applyEditorHistory(true);
+                    }
+                    return true;
+                case android.view.KeyEvent.KEYCODE_Y:
+                    applyEditorHistory(false);
+                    return true;
+                case android.view.KeyEvent.KEYCODE_F:
+                    showSearchReplaceDialog();
+                    return true;
+                default:
+                    break;
+            }
+        }
+        return super.onKeyShortcut(keyCode, event);
+    }
+
     @Override
     protected void onSaveInstanceState(Bundle outState) {
         outState.putString("source", sketchEditor.getText().toString());

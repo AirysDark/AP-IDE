@@ -405,3 +405,15 @@ Every push to `main` triggers the **Build AP-IDE APK** GitHub Actions workflow. 
 ### Editor history tests
 
 Undo/Redo state is handled by the unit-testable `EditorHistory` class. JVM tests cover undo/redo transitions, clearing redo after a new edit, the 100-snapshot bound, restoring persisted history, and missing history data. Run `./gradlew testDebugUnitTest` to execute the local unit tests.
+
+
+### Hardware keyboard shortcuts
+
+When a physical keyboard is connected, AP-IDE supports these editor shortcuts:
+
+- **Ctrl+S** — Save the current sketch/file.
+- **Ctrl+Z** — Undo in the active tab.
+- **Ctrl+Y** or **Ctrl+Shift+Z** — Redo in the active tab.
+- **Ctrl+F** — Open the current Search and Replace dialog.
+
+These shortcuts use the same save and per-tab history paths as the on-screen menu. Save still follows Android document-picker permissions and may ask for a destination when no writable save target has been selected.
