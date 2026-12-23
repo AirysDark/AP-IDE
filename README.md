@@ -30,7 +30,7 @@ Output: `app/build/outputs/apk/debug/app-debug.apk`.
 
 ## Main-screen navigation and first-run setup
 
-- The main screen uses a compact, editor-first top bar: **AP-IDE** on the left, then three square quick-action buttons, then the **⋮ main menu at the top-right**. Quick-action order is **Compile** (✓), **Flash** (⇧), and **Serial monitor** (≋). These buttons are accessible-labelled placeholders until compiler, uploader, and USB serial integrations are implemented.
+- The main screen uses a compact, editor-first top bar: **AP-IDE** on the left, then four square quick-action buttons, then the **⋮ main menu at the top-right**. Quick-action order is **Save** (💾), **Compile** (✓), **Flash** (⇧), and **Serial monitor** (≋). Save opens Android's document picker with the current sketch filename suggested; it creates/saves a document rather than silently overwriting an existing file. These buttons are accessible-labelled placeholders until compiler, uploader, and USB serial integrations are implemented.
 
 ### Top-right main menu layout
 
