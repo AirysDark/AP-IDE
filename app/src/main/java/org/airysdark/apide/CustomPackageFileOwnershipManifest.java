@@ -74,7 +74,7 @@ public final class CustomPackageFileOwnershipManifest {
             }
             if (Long.MAX_VALUE - total < size) throw new JSONException("Owned file size overflow.");
             total += size;
-            if (total > CustomPackageArchiveInspector.MAX_TOTAL_EXPANDED_BYTES) {
+            if (total > CustomPackageArchiveInspector.MAX_EXPANDED_BYTES) {
                 throw new JSONException("Total owned file size exceeds the permitted limit.");
             }
             String digest = item.optString("sha256", "");
