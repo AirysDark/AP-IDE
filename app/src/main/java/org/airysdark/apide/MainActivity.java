@@ -995,15 +995,24 @@ public final class MainActivity extends Activity {
                     return true;
                 case 109:
                     confirmDiscardIfNeeded(() -> {
-                        clearRecoveryDraft();
-                        dirty = false;
-                        currentFileName = "Untitled.ino";
-                        suppressDirtyTracking = true;
-                        sketchEditor.setText("");
-                        suppressDirtyTracking = false;
-                        updateFileName();
-                        updateLineNumbers();
-                        status.setText("Sketch closed.");
+                        if (activeTabIndex >= 0 && activeTabIndex < openTabs.size()) {
+                            finishCloseTab(activeTabIndex);
+                        } else {
+                            clearRecoveryDraft();
+                            dirty = false;
+                            currentFileName = "Untitled.ino";
+                            suppressDirtyTracking = true;
+                            sketchEditor.setText("");
+                            suppressDirtyTracking = false;
+                            openTabs.clear();
+                            openTabs.add(new FileTab(currentFileName, "", null, false));
+                            activeTabIndex = 0;
+                            updateFileName();
+                            updateLineNumbers();
+                            renderTabs();
+                            persistOpenTabs();
+                            status.setText("Sketch closed.");
+                        }
                     });
                     return true;
                 case 110:
