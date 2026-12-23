@@ -1340,7 +1340,7 @@ public final class MainActivity extends Activity {
                         ? "not pinned" : settings.getCorePackageId() + "@" + settings.getCoreVersion());
                 text.append("\nCore offline status: UNKNOWN — no durable installed-core inventory is integrated yet.");
                 text.append("\n\nLibrary requirements: ").append(settings.getRequiredLibraries().size());
-                text.append("\nEnabled inventoried library versions: ").append(enabledVersions.size());
+                text.append("\nEnabled inventoried library versions: ").append(enabledVersionCount);
                 if (missing.isEmpty()) {
                     text.append("\nAll declared library versions match the enabled inventory.");
                 } else {
