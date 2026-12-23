@@ -183,6 +183,8 @@ Every phase is divided into **four parts** so work can be tracked in smaller, re
 
 ### Phase 3 — Board packages, libraries, and settings
 
+**Implementation status (current):** the package catalogue and strict staged core preparation pipeline exist, but end-to-end core installation/activation is not yet complete. The project-settings foundation now stores an exact board ID, pinned core package/version, and required library versions in a versioned `.ap-ide-project.properties` file. Its offline-readiness check compares those exact requirements against supplied offline inventories; it does not itself discover, download, or install packages.
+
 #### Part 1 — Board package catalogue
 - [x] Define initial board-package index parsing and display of package/platform metadata
 - [x] Add an in-app editor for **Additional Boards Manager URLs**
@@ -208,13 +210,19 @@ Every phase is divided into **four parts** so work can be tracked in smaller, re
 - [ ] Support version selection and safe update/recovery behaviour, including rollback to a previously installed version
 
 #### Part 3 — Library management
-- [ ] Search, install, update, and remove libraries
+- [ ] Search Arduino library indexes and show candidate versions/metadata
+- [ ] Download, verify, structurally validate, install, update, and safely remove libraries
 - [ ] Resolve library dependencies and report missing-library errors
-- [ ] Track library versions and project requirements
+- [x] Record exact library version requirements in project-local settings
+- [ ] Persist a real installed-library inventory and offline cache status
 
 #### Part 4 — Project configuration and offline readiness
-- [ ] Add project-specific board and build settings, including a pinned core version
-- [ ] Show storage use, download sizes, and offline availability for each core version
+- [x] Add a project-local settings format for board ID, exact pinned core package/version, and required library versions
+- [x] Persist settings atomically in a versioned `.ap-ide-project.properties` file beside the project
+- [x] Validate incomplete core pins and malformed/unsupported settings files
+- [x] Add a testable offline-readiness comparison for exact core and library versions against supplied offline inventories
+- [ ] Integrate project settings into the editor's open/save project workflow
+- [ ] Show storage use, download sizes, and actual offline availability for each core version
 - [ ] Keep projects buildable with their selected core version after newer versions are installed
 - [ ] Test repeatable builds with explicitly selected core and library versions
 
