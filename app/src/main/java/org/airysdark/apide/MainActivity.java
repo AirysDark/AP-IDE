@@ -50,6 +50,7 @@ public final class MainActivity extends Activity {
     private int activeTabIndex = -1;
     private static final class FileTab {
         String name, source, uri; boolean dirty;
+        int selectionStart, selectionEnd;
         final java.util.ArrayList<String> undoHistory = new java.util.ArrayList<>();
         final java.util.ArrayList<String> redoHistory = new java.util.ArrayList<>();
         FileTab(String n, String s, String u, boolean d) { name=n; source=s; uri=u; dirty=d; }
@@ -1180,6 +1181,8 @@ public final class MainActivity extends Activity {
         if (activeTabIndex < 0 || activeTabIndex >= openTabs.size() || sketchEditor == null) return;
         FileTab tab = openTabs.get(activeTabIndex);
         tab.name = currentFileName; tab.source = sketchEditor.getText().toString(); tab.dirty = dirty;
+        tab.selectionStart = Math.max(0, sketchEditor.getSelectionStart());
+        tab.selectionEnd = Math.max(0, sketchEditor.getSelectionEnd());
         String uri = getSharedPreferences(FILE_PREFS, MODE_PRIVATE).getString(LAST_SAVE_URI, null);
         tab.uri = uri == null || uri.isEmpty() ? null : uri;
     }
@@ -1193,6 +1196,8 @@ public final class MainActivity extends Activity {
                 item.put("source", tab.source);
                 item.put("uri", tab.uri == null ? org.json.JSONObject.NULL : tab.uri);
                 item.put("dirty", tab.dirty);
+                item.put("selectionStart", tab.selectionStart);
+                item.put("selectionEnd", tab.selectionEnd);
                 org.json.JSONArray undo = new org.json.JSONArray();
                 for (String snapshot : tab.undoHistory) undo.put(snapshot);
                 org.json.JSONArray redo = new org.json.JSONArray();
@@ -1223,6 +1228,8 @@ public final class MainActivity extends Activity {
                 String uri = item.isNull("uri") ? null : item.optString("uri", null);
                 FileTab restored = new FileTab(name, item.optString("source", ""), uri,
                         item.optBoolean("dirty", false));
+                restored.selectionStart = Math.max(0, Math.min(item.optInt("selectionStart", restored.source.length()), restored.source.length()));
+                restored.selectionEnd = Math.max(0, Math.min(item.optInt("selectionEnd", restored.selectionStart), restored.source.length()));
                 restoreHistory(item.optJSONArray("undoHistory"), restored.undoHistory);
                 restoreHistory(item.optJSONArray("redoHistory"), restored.redoHistory);
                 openTabs.add(restored);
@@ -1267,6 +1274,9 @@ public final class MainActivity extends Activity {
         currentFileName=tab.name; dirty=tab.dirty;
         getSharedPreferences(FILE_PREFS, MODE_PRIVATE).edit().putString(LAST_SAVE_URI, tab.uri == null ? "" : tab.uri).apply();
         suppressDirtyTracking=true; sketchEditor.setText(tab.source); suppressDirtyTracking=false;
+        int selectionStart = Math.max(0, Math.min(tab.selectionStart, sketchEditor.length()));
+        int selectionEnd = Math.max(0, Math.min(tab.selectionEnd, sketchEditor.length()));
+        sketchEditor.setSelection(Math.min(selectionStart, selectionEnd), Math.max(selectionStart, selectionEnd));
         updateFileName(); updateLineNumbers(); applySyntaxHighlighting(sketchEditor.getText()); renderTabs(); persistOpenTabs();
     }
 
