@@ -49,8 +49,18 @@ public final class CustomArduinoLibraryValidator {
         File[] children = base.listFiles();
         if (children == null) throw new IOException("Cannot read extracted library directory.");
         for (File child : children) {
-            if (child.isDirectory() && isLibraryCandidate(child.getCanonicalFile())) {
-                candidates.add(child.getCanonicalFile());
+            // Do not follow a wrapper symlink while discovering candidate roots.
+            if (Files.isSymbolicLink(child.toPath())) {
+                throw new IOException("Extracted library contains a symbolic link.");
+            }
+            if (!child.isDirectory()) continue;
+            File canonicalChild = child.getCanonicalFile();
+            String basePrefix = base.getPath() + File.separator;
+            if (!canonicalChild.getPath().startsWith(basePrefix)) {
+                throw new IOException("Library candidate escapes the extraction directory.");
+            }
+            if (isLibraryCandidate(canonicalChild)) {
+                candidates.add(canonicalChild);
             }
         }
         if (candidates.isEmpty()) {
