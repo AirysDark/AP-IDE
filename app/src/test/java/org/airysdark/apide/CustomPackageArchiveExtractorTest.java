@@ -40,6 +40,9 @@ public class CustomPackageArchiveExtractorTest {
         File root = freshDirectory();
         try {
             CustomBoardPackageManifest.Artifact artifact = artifact(archiveBytes);
+            try (FileOutputStream out = new FileOutputStream(archive, false)) {
+                out.write(zip("library/src/library.cpp", "tampered"));
+            }
             try {
                 CustomPackageArchiveExtractor.extractVerifiedArchive(archive, artifact, root);
                 fail("Expected digest mismatch to be rejected");
