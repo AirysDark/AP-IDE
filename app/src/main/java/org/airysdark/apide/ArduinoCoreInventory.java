@@ -94,11 +94,24 @@ public final class ArduinoCoreInventory {
     private File inside(String path) throws IOException {
         if(path==null||path.trim().isEmpty())throw new IOException("Core directory required.");
         if(!root.exists()&&!root.mkdirs())throw new IOException("Cannot create core root.");
-        if(Files.isSymbolicLink(root.toPath()))throw new IOException("Core root cannot be a symbolic link.");
-        File r=root.getCanonicalFile(), f=new File(path).getCanonicalFile();
-        if(f.equals(r)||!f.getPath().startsWith(r.getPath()+File.separator))throw new IOException("Core directory must be inside the private core root.");
-        for(File c=f;c!=null&&!c.equals(r);c=c.getParentFile())if(Files.isSymbolicLink(c.toPath()))throw new IOException("Core path contains a symbolic link.");
-        return f;
+        Path rootPath=root.getAbsoluteFile().toPath().normalize();
+        if(Files.isSymbolicLink(rootPath))throw new IOException("Core root cannot be a symbolic link.");
+        Path supplied=new File(path).getAbsoluteFile().toPath().normalize();
+        // Check the lexical path before canonicalization: canonical paths erase evidence of symlinks.
+        if(!supplied.startsWith(rootPath)||supplied.equals(rootPath))
+            throw new IOException("Core directory must be inside the private core root.");
+        Path cursor=rootPath;
+        Path relative=rootPath.relativize(supplied);
+        for(Path segment:relative) {
+            cursor=cursor.resolve(segment);
+            if(Files.exists(cursor, java.nio.file.LinkOption.NOFOLLOW_LINKS) && Files.isSymbolicLink(cursor))
+                throw new IOException("Core path contains a symbolic link.");
+        }
+        File canonicalRoot=root.getCanonicalFile(), canonicalCandidate=supplied.toFile().getCanonicalFile();
+        if(canonicalCandidate.equals(canonicalRoot)
+                || !canonicalCandidate.getPath().startsWith(canonicalRoot.getPath()+File.separator))
+            throw new IOException("Resolved core directory is outside the private core root.");
+        return canonicalCandidate;
     }
     private static void identity(String id,String v,String a)throws IOException{
         if(id==null||!id.matches("[A-Za-z0-9._:-]{1,128}")||v==null||!v.matches("[A-Za-z0-9.+_-]{1,80}")||a==null||!a.matches("[A-Za-z0-9._-]{1,80}"))throw new IOException("Invalid core package ID, version, or architecture.");
