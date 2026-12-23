@@ -15,6 +15,7 @@ import android.view.Gravity;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
+import android.widget.HorizontalScrollView;
 import android.widget.TextView;
 import android.text.Editable;
 import android.text.TextWatcher;
@@ -44,6 +45,13 @@ public final class MainActivity extends Activity {
     private TextView modeView;
     private RootCommandRunner.Session activeRootCheck;
     private String currentFileName = "Untitled.ino";
+    private LinearLayout tabStrip;
+    private final java.util.List<FileTab> openTabs = new java.util.ArrayList<>();
+    private int activeTabIndex = -1;
+    private static final class FileTab {
+        String name, source, uri; boolean dirty;
+        FileTab(String n, String s, String u, boolean d) { name=n; source=s; uri=u; dirty=d; }
+    }
     private boolean dirty = false;
     private boolean suppressDirtyTracking = false;
     private boolean applyingAutoIndent = false;
@@ -121,6 +129,14 @@ public final class MainActivity extends Activity {
         fileNameParams.bottomMargin = dp(6);
         root.addView(fileNameView, fileNameParams);
 
+        HorizontalScrollView tabsScroll = new HorizontalScrollView(this);
+        tabsScroll.setHorizontalScrollBarEnabled(true);
+        tabStrip = new LinearLayout(this);
+        tabStrip.setOrientation(LinearLayout.HORIZONTAL);
+        tabsScroll.addView(tabStrip, new HorizontalScrollView.LayoutParams(-2, -2));
+        LinearLayout.LayoutParams tabsParams = new LinearLayout.LayoutParams(-1, -2);
+        tabsParams.bottomMargin = dp(6);
+        root.addView(tabsScroll, tabsParams);
         LinearLayout editorRow = new LinearLayout(this);
         editorRow.setOrientation(LinearLayout.HORIZONTAL);
         editorRow.setBackgroundColor(0xFF1B2630);
@@ -176,6 +192,12 @@ public final class MainActivity extends Activity {
         }
         updateFileName();
         updateLineNumbers();
+        if (openTabs.isEmpty()) {
+            String initialUri = getSharedPreferences(FILE_PREFS, MODE_PRIVATE).getString(LAST_SAVE_URI, null);
+            openTabs.add(new FileTab(currentFileName, sketchEditor.getText().toString(), initialUri, dirty));
+            activeTabIndex = 0;
+        }
+        renderTabs();
 
         sketchEditor.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) { }
@@ -183,6 +205,7 @@ public final class MainActivity extends Activity {
                 updateLineNumbers();
                 if (!suppressDirtyTracking) {
                     dirty = true;
+                    syncActiveTab();
                     updateFileName();
                     persistRecoveryDraft();
                 }
