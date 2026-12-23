@@ -359,6 +359,7 @@ AP-IDE must remain usable on ordinary, non-rooted Android devices while offering
 - [x] Add an in-memory package inventory state model for validated, active, and disabled versions, with explicit rollback-by-version transitions
 - [x] Add inventory tests for duplicate versions, invalid staging directories, activation/switching, rollback, and safe removal preconditions
 - [x] Add a durable single-transaction install journal with atomic file replacement, explicit stage transitions, and recovery-state tests
+- [x] Reject overlapping staging/destination paths and symbolic-link path components when starting a package transaction; cover both cases with JVM tests
 - [x] Add a read-only package file-ownership manifest parser with per-file SHA-256/size metadata, path-traversal checks, case-collision rejection, and canonical containment checks
 - [x] Verify listed package files against ownership size and SHA-256 records; report missing files, digest mismatches, and symlinks without modifying the filesystem
 - [x] Preflight package staging and destination paths against the app-private directory layout; reject symlinked paths and existing version destinations
