@@ -200,6 +200,41 @@ Every phase is divided into **four parts** so work can be tracked in smaller, re
 
 **Exit criteria:** a reproducible release APK, documented supported configurations, and clear installation, privacy, and troubleshooting guidance.
 
+### Phase 7 — Root and non-root operating modes
+
+AP-IDE must remain usable on ordinary, non-rooted Android devices while offering an explicitly opt-in root mode on rooted devices. Root access is an optional capability, not a requirement for normal editing or supported workflows. The app must never silently elevate a command or assume that an unlocked bootloader means root access is available.
+
+#### Part 1 — Mode detection and user choice
+- [ ] Detect whether a usable root-management path is available without repeatedly prompting for access
+- [ ] Add a clear mode selector: **Non-root (recommended)** and **Root (advanced)**
+- [ ] Explain the capability differences and security implications before enabling root mode
+- [ ] Keep non-root mode fully functional when root is unavailable, denied, or revoked
+- [ ] Persist the user's mode choice and show the active mode visibly
+
+#### Part 2 — Root command boundary and security
+- [ ] Implement a small, audited root-command runner with strict argument handling and bounded execution time
+- [ ] Request root authorization only when the user starts a feature that genuinely requires it
+- [ ] Never pass sketch source, filenames, URLs, or other untrusted input into a shell command without safe argument handling
+- [ ] Restrict root operations to documented AP-IDE tasks; do not run the whole UI as root
+- [ ] Capture command exit status and useful diagnostics while avoiding logging secrets or unrelated device data
+- [ ] Provide cancellation and handle denied, timed-out, or revoked root sessions
+
+#### Part 3 — Root-assisted toolchain and filesystem options
+- [ ] Evaluate whether root mode can safely support executable/toolchain locations that non-root Android restrictions prevent
+- [ ] Compare app-private storage, shared storage, and root-accessible paths before choosing any installation location
+- [ ] Add root-assisted setup only where testing proves a concrete benefit over Android's normal APIs
+- [ ] Keep downloads, checksums, package metadata, and project settings consistent between modes
+- [ ] Prevent root mode from changing Android system files or permissions outside an explicit, documented operation
+
+#### Part 4 — Feature parity and device validation
+- [ ] Maintain a capability matrix showing which editor, compile, USB, serial, and filesystem features work in each mode
+- [ ] Test non-rooted devices, rooted devices with access denied, and rooted devices with access granted
+- [ ] Verify failure recovery, cancellation, reboot behaviour, and switching modes without losing projects
+- [ ] Document root-management compatibility and warn that root can damage device data or security if misused
+- [ ] Keep root mode optional and ensure the app never requires rooting the device
+
+**Exit criteria:** non-root mode remains a safe baseline, while any root-only capability is explicit, narrowly scoped, tested, and documented. Root access must not be represented as automatically enabling USB uploads or bypassing board-level hardware requirements.
+
 ## Scope and engineering principles
 
 - **Native Android app:** the APK is the IDE interface and build/upload controller; toolchains must be deliberately selected and integrated, not assumed to exist on Android.
@@ -209,6 +244,7 @@ Every phase is divided into **four parts** so work can be tracked in smaller, re
 - **Honest status:** distinguish editor checks, successful compilation, and successful hardware upload as three separate outcomes.
 - **Core-version selection:** users must be able to choose an exact Arduino platform/core version, install more than one version when storage permits, and pin a project to its chosen version. Updating a platform must not silently change the version used by an existing project.
 - **Reproducibility:** record toolchain/core versions, test known examples, and keep CI as the first check for each change.
+- **Root and non-root support:** non-root mode is the default-compatible baseline. Root mode is opt-in, requests authorization only for specific tasks, and must never silently elevate commands or be required for core app use. Root does not replace required USB interfaces, bootloaders, or electrical hardware.
 
 ## License
 
