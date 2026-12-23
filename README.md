@@ -4,7 +4,7 @@ AP-IDE is a native Android Arduino IDE project, designed to run on Android phone
 
 ## Current milestone
 
-The app has a native sketch editor, Android document-picker support for opening and saving `.ino` files, persistent recovery for unsaved drafts, a lightweight source sanity check, a basic editor for saving additional Arduino Boards Manager URLs, and a package-index refresh that downloads and validates JSON indexes off the UI thread and lists platform names, versions, architectures, and sample board names. Core installation, compilation, and uploading are not implemented yet. GitHub Actions is configured to build a debug APK.
+The app has a native sketch editor, Android document-picker support for opening and saving `.ino` files, persistent recovery for unsaved drafts, a lightweight source sanity check, a basic editor for saving additional Arduino Boards Manager URLs, and a package-index refresh that downloads and validates JSON indexes off the UI thread, merges configured indexes, reports duplicate package/platform entries, and lists platform names, versions, architectures, and sample board names. Core installation, compilation, and uploading are not implemented yet. GitHub Actions is configured to build a debug APK.
 
 **Important:** “Check sketch” is only a basic sanity check; it does not compile C++ or verify board-specific APIs, libraries, or toolchain settings. Actual AVR/ESP32 compilation and board uploading are not implemented yet.
 
@@ -104,7 +104,7 @@ Every phase is divided into **four parts** so work can be tracked in smaller, re
 - [x] Validate the top-level package-index structure and summarize package/platform counts
 - [x] Display platform names, versions, architectures, and up to eight board names per platform (limited to 80 displayed platform versions per index)
 - [x] Report HTTP, network, and malformed-index errors per URL without stopping other indexes
-- [ ] Merge package indexes safely and report duplicate package entries without replacing installed platform data
+- [x] Merge successfully fetched package indexes and report duplicate package/platform entries; deduplicate catalogue metadata without modifying installed platform data
 - [ ] Show available, installed, and selected board/core versions
 - [ ] Provide a board selection screen with clear supported-target status
 
