@@ -785,7 +785,7 @@ public final class MainActivity extends Activity {
                     }
                     int offset = 0;
                     for (int line = 1; line < requestedLine; line++) {
-                        int newline = source.indexOf('\\n', offset);
+                        int newline = source.indexOf('\n', offset);
                         if (newline < 0) break;
                         offset = newline + 1;
                     }
