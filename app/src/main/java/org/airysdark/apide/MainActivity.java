@@ -712,7 +712,9 @@ public final class MainActivity extends Activity {
         android.view.SubMenu tools = rootMenu.addSubMenu("Tools");
         tools.add(0, 132, 1, "Monitor (Serial Monitor)");
         tools.add(0, 133, 2, "Serial Plotter");
-        tools.add(0, 134, 3, "Circuit Editor (Arduino Uno)");
+        if ("Arduino Uno".equals(getSelectedBoardType())) {
+            tools.add(0, 134, 3, "Circuit Editor (Arduino Uno)");
+        }
 
         android.view.SubMenu ai = rootMenu.addSubMenu("AI");
         ai.add(0, 135, 1, "Explain the selection");
@@ -872,7 +874,7 @@ public final class MainActivity extends Activity {
                     explainEditorContext(item.getItemId());
                     return true;
                 case 140:
-                    showPlannedFeature("Board Type", "Board profiles are not selectable yet. Board Manager URL and package-index tools are available under Settings → Manage SDKs / Cores.");
+                    showBoardTypeDialog();
                     return true;
                 case 141:
                     showBoardManagerUrls();
@@ -1196,6 +1198,50 @@ public final class MainActivity extends Activity {
             });
         }, "AP-IDE-startup-root-check");
         worker.start();
+    }
+
+    private static final String BOARD_PREFS = "ap_ide_board";
+    private static final String BOARD_KEY = "selected_board";
+
+    private String getSelectedBoardType() {
+        return getSharedPreferences(BOARD_PREFS, MODE_PRIVATE)
+                .getString(BOARD_KEY, "Not selected");
+    }
+
+    /** Store a board profile for menu context and future build configuration only. */
+    private void showBoardTypeDialog() {
+        String[] boards = {
+                "Not selected",
+                "Arduino Uno",
+                "Arduino Mega 2560",
+                "Arduino Nano",
+                "Arduino Leonardo",
+                "Arduino Uno R4",
+                "Arduino Due",
+                "ESP8266",
+                "ESP32",
+                "STM32"
+        };
+        String current = getSelectedBoardType();
+        int selected = 0;
+        for (int i = 0; i < boards.length; i++) {
+            if (boards[i].equals(current)) {
+                selected = i;
+                break;
+            }
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("Board Type")
+                .setMessage("Select a board profile. This saves your preference and controls board-specific menu visibility; compilation, core installation, and uploading are not enabled by this selection.")
+                .setSingleChoiceItems(boards, selected, (dialog, which) -> {
+                    getSharedPreferences(BOARD_PREFS, MODE_PRIVATE).edit()
+                            .putString(BOARD_KEY, boards[which]).apply();
+                    status.setText("Board profile selected: " + boards[which]
+                            + ". Build and upload integrations are still pending.");
+                    dialog.dismiss();
+                })
+                .setNegativeButton("Cancel", (dialog, which) -> { })
+                .show();
     }
 
     private void showExecutionModeDialog() {
