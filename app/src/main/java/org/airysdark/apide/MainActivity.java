@@ -982,6 +982,7 @@ public final class MainActivity extends Activity {
         settings.add(0, 145, 6, "Test root authorization");
         settings.add(0, 146, 7, "Permissions & first-run setup");
         settings.add(0, 159, 8, "Project Build Settings");
+        settings.add(0, 160, 9, "Check Offline Readiness");
 
         android.view.SubMenu libraries = rootMenu.addSubMenu("Libraries");
         libraries.add(0, 147, 1, "Manage Libraries");
@@ -1147,6 +1148,9 @@ public final class MainActivity extends Activity {
                 case 159:
                     showProjectBuildSettingsDialog();
                     return true;
+                case 160:
+                    showProjectOfflineReadiness();
+                    return true;
                 case 147:
                     showLibraryCatalogueDialog();
                     return true;
@@ -1293,6 +1297,74 @@ public final class MainActivity extends Activity {
             }
         }));
         dialog.show();
+    }
+
+    /**
+     * Reports offline readiness using the durable library inventory. Core readiness remains
+     * explicitly unknown until AP-IDE has a durable installed-core inventory.
+     */
+    private void showProjectOfflineReadiness() {
+        FileTab active = getActiveTab();
+        final String identity = active != null && active.uri != null && !active.uri.trim().isEmpty()
+                ? active.uri : "untitled:" + (active == null ? currentFileName : active.name);
+        final File settingsDirectory = projectSettingsDirectory(identity);
+        status.setText("Checking saved project requirements…");
+        Thread worker = new Thread(() -> {
+            String report;
+            try {
+                ArduinoProjectSettings settings = ArduinoProjectSettings.load(settingsDirectory);
+                File root = new File(getFilesDir(), "arduino");
+                List<ArduinoLibraryInventory.Entry> installed = ArduinoLibraryInstallPipeline.listInstalled(
+                        new File(root, "libraries"), new File(root, "library-inventory.properties"));
+                java.util.Map<String, String> enabledVersions = new java.util.TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+                for (ArduinoLibraryInventory.Entry entry : installed) {
+                    if (entry.enabled) {
+                        String previous = enabledVersions.get(entry.name);
+                        if (previous == null || previous.compareTo(entry.version) < 0) {
+                            enabledVersions.put(entry.name, entry.version);
+                        }
+                    }
+                }
+                java.util.List<String> missing = new java.util.ArrayList<>();
+                for (java.util.Map.Entry<String, String> required : settings.getRequiredLibraries().entrySet()) {
+                    String available = enabledVersions.get(required.getKey());
+                    if (!required.getValue().equals(available)) {
+                        missing.add(required.getKey() + "@" + required.getValue()
+                                + (available == null ? " — not installed/enabled" : " — available version " + available));
+                    }
+                }
+                StringBuilder text = new StringBuilder();
+                text.append("Board: ").append(settings.getBoardId().isEmpty() ? "not pinned" : settings.getBoardId());
+                text.append("\nRequired core: ").append(settings.getCorePackageId().isEmpty()
+                        ? "not pinned" : settings.getCorePackageId() + "@" + settings.getCoreVersion());
+                text.append("\nCore offline status: UNKNOWN — no durable installed-core inventory is integrated yet.");
+                text.append("\n\nLibrary requirements: ").append(settings.getRequiredLibraries().size());
+                text.append("\nEnabled inventoried library versions: ").append(enabledVersions.size());
+                if (missing.isEmpty()) {
+                    text.append("\nAll declared library versions match the enabled inventory.");
+                } else {
+                    text.append("\nMissing or mismatched libraries:");
+                    for (String value : missing) text.append("\n• ").append(value);
+                }
+                text.append("\n\nThis is an inventory check, not proof that a sketch can compile offline. Compiler/toolchain checks are not integrated.");
+                report = text.toString();
+            } catch (Exception failure) {
+                report = "Could not assess saved project requirements: "
+                        + (failure.getMessage() == null ? failure.getClass().getSimpleName() : failure.getMessage());
+            }
+            final String result = report;
+            new Handler(Looper.getMainLooper()).post(() -> {
+                status.setText("Offline readiness report ready.");
+                new AlertDialog.Builder(MainActivity.this)
+                        .setTitle("Project Offline Readiness")
+                        .setMessage(result)
+                        .setPositiveButton("OK", (d, w) -> { })
+                        .setNeutralButton("Edit requirements", (d, w) -> showProjectBuildSettingsDialog())
+                        .show();
+            });
+        }, "ap-ide-project-offline-readiness");
+        worker.setDaemon(true);
+        worker.start();
     }
 
     private File projectSettingsDirectory(String identity) {
