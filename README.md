@@ -97,6 +97,10 @@ Every phase is divided into **four parts** so work can be tracked in smaller, re
 
 #### Part 1 — Board package catalogue
 - [ ] Define board-package index handling and package metadata
+- [ ] Support configurable **Additional Boards Manager URLs**, like Arduino IDE, so users can add third-party board package index URLs
+- [ ] Validate URL input and report unreachable indexes, invalid JSON/metadata, and duplicate package entries clearly
+- [ ] Persist custom URLs across app restarts and allow users to edit or remove them
+- [ ] Refresh and merge package indexes safely without replacing or corrupting installed platform data
 - [ ] Show available, installed, and selected board/core versions
 - [ ] Provide a board selection screen with clear supported-target status
 
