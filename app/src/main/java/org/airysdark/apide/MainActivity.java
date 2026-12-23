@@ -246,12 +246,12 @@ public final class MainActivity extends Activity {
                     name = name.replaceAll("[^A-Za-z0-9_-]", "_");
                     if (name.isEmpty()) name = "sketch";
                     currentFileName = name + ".ino";
-                    String template = "void setup() {\\n"
-                            + "  // Configure pins and peripherals here.\\n"
-                            + "}\\n\\n"
-                            + "void loop() {\\n"
-                            + "  // Add your main program here.\\n"
-                            + "}\\n";
+                    String template = "void setup() {\n"
+                            + "  // Configure pins and peripherals here.\n"
+                            + "}\n\n"
+                            + "void loop() {\n"
+                            + "  // Add your main program here.\n"
+                            + "}\n";
                     suppressDirtyTracking = true;
                     sketchEditor.setText(template);
                     sketchEditor.setSelection(0);
