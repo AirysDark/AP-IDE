@@ -389,8 +389,14 @@ Every push to `main` triggers the **Build AP-IDE APK** GitHub Actions workflow. 
 
 ## Multi-file editor and file operations
 
-- The editor shows selectable file tabs beside the active filename label; switching tabs preserves each open file’s source and unsaved state for the current app session.
+- The editor shows selectable file tabs beside the active filename label; switching tabs preserves each open file’s source and unsaved state, and the open-tab list/current tab are persisted locally across app restarts.
 - **File → New** creates a companion source/header file in the selected sketch folder and opens it as a tab.
 - **File → Rename** renames the selected saved file through Android’s document provider, preserving the entered extension. For an unsaved tab, it renames the tab until the file is saved.
 - **File → Remove** asks for confirmation and deletes the selected saved file from its storage provider; this is different from clearing the editor buffer.
 - Rename and delete depend on the selected Android storage provider supporting those operations. Multi-tab session state is currently in-memory and is not yet restored across app restarts.
+
+### Tab persistence
+
+- Open file tabs, each tab’s source text, file URI, dirty indicator, and active-tab index are stored locally in app preferences so the editor can restore its session after a normal app restart.
+- Draft recovery remains a separate safety net for unsaved active edits. If stored tab data is malformed, AP-IDE discards the invalid tab snapshot rather than crashing.
+- Persisted document URIs still depend on Android storage-provider permissions remaining available; if access is revoked, the file may need to be reopened.

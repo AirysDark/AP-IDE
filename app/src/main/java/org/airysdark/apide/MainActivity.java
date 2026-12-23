@@ -62,6 +62,8 @@ public final class MainActivity extends Activity {
     private static final String LAST_SAVE_URI = "last_save_uri";
     private static final String SKETCH_FOLDER_URI = "sketch_folder_uri";
     private static final String PENDING_NEW_FILE_NAME = "pending_new_file_name";
+    private static final String OPEN_TABS_JSON = "open_tabs_json";
+    private static final String ACTIVE_TAB_INDEX = "active_tab_index";
 
     @Override
     protected void onDestroy() {
@@ -196,10 +198,23 @@ public final class MainActivity extends Activity {
         }
         updateFileName();
         updateLineNumbers();
+        if (savedInstanceState == null && !recoveredDraft) {
+            restoreOpenTabs();
+        }
         if (openTabs.isEmpty()) {
             String initialUri = getSharedPreferences(FILE_PREFS, MODE_PRIVATE).getString(LAST_SAVE_URI, null);
-            openTabs.add(new FileTab(currentFileName, sketchEditor.getText().toString(), initialUri, dirty));
+            openTabs.add(new FileTab(currentFileName, sketchEditor.getText().toString(),
+                    initialUri == null || initialUri.isEmpty() ? null : initialUri, dirty));
             activeTabIndex = 0;
+        } else if (activeTabIndex >= 0 && activeTabIndex < openTabs.size()) {
+            FileTab active = openTabs.get(activeTabIndex);
+            currentFileName = active.name;
+            dirty = active.dirty;
+            suppressDirtyTracking = true;
+            sketchEditor.setText(active.source);
+            suppressDirtyTracking = false;
+            getSharedPreferences(FILE_PREFS, MODE_PRIVATE).edit()
+                    .putString(LAST_SAVE_URI, active.uri == null ? "" : active.uri).apply();
         }
         renderTabs();
 
@@ -212,6 +227,7 @@ public final class MainActivity extends Activity {
                     syncActiveTab();
                     updateFileName();
                     persistRecoveryDraft();
+                    persistOpenTabs();
                 }
             }
             @Override public void afterTextChanged(Editable s) {
@@ -276,6 +292,8 @@ public final class MainActivity extends Activity {
         outState.putString("source", sketchEditor.getText().toString());
         outState.putString("fileName", currentFileName);
         outState.putBoolean("dirty", dirty);
+        syncActiveTab();
+        persistOpenTabs();
         super.onSaveInstanceState(outState);
     }
 
@@ -1130,6 +1148,50 @@ public final class MainActivity extends Activity {
         tab.uri = uri == null || uri.isEmpty() ? null : uri;
     }
 
+    private void persistOpenTabs() {
+        try {
+            org.json.JSONArray array = new org.json.JSONArray();
+            for (FileTab tab : openTabs) {
+                org.json.JSONObject item = new org.json.JSONObject();
+                item.put("name", tab.name);
+                item.put("source", tab.source);
+                item.put("uri", tab.uri == null ? org.json.JSONObject.NULL : tab.uri);
+                item.put("dirty", tab.dirty);
+                array.put(item);
+            }
+            getSharedPreferences(FILE_PREFS, MODE_PRIVATE).edit()
+                    .putString(OPEN_TABS_JSON, array.toString())
+                    .putInt(ACTIVE_TAB_INDEX, activeTabIndex)
+                    .apply();
+        } catch (org.json.JSONException ignored) {
+            // A failed recovery snapshot must not interrupt editing.
+        }
+    }
+
+    private void restoreOpenTabs() {
+        android.content.SharedPreferences prefs = getSharedPreferences(FILE_PREFS, MODE_PRIVATE);
+        String saved = prefs.getString(OPEN_TABS_JSON, null);
+        if (saved == null || saved.isEmpty()) return;
+        try {
+            org.json.JSONArray array = new org.json.JSONArray(saved);
+            for (int i = 0; i < array.length(); i++) {
+                org.json.JSONObject item = array.getJSONObject(i);
+                String name = item.optString("name", "");
+                if (name.isEmpty()) continue;
+                String uri = item.isNull("uri") ? null : item.optString("uri", null);
+                openTabs.add(new FileTab(name, item.optString("source", ""), uri,
+                        item.optBoolean("dirty", false)));
+            }
+            if (!openTabs.isEmpty()) {
+                activeTabIndex = Math.max(0, Math.min(prefs.getInt(ACTIVE_TAB_INDEX, 0), openTabs.size() - 1));
+            }
+        } catch (org.json.JSONException | RuntimeException e) {
+            openTabs.clear();
+            activeTabIndex = -1;
+            prefs.edit().remove(OPEN_TABS_JSON).remove(ACTIVE_TAB_INDEX).apply();
+        }
+    }
+
     private void addOrSelectTab(String name, String source, String uri) {
         for (int i = 0; i < openTabs.size(); i++) {
             FileTab tab = openTabs.get(i);
@@ -1142,6 +1204,7 @@ public final class MainActivity extends Activity {
         openTabs.add(new FileTab(name, source, uri, false)); activeTabIndex=openTabs.size()-1;
         getSharedPreferences(FILE_PREFS,MODE_PRIVATE).edit().putString(LAST_SAVE_URI,uri==null?"":uri).apply();
         renderTabs();
+        persistOpenTabs();
     }
 
     private void activateTab(int index) {
@@ -1150,7 +1213,7 @@ public final class MainActivity extends Activity {
         currentFileName=tab.name; dirty=tab.dirty;
         getSharedPreferences(FILE_PREFS, MODE_PRIVATE).edit().putString(LAST_SAVE_URI, tab.uri == null ? "" : tab.uri).apply();
         suppressDirtyTracking=true; sketchEditor.setText(tab.source); suppressDirtyTracking=false;
-        updateFileName(); updateLineNumbers(); applySyntaxHighlighting(sketchEditor.getText()); renderTabs();
+        updateFileName(); updateLineNumbers(); applySyntaxHighlighting(sketchEditor.getText()); renderTabs(); persistOpenTabs();
     }
 
     private void renderTabs() {
@@ -1162,6 +1225,7 @@ public final class MainActivity extends Activity {
             b.setOnClickListener(v -> { if (index != activeTabIndex) { syncActiveTab(); activateTab(index); status.setText("Opened tab " + currentFileName); } });
             tabStrip.addView(b,new LinearLayout.LayoutParams(-2,dp(40)));
         }
+        persistOpenTabs();
     }
 
     private void renameCurrentFile(String newName) {
