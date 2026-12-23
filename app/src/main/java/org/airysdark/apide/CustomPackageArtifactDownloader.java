@@ -125,13 +125,16 @@ public final class CustomPackageArtifactDownloader {
     }
 
     private static String hashFile(File file) throws IOException {
-        MessageDigest digest = newSha256();
+        final MessageDigest digest;
+        try {
+            digest = newSha256();
+        } catch (NoSuchAlgorithmException e) {
+            throw new IOException("SHA-256 is unavailable on this Android runtime.", e);
+        }
         try (InputStream input = new BufferedInputStream(new java.io.FileInputStream(file))) {
             byte[] buffer = new byte[BUFFER_SIZE];
             int count;
             while ((count = input.read(buffer)) != -1) digest.update(buffer, 0, count);
-        } catch (NoSuchAlgorithmException e) {
-            throw new IOException("SHA-256 is unavailable on this Android runtime.", e);
         }
         return toHex(digest.digest());
     }
