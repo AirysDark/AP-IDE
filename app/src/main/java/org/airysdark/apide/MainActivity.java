@@ -661,14 +661,64 @@ public final class MainActivity extends Activity {
     }
 
     private void showFirstRunSetup() {
-        new AlertDialog.Builder(this)
-                .setTitle("AP-IDE permissions & setup")
-                .setMessage("AP-IDE currently needs Internet access to refresh Board Manager indexes. Sketch files are opened and saved using Android's document picker, which asks you to choose the file when needed. USB access will be requested when USB support is implemented. Root authorization is only requested after you choose a root-only action; it is not required for normal use. Choose Execution mode to select non-root or advanced root mode, and Board Manager URLs to configure package indexes. Android permissions are requested when a feature actually needs them; Android does not provide one prompt that grants every permission at install.")
-                .setPositiveButton("OK", (dialog, which) -> {
-                    getSharedPreferences("ap_ide_setup", MODE_PRIVATE)
-                            .edit().putBoolean("setup_reviewed", true).apply();
+        final int[] selectedMode = {
+                RootModeStore.isRootMode(this) ? 1 : 0
+        };
+        String[] modes = {"Non-root (recommended)", "Root (advanced)"};
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle("Welcome to AP-IDE — initial setup")
+                .setMessage("Choose how AP-IDE should run before you start.\n\n"
+                        + "ANDROID ACCESS\n"
+                        + "• Internet: used to refresh Arduino Boards Manager indexes (normal install-time permission).\n"
+                        + "• Sketch files: Android's document picker asks you to choose each file; no broad storage permission is needed.\n"
+                        + "• USB/OTG: not implemented yet; device access will be requested when USB support is added.\n"
+                        + "• Camera, microphone, contacts and location: not requested by this build.\n\n"
+                        + "ROOT ACCESS\n"
+                        + "Non-root mode is recommended and does not require root. Root mode is optional and advanced; selecting it does not grant root automatically. A root-only test will ask for authorization only when you explicitly run it.\n\n"
+                        + "You can change these choices later from the top-right menu. Android controls system permission prompts, so AP-IDE cannot grant every permission in one install dialog.")
+                .setSingleChoiceItems(modes, selectedMode[0],
+                        (choiceDialog, which) -> selectedMode[0] = which)
+                .setNeutralButton("Board Manager URLs", null)
+                .setNegativeButton("Exit setup", (choiceDialog, which) -> {
+                    // Keep the first-run setup pending so it appears again next launch.
                 })
-                .show();
+                .setPositiveButton("Continue", null)
+                .create();
+
+        dialog.setOnShowListener(ignored -> {
+            dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v -> {
+                dialog.dismiss();
+                showBoardManagerUrls();
+                // Let the URL editor close before showing the setup screen again.
+                new Handler(Looper.getMainLooper()).postDelayed(this::showFirstRunSetup, 250);
+            });
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+                if (selectedMode[0] == 0) {
+                    RootModeStore.setRootMode(this, false);
+                    finishFirstRunSetup(dialog, "Non-root mode selected. No root commands are run.");
+                    return;
+                }
+                new AlertDialog.Builder(this)
+                        .setTitle("Enable advanced root mode?")
+                        .setMessage("Root mode is optional and can affect device security and data. This build does not silently elevate commands. Root authorization is not verified by selecting this option; the explicit root test is separate.")
+                        .setNegativeButton("Go back", (warning, which) -> { })
+                        .setPositiveButton("Enable root mode", (warning, which) -> {
+                            RootModeStore.setRootMode(this, true);
+                            finishFirstRunSetup(dialog,
+                                    "Root mode selected. Root authorization is not yet verified.");
+                        })
+                        .show();
+            });
+        });
+        dialog.show();
+    }
+
+    private void finishFirstRunSetup(AlertDialog dialog, String message) {
+        getSharedPreferences("ap_ide_setup", MODE_PRIVATE)
+                .edit().putBoolean("setup_reviewed", true).apply();
+        if (status != null) status.setText(message);
+        updateModeLabel();
+        dialog.dismiss();
     }
 
     private void showExecutionModeDialog() {
