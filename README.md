@@ -223,7 +223,8 @@ AP-IDE must remain usable on ordinary, non-rooted Android devices while offering
 #### Part 3 — Root-assisted toolchain, custom drivers, and filesystem options
 - [ ] Evaluate whether root mode can safely support executable/toolchain locations that non-root Android restrictions prevent
 - [ ] Compare app-private storage, shared storage, and root-accessible paths before choosing any installation location
-- [ ] Design a custom driver/package installer for board-specific support packages, including the Keyestudio MAX and its display, touch, storage, and USB-connected peripherals where applicable
+- [x] Define the custom board-support package categories, manifest fields, validation boundary, and Keyestudio MAX implementation path in [Custom driver packages](docs/CUSTOM_DRIVER_PACKAGES.md)
+- [ ] Implement a manifest parser and validation tests before enabling downloads
 - [ ] Support selecting a driver/package source, reviewing its metadata and target compatibility, and installing, updating, disabling, and removing packages with clear status and error logs
 - [ ] Prefer app-private or user-selected storage and normal Android APIs; use root only for a specific operation that demonstrably requires elevated access
 - [ ] Before any root-assisted installation, verify package integrity (such as a published checksum), show the exact files and destination, and require explicit confirmation
