@@ -1664,19 +1664,9 @@ public final class MainActivity extends Activity {
     }
 
     /** Store a board profile for menu context and future build configuration only. */
+    /** Store a board profile and its core/package hints for the future build pipeline. */
     private void showBoardTypeDialog() {
-        String[] boards = {
-                "Not selected",
-                "Arduino Uno",
-                "Arduino Mega 2560",
-                "Arduino Nano",
-                "Arduino Leonardo",
-                "Arduino Uno R4",
-                "Arduino Due",
-                "ESP8266",
-                "ESP32",
-                "STM32"
-        };
+        String[] boards = BoardProfileCatalog.displayNames();
         String current = getSelectedBoardType();
         int selected = 0;
         for (int i = 0; i < boards.length; i++) {
@@ -1687,12 +1677,21 @@ public final class MainActivity extends Activity {
         }
         new AlertDialog.Builder(this)
                 .setTitle("Board Type")
-                .setMessage("Select a board profile. This saves your preference and controls board-specific menu visibility; compilation, core installation, and uploading are not enabled by this selection.")
+                .setMessage("Select the board connected to your project. AP-IDE records the board's architecture and likely core package to guide SDK selection. This does not install a core, compile, or upload.")
                 .setSingleChoiceItems(boards, selected, (dialog, which) -> {
-                    getSharedPreferences(BOARD_PREFS, MODE_PRIVATE).edit()
-                            .putString(BOARD_KEY, boards[which]).apply();
-                    status.setText("Board profile selected: " + boards[which]
-                            + ". Build and upload integrations are still pending.");
+                    BoardProfileCatalog.Profile profile = BoardProfileCatalog.find(boards[which]);
+                    android.content.SharedPreferences.Editor editor =
+                            getSharedPreferences(BOARD_PREFS, MODE_PRIVATE).edit();
+                    editor.putString(BOARD_KEY, profile.displayName)
+                            .putString("selected_board_architecture", profile.architecture)
+                            .putString("selected_board_core_package", profile.corePackage)
+                            .putString("selected_board_upload_hint", profile.uploadHint)
+                            .apply();
+                    status.setText("Board profile selected: " + profile.displayName
+                            + " | architecture: " + profile.architecture
+                            + " | core package: " + (profile.corePackage.isEmpty()
+                                ? "custom / not mapped" : profile.corePackage)
+                            + ". Core installation, compilation and uploading are still pending.");
                     dialog.dismiss();
                 })
                 .setNegativeButton("Cancel", (dialog, which) -> { })
@@ -1818,11 +1817,18 @@ public final class MainActivity extends Activity {
         String selectedName = prefs.getString("platform_name", "");
         String selectedVersion = prefs.getString("platform_version", "");
         String installState = prefs.getString("install_state", "NOT_INSTALLED");
-        String summary = selectedName.isEmpty()
-                ? "No core version selected."
-                : "Selected: " + selectedName + " " + selectedVersion
-                    + "\nState: " + installState.replace('_', ' ')
-                    + "\nSelection is metadata only; no toolchain files are installed.";
+        android.content.SharedPreferences boardPrefs = getSharedPreferences(BOARD_PREFS, MODE_PRIVATE);
+        String boardName = getSelectedBoardType();
+        String boardArchitecture = boardPrefs.getString("selected_board_architecture", "");
+        String boardCorePackage = boardPrefs.getString("selected_board_core_package", "");
+        String summary = "Board: " + boardName
+                + (boardArchitecture.isEmpty() ? "" : "\nArchitecture hint: " + boardArchitecture)
+                + (boardCorePackage.isEmpty() ? "" : "\nCore package hint: " + boardCorePackage)
+                + (selectedName.isEmpty()
+                    ? "\n\nNo core version selected."
+                    : "\n\nSelected: " + selectedName + " " + selectedVersion
+                        + "\nState: " + installState.replace('_', ' '))
+                + "\n\nBoard/core hints are metadata only; no toolchain files are installed.";
         LinearLayout panel = new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
         panel.setPadding(dp(16), dp(8), dp(16), dp(4));
