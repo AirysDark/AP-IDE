@@ -1452,12 +1452,22 @@ public final class MainActivity extends Activity {
                             .apply();
                     status.setText("Selected " + platform.name + " " + platform.version
                             + ". No core files installed.");
+                    StringBuilder dependencyReport = new StringBuilder();
+                    if (platform.toolDependencies.isEmpty()) {
+                        dependencyReport.append("No tool dependencies declared in this index entry.");
+                    } else {
+                        for (ArduinoPlatformCatalog.ToolDependency dependency : platform.toolDependencies) {
+                            if (dependencyReport.length() > 0) dependencyReport.append("\n");
+                            dependencyReport.append("• ").append(dependency);
+                        }
+                    }
                     String message = platform.label()
-                            + "\n\nInstall metadata: " + (complete
-                                ? "HTTPS archive, size and SHA-256 are present."
+                            + "\n\nDeclared tool dependencies:\n" + dependencyReport
+                            + "\n\nPlatform archive metadata: " + (complete
+                                ? "HTTPS URL, size and SHA-256 are present."
                                 : "incomplete or unsupported; installation must remain blocked.")
                             + "\nState: NOT INSTALLED"
-                            + "\n\nThis milestone saves a selected package version only. It does not download, extract, execute, or install toolchains.";
+                            + "\n\nSelection is metadata only. Dependency archive resolution, platform archive validation, extraction, and installation are not yet enabled.";
                     new AlertDialog.Builder(this)
                             .setTitle("Core version selected")
                             .setMessage(message)
