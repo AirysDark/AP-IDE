@@ -50,6 +50,14 @@ public final class MainActivity extends Activity {
     private static final String RECOVERY_PREFS = "ap_ide_recovery";
 
     @Override
+    protected void onDestroy() {
+        RootCommandRunner.Session session = activeRootCheck;
+        if (session != null) session.cancel();
+        activeRootCheck = null;
+        super.onDestroy();
+    }
+
+    @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
