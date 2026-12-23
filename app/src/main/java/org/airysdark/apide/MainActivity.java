@@ -1100,14 +1100,11 @@ public final class MainActivity extends Activity {
         EditText nameInput = new EditText(this);
         nameInput.setSingleLine(true);
         String existing = currentFileName == null ? "Untitled.ino" : currentFileName;
-        if (existing.toLowerCase(java.util.Locale.ROOT).endsWith(".ino")) {
-            existing = existing.substring(0, existing.length() - 4);
-        }
         nameInput.setText(existing);
         nameInput.setSelection(nameInput.getText().length());
         new AlertDialog.Builder(this)
                 .setTitle("Rename current sketch")
-                .setMessage("Changes the editor's suggested filename only. It does not rename an already-saved file on disk.")
+                .setMessage("Rename the selected file on disk, including its extension (for example test.h or test.cpp).")
                 .setView(nameInput)
                 .setNegativeButton("Cancel", (d, w) -> { })
                 .setPositiveButton("Rename", (d, w) -> {
@@ -1182,7 +1179,7 @@ public final class MainActivity extends Activity {
             .setNegativeButton("Cancel",(d,w)->{}).setPositiveButton("Delete",(d,w)->{
                 try { if (tab.uri != null && !tab.uri.isEmpty() && !DocumentsContract.deleteDocument(getContentResolver(),Uri.parse(tab.uri))) throw new IllegalStateException("Storage provider refused deletion.");
                     openTabs.remove(activeTabIndex);
-                    if (openTabs.isEmpty()) { currentFileName="Untitled.ino"; dirty=false; suppressDirtyTracking=true; sketchEditor.setText(""); suppressDirtyTracking=false; openTabs.add(new FileTab(currentFileName,"",null,false)); activeTabIndex=0; }
+                    if (openTabs.isEmpty()) { currentFileName="Untitled.ino"; dirty=false; suppressDirtyTracking=true; sketchEditor.setText(""); suppressDirtyTracking=false; openTabs.add(new FileTab(currentFileName,"",null,false)); activeTabIndex=0; getSharedPreferences(FILE_PREFS,MODE_PRIVATE).edit().remove(LAST_SAVE_URI).apply(); }
                     else { activeTabIndex=Math.min(activeTabIndex,openTabs.size()-1); FileTab next=openTabs.get(activeTabIndex); currentFileName=next.name; dirty=next.dirty; getSharedPreferences(FILE_PREFS,MODE_PRIVATE).edit().putString(LAST_SAVE_URI,next.uri==null?"":next.uri).apply(); suppressDirtyTracking=true; sketchEditor.setText(next.source); suppressDirtyTracking=false; }
                     clearRecoveryDraft(); updateFileName(); updateLineNumbers(); renderTabs(); status.setText("Deleted " + tab.name);
                 } catch (Exception e) { status.setText("Could not delete file: " + (e.getMessage()==null ? "storage provider refused" : e.getMessage())); }
