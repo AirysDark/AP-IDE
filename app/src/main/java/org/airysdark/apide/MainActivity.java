@@ -981,6 +981,7 @@ public final class MainActivity extends Activity {
         settings.add(0, 144, 5, "Execution mode");
         settings.add(0, 145, 6, "Test root authorization");
         settings.add(0, 146, 7, "Permissions & first-run setup");
+        settings.add(0, 159, 8, "Project Build Settings");
 
         android.view.SubMenu libraries = rootMenu.addSubMenu("Libraries");
         libraries.add(0, 147, 1, "Manage Libraries");
@@ -1143,6 +1144,9 @@ public final class MainActivity extends Activity {
                 case 146:
                     showFirstRunSetup();
                     return true;
+                case 159:
+                    showProjectBuildSettingsDialog();
+                    return true;
                 case 147:
                     showLibraryCatalogueDialog();
                     return true;
@@ -1178,6 +1182,128 @@ public final class MainActivity extends Activity {
             }
         });
         menu.show();
+    }
+
+    /**
+     * Edits exact build requirements for the active sketch.
+     *
+     * Android's document picker may expose a single document rather than a writable project
+     * directory, so these settings are stored in AP-IDE's private app data, keyed by the active
+     * sketch URI (or by its untitled name). They are not silently written beside the sketch.
+     */
+    private void showProjectBuildSettingsDialog() {
+        FileTab active = getActiveTab();
+        final String identity = active != null && active.uri != null && !active.uri.trim().isEmpty()
+                ? active.uri : "untitled:" + (active == null ? currentFileName : active.name);
+        final File settingsDirectory = projectSettingsDirectory(identity);
+        final ArduinoProjectSettings settings = new ArduinoProjectSettings();
+        String loadWarning = null;
+        try {
+            settingsDirectory.mkdirs();
+            ArduinoProjectSettings loaded = ArduinoProjectSettings.load(settingsDirectory);
+            settings.setBoardId(loaded.getBoardId());
+            settings.setCorePin(loaded.getCorePackageId(), loaded.getCoreVersion());
+            for (java.util.Map.Entry<String, String> entry : loaded.getRequiredLibraries().entrySet()) {
+                settings.requireLibrary(entry.getKey(), entry.getValue());
+            }
+        } catch (java.io.IOException problem) {
+            loadWarning = problem.getMessage();
+        }
+
+        LinearLayout panel = new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setPadding(dp(8), dp(4), dp(8), dp(4));
+        EditText board = new EditText(this);
+        board.setSingleLine(true);
+        board.setHint("Board ID (e.g. arduino:avr:uno)");
+        board.setText(settings.getBoardId());
+        panel.addView(board, new LinearLayout.LayoutParams(-1, -2));
+
+        EditText packageId = new EditText(this);
+        packageId.setSingleLine(true);
+        packageId.setHint("Core package ID (e.g. arduino:avr)");
+        packageId.setText(settings.getCorePackageId());
+        panel.addView(packageId, new LinearLayout.LayoutParams(-1, -2));
+
+        EditText coreVersion = new EditText(this);
+        coreVersion.setSingleLine(true);
+        coreVersion.setHint("Exact core version (e.g. 1.8.6)");
+        coreVersion.setText(settings.getCoreVersion());
+        panel.addView(coreVersion, new LinearLayout.LayoutParams(-1, -2));
+
+        TextView librariesLabel = new TextView(this);
+        librariesLabel.setText("Required libraries — one per line: Library Name=exact version");
+        librariesLabel.setTextColor(0xFFB8C7D1);
+        panel.addView(librariesLabel, new LinearLayout.LayoutParams(-1, -2));
+        EditText libraries = new EditText(this);
+        libraries.setGravity(Gravity.TOP | Gravity.START);
+        libraries.setMinLines(3);
+        libraries.setMaxLines(8);
+        libraries.setSingleLine(false);
+        libraries.setHint("Wire=1.0.0");
+        StringBuilder libraryText = new StringBuilder();
+        for (java.util.Map.Entry<String, String> entry : settings.getRequiredLibraries().entrySet()) {
+            if (libraryText.length() > 0) libraryText.append("\n");
+            libraryText.append(entry.getKey()).append("=").append(entry.getValue());
+        }
+        libraries.setText(libraryText.toString());
+        panel.addView(libraries, new LinearLayout.LayoutParams(-1, -2));
+
+        android.widget.ScrollView scroll = new android.widget.ScrollView(this);
+        scroll.addView(panel);
+        AlertDialog.Builder builder = new AlertDialog.Builder(this)
+                .setTitle("Project Build Settings")
+                .setMessage("Pin the board, exact core version, and required library versions for this sketch. These settings are saved privately inside AP-IDE; project-folder export and compiler integration are not yet available.")
+                .setView(scroll)
+                .setNegativeButton("Cancel", (dialog, which) -> { })
+                .setPositiveButton("Save", null);
+        if (loadWarning != null) builder.setNeutralButton("Load warning", (dialog, which) ->
+                showPlannedFeature("Project settings could not be fully loaded", loadWarning));
+        AlertDialog dialog = builder.create();
+        dialog.setOnShowListener(ignored -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+            try {
+                settings.setBoardId(board.getText().toString());
+                settings.setCorePin(packageId.getText().toString(), coreVersion.getText().toString());
+                for (String name : new java.util.ArrayList<>(settings.getRequiredLibraries().keySet())) {
+                    settings.removeLibraryRequirement(name);
+                }
+                String raw = libraries.getText().toString();
+                for (String line : raw.split("\\r?\\n")) {
+                    String trimmed = line.trim();
+                    if (trimmed.isEmpty()) continue;
+                    int separator = trimmed.indexOf('=');
+                    if (separator <= 0 || separator == trimmed.length() - 1) {
+                        throw new java.io.IOException("Use Library Name=exact version for each library requirement.");
+                    }
+                    settings.requireLibrary(trimmed.substring(0, separator).trim(),
+                            trimmed.substring(separator + 1).trim());
+                }
+                settings.save(settingsDirectory);
+                status.setText("Project build settings saved privately in AP-IDE.");
+                showPlannedFeature("Project settings saved",
+                        "Saved " + (settings.getBoardId().isEmpty() ? "no board pin" : settings.getBoardId())
+                        + ", " + (settings.getCoreVersion().isEmpty() ? "no core pin" :
+                        settings.getCorePackageId() + "@" + settings.getCoreVersion())
+                        + ", and " + settings.getRequiredLibraries().size() + " library requirement(s)."
+                        + "\n\nThese requirements are not yet enforced by compilation, and they are not stored beside or exported with the sketch.");
+                dialog.dismiss();
+            } catch (java.io.IOException problem) {
+                showPlannedFeature("Could not save project settings", problem.getMessage());
+            }
+        }));
+        dialog.show();
+    }
+
+    private File projectSettingsDirectory(String identity) {
+        try {
+            byte[] digest = java.security.MessageDigest.getInstance("SHA-256")
+                    .digest(identity.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            StringBuilder key = new StringBuilder();
+            for (byte value : digest) key.append(String.format(java.util.Locale.ROOT, "%02x", value & 0xff));
+            return new File(new File(getFilesDir(), "project-settings"), key.toString());
+        } catch (java.security.NoSuchAlgorithmException impossible) {
+            throw new IllegalStateException("SHA-256 is unavailable on this Android runtime.", impossible);
+        }
     }
 
     /** Search the public Arduino library index without blocking the editor UI. */
