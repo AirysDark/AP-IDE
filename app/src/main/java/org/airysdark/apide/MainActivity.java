@@ -198,24 +198,37 @@ public final class MainActivity extends Activity {
         }
         updateFileName();
         updateLineNumbers();
-        if (savedInstanceState == null && !recoveredDraft) {
-            restoreOpenTabs();
-        }
+
+        // Restore the whole tab set even when Android recreates the Activity or a crash
+        // draft is present. The instance/recovery source is newer than the last tab snapshot,
+        // so merge it into the restored active tab rather than throwing away sibling tabs.
+        boolean mergeEditorState = savedInstanceState != null || recoveredDraft;
+        restoreOpenTabs();
         if (openTabs.isEmpty()) {
             String initialUri = getSharedPreferences(FILE_PREFS, MODE_PRIVATE).getString(LAST_SAVE_URI, null);
             openTabs.add(new FileTab(currentFileName, sketchEditor.getText().toString(),
                     initialUri == null || initialUri.isEmpty() ? null : initialUri, dirty));
             activeTabIndex = 0;
-        } else if (activeTabIndex >= 0 && activeTabIndex < openTabs.size()) {
+        } else {
+            if (activeTabIndex < 0 || activeTabIndex >= openTabs.size()) activeTabIndex = 0;
             FileTab active = openTabs.get(activeTabIndex);
-            currentFileName = active.name;
-            dirty = active.dirty;
-            suppressDirtyTracking = true;
-            sketchEditor.setText(active.source);
-            suppressDirtyTracking = false;
+            if (mergeEditorState) {
+                active.name = currentFileName;
+                active.source = sketchEditor.getText().toString();
+                active.dirty = dirty;
+            } else {
+                currentFileName = active.name;
+                dirty = active.dirty;
+                suppressDirtyTracking = true;
+                sketchEditor.setText(active.source);
+                suppressDirtyTracking = false;
+            }
             getSharedPreferences(FILE_PREFS, MODE_PRIVATE).edit()
                     .putString(LAST_SAVE_URI, active.uri == null ? "" : active.uri).apply();
         }
+        updateFileName();
+        updateLineNumbers();
+        persistOpenTabs();
         renderTabs();
 
         sketchEditor.addTextChangedListener(new TextWatcher() {
