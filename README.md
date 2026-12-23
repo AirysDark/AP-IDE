@@ -32,9 +32,10 @@ Output: `app/build/outputs/apk/debug/app-debug.apk`.
 
 - The top-right overflow menu contains **New sketch** and the editor actions that were previously displayed as buttons below the editor, including Open/Save, Match brace, Check sketch, Go to line, execution mode, root authorization test, Board Manager URLs, and index refresh.
 - On first launch, AP-IDE presents a setup screen where users choose **Non-root (recommended)** or **Root (advanced)** before continuing. Root mode requires a separate confirmation and selecting it does not grant root authorization.
-- The first-run screen explains the current Android access model: Internet access is a normal install-time permission; sketch files use Android's document picker; USB/OTG support is not implemented yet; this build does not request camera, microphone, contacts, or location permissions.
-- The first-run screen links directly to the Additional Boards Manager URLs editor. Users can revisit setup from the top-right menu and change execution mode there.
-- Android controls system permission prompts. AP-IDE requests runtime or special permissions only when an implemented feature needs them; it cannot grant every permission in one universal install prompt. Root authorization remains explicit and opt-in.
+- After first-run setup, AP-IDE checks root status at startup. In non-root mode it only checks common root indicators and does not invoke the root manager. In Root (advanced) mode it runs a fixed `su -c id` identity probe and reports whether `uid=0` is confirmed; the root manager may show its authorization prompt. A failed or unanswered check does not change the selected mode.
+- AP-IDE checks shared-storage access at startup. On Android 11 and newer, direct shared-storage browsing uses Android's special **Allow access to manage all files** settings screen; users can decline and continue using the document picker for individual sketches. Older Android versions use the legacy read-storage runtime permission.
+- USB/OTG support is not implemented yet. This build does not request camera, microphone, contacts, or location permissions.
+- The first-run screen links directly to the Additional Boards Manager URLs editor. Users can revisit setup from the top-right menu and change execution mode there. Android controls system permission prompts; AP-IDE cannot grant every permission in one universal install prompt.
 
 ## Development roadmap
 
