@@ -406,6 +406,7 @@ public final class MainActivity extends Activity {
         currentFileName = name;
         dirty = false;
         recoveredDraft = false;
+        addOrSelectTab(name, starter, fileUri.toString());
         clearRecoveryDraft();
         getSharedPreferences(FILE_PREFS, MODE_PRIVATE).edit()
                 .putString(LAST_SAVE_URI, fileUri.toString()).apply();
@@ -534,6 +535,7 @@ public final class MainActivity extends Activity {
                 }
                 currentFileName = openedName;
                 rememberDocumentUri(uri, data);
+                addOrSelectTab(openedName, text.toString(), uri.toString());
                 dirty = false;
                 clearRecoveryDraft();
                 updateFileName();
@@ -544,6 +546,7 @@ public final class MainActivity extends Activity {
                 saveDocument(uri);
                 rememberDocumentUri(uri, data);
                 currentFileName = savedName;
+                addOrSelectTab(savedName, sketchEditor.getText().toString(), uri.toString());
                 dirty = false;
                 clearRecoveryDraft();
                 updateFileName();
@@ -1133,6 +1136,70 @@ public final class MainActivity extends Activity {
                 .show();
     }
 
+    private void syncActiveTab() {
+        if (activeTabIndex < 0 || activeTabIndex >= openTabs.size() || sketchEditor == null) return;
+        FileTab tab = openTabs.get(activeTabIndex);
+        tab.name = currentFileName; tab.source = sketchEditor.getText().toString(); tab.dirty = dirty;
+        String uri = getSharedPreferences(FILE_PREFS, MODE_PRIVATE).getString(LAST_SAVE_URI, null);
+        tab.uri = uri == null || uri.isEmpty() ? null : uri;
+    }
+
+    private void addOrSelectTab(String name, String source, String uri) {
+        syncActiveTab();
+        for (int i = 0; i < openTabs.size(); i++) {
+            FileTab tab = openTabs.get(i);
+            if ((uri != null && uri.equals(tab.uri)) || (uri == null && name.equals(tab.name))) {
+                tab.name=name; tab.source=source; tab.uri=uri; tab.dirty=false; activateTab(i); return;
+            }
+        }
+        openTabs.add(new FileTab(name, source, uri, false)); activateTab(openTabs.size()-1);
+    }
+
+    private void activateTab(int index) {
+        if (index < 0 || index >= openTabs.size()) return;
+        syncActiveTab(); FileTab tab=openTabs.get(index); activeTabIndex=index;
+        currentFileName=tab.name; dirty=tab.dirty;
+        getSharedPreferences(FILE_PREFS, MODE_PRIVATE).edit().putString(LAST_SAVE_URI, tab.uri == null ? "" : tab.uri).apply();
+        suppressDirtyTracking=true; sketchEditor.setText(tab.source); suppressDirtyTracking=false;
+        updateFileName(); updateLineNumbers(); applySyntaxHighlighting(sketchEditor.getText()); renderTabs();
+    }
+
+    private void renderTabs() {
+        if (tabStrip == null) return; tabStrip.removeAllViews();
+        for (int i=0; i<openTabs.size(); i++) {
+            final int index=i; FileTab tab=openTabs.get(i); Button b=new Button(this);
+            b.setAllCaps(false); b.setText((i==activeTabIndex ? "● " : "") + tab.name + (tab.dirty ? " •" : ""));
+            b.setTextSize(12); b.setMinHeight(dp(36)); b.setPadding(dp(10),0,dp(10),0);
+            b.setOnClickListener(v -> { if (index != activeTabIndex) { syncActiveTab(); activateTab(index); status.setText("Opened tab " + currentFileName); } });
+            tabStrip.addView(b,new LinearLayout.LayoutParams(-2,dp(40)));
+        }
+    }
+
+    private void renameCurrentFile(String newName) {
+        syncActiveTab(); if (activeTabIndex < 0) return; FileTab tab=openTabs.get(activeTabIndex);
+        if (tab.uri == null || tab.uri.isEmpty()) { tab.name=newName; currentFileName=newName; dirty=true; syncActiveTab(); updateFileName(); renderTabs(); status.setText("Renamed unsaved tab to " + newName); return; }
+        try {
+            Uri renamed=DocumentsContract.renameDocument(getContentResolver(),Uri.parse(tab.uri),newName);
+            if (renamed == null) throw new IllegalStateException("Storage provider did not rename the file.");
+            tab.uri=renamed.toString(); tab.name=newName; currentFileName=newName;
+            getSharedPreferences(FILE_PREFS,MODE_PRIVATE).edit().putString(LAST_SAVE_URI,tab.uri).apply();
+            updateFileName(); renderTabs(); status.setText("Renamed file to " + newName);
+        } catch (Exception e) { status.setText("Could not rename file: " + (e.getMessage()==null ? "provider may not support rename" : e.getMessage())); }
+    }
+
+    private void confirmDeleteCurrentFile() {
+        syncActiveTab(); if (activeTabIndex < 0) return; FileTab tab=openTabs.get(activeTabIndex);
+        new AlertDialog.Builder(this).setTitle("Delete " + tab.name + "?")
+            .setMessage("Permanently delete this file from storage? This cannot be undone.")
+            .setNegativeButton("Cancel",(d,w)->{}).setPositiveButton("Delete",(d,w)->{
+                try { if (tab.uri != null && !tab.uri.isEmpty() && !DocumentsContract.deleteDocument(getContentResolver(),Uri.parse(tab.uri))) throw new IllegalStateException("Storage provider refused deletion.");
+                    openTabs.remove(activeTabIndex);
+                    if (openTabs.isEmpty()) { currentFileName="Untitled.ino"; dirty=false; suppressDirtyTracking=true; sketchEditor.setText(""); suppressDirtyTracking=false; openTabs.add(new FileTab(currentFileName,"",null,false)); activeTabIndex=0; }
+                    else { activeTabIndex=Math.min(activeTabIndex,openTabs.size()-1); FileTab next=openTabs.get(activeTabIndex); currentFileName=next.name; dirty=next.dirty; getSharedPreferences(FILE_PREFS,MODE_PRIVATE).edit().putString(LAST_SAVE_URI,next.uri==null?"":next.uri).apply(); suppressDirtyTracking=true; sketchEditor.setText(next.source); suppressDirtyTracking=false; }
+                    clearRecoveryDraft(); updateFileName(); updateLineNumbers(); renderTabs(); status.setText("Deleted " + tab.name);
+                } catch (Exception e) { status.setText("Could not delete file: " + (e.getMessage()==null ? "storage provider refused" : e.getMessage())); }
+            }).show();
+    }
     private void showSearchReplaceDialog() {
         LinearLayout panel = new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
