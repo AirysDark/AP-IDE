@@ -40,8 +40,12 @@ public class CustomPackageArchiveExtractorTest {
         File root = freshDirectory();
         try {
             CustomBoardPackageManifest.Artifact artifact = artifact(archiveBytes);
-            try (FileOutputStream out = new FileOutputStream(archive, false)) {
-                out.write(zip("library/src/library.cpp", "tamper"));
+            try (java.io.RandomAccessFile file = new java.io.RandomAccessFile(archive, "rw")) {
+                long last = file.length() - 1;
+                file.seek(last);
+                int original = file.read();
+                file.seek(last);
+                file.write(original ^ 0x01);
             }
             try {
                 CustomPackageArchiveExtractor.extractVerifiedArchive(archive, artifact, root);
