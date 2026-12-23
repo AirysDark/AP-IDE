@@ -3,7 +3,6 @@ package org.airysdark.apide;
 import org.json.JSONException;
 import org.junit.Test;
 
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
@@ -58,6 +57,6 @@ public class ArduinoPlatformCatalogTest {
 
     @Test(expected = JSONException.class)
     public void rejectsEmptyPlatformCatalogue() throws Exception {
-        ArduinoPlatformCatalog.parse(Arrays.asList("{\"packages\":[{\"name\":\"empty\",\"platforms":[]}]}"));
+        ArduinoPlatformCatalog.parse(Collections.singletonList("{\"packages\":[{\"name\":\"empty\",\"platforms\":[]}]}"));
     }
 }
