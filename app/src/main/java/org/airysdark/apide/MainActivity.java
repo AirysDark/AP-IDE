@@ -354,8 +354,10 @@ public final class MainActivity extends Activity {
     }
 
     private void createCompanionFile(Uri folderUri, String name) throws Exception {
+        Uri parentDocumentUri = DocumentsContract.buildDocumentUriUsingTree(
+                folderUri, DocumentsContract.getTreeDocumentId(folderUri));
         Uri fileUri = DocumentsContract.createDocument(
-                getContentResolver(), folderUri, "text/plain", name);
+                getContentResolver(), parentDocumentUri, "text/plain", name);
         if (fileUri == null) throw new IllegalStateException("The selected folder did not create the file.");
         String starter = "";
         if (name.endsWith(".h") || name.endsWith(".hpp")) {
