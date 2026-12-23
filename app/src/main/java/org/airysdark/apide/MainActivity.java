@@ -39,6 +39,7 @@ public final class MainActivity extends Activity {
     private TextView status;
     private TextView fileNameView;
     private TextView lineNumbers;
+    private TextView modeView;
     private String currentFileName = "Untitled.ino";
     private boolean dirty = false;
     private boolean suppressDirtyTracking = false;
@@ -206,6 +207,17 @@ public final class MainActivity extends Activity {
         checkButton.setText("Check sketch");
         checkButton.setOnClickListener(v -> checkSketch());
         root.addView(checkButton, new LinearLayout.LayoutParams(-1, -2));
+
+        modeView = new TextView(this);
+        modeView.setTextColor(0xFF80CBC4);
+        modeView.setTextSize(13);
+        updateModeLabel();
+        root.addView(modeView, new LinearLayout.LayoutParams(-1, -2));
+
+        Button modeButton = new Button(this);
+        modeButton.setText("Execution mode");
+        modeButton.setOnClickListener(v -> showExecutionModeDialog());
+        root.addView(modeButton, new LinearLayout.LayoutParams(-1, -2));
 
         Button boardManagerButton = new Button(this);
         boardManagerButton.setText("Board Manager URLs");
@@ -583,6 +595,44 @@ public final class MainActivity extends Activity {
     }
 
     /** Edit and persist one additional Arduino package-index URL per line. */
+    private void updateModeLabel() {
+        if (modeView == null) return;
+        String mode = RootModeStore.isRootMode(this) ? "Root (advanced)" : "Non-root";
+        String rootState = RootAccessChecker.hasRootIndicator()
+                ? "Root indicator detected; authorization not verified."
+                : "No common root indicator detected; root access not verified.";
+        modeView.setText("Mode: " + mode + "\\n" + rootState);
+    }
+
+    private void showExecutionModeDialog() {
+        boolean rootSelected = RootModeStore.isRootMode(this);
+        String[] choices = {"Non-root (recommended)", "Root (advanced)"};
+        new AlertDialog.Builder(this)
+                .setTitle("Choose execution mode")
+                .setSingleChoiceItems(choices, rootSelected ? 1 : 0, (dialog, which) -> {
+                    if (which == 0) {
+                        RootModeStore.setRootMode(this, false);
+                        updateModeLabel();
+                        status.setText("Non-root mode selected. No root commands are executed.");
+                        dialog.dismiss();
+                    } else {
+                        new AlertDialog.Builder(this)
+                                .setTitle("Enable advanced root mode?")
+                                .setMessage("Root mode only enables future opt-in root-assisted features. This build does not execute root commands, and a detected root indicator does not prove that authorization works. Root access can affect device security and data.")
+                                .setNegativeButton("Cancel", (warning, ignored) -> { })
+                                .setPositiveButton("Enable mode", (warning, ignored) -> {
+                                    RootModeStore.setRootMode(this, true);
+                                    updateModeLabel();
+                                    status.setText("Root mode selected. Root access is not verified; no root commands are executed.");
+                                    dialog.dismiss();
+                                })
+                                .show();
+                    }
+                })
+                .setNegativeButton("Close", (dialog, which) -> dialog.dismiss())
+                .show();
+    }
+
     private void showBoardManagerUrls() {
         EditText input = new EditText(this);
         input.setGravity(Gravity.TOP | Gravity.START);
