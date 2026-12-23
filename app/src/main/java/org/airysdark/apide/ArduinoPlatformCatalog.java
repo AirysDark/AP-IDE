@@ -146,16 +146,8 @@ public final class ArduinoPlatformCatalog {
 
     /** Return true only when the index includes an HTTPS archive and a SHA-256 checksum. */
     public static boolean isInstallMetadataComplete(PlatformVersion platform) {
-        if (platform == null || platform.url.isEmpty() || platform.checksum.isEmpty()
-                || platform.sizeBytes <= 0) return false;
-        try {
-            URI uri = URI.create(platform.url);
-            return "https".equalsIgnoreCase(uri.getScheme())
-                    && uri.getHost() != null && !uri.getHost().isEmpty()
-                    && platform.checksum.matches("(?i)SHA-256:[0-9a-f]{64}");
-        } catch (IllegalArgumentException invalid) {
-            return false;
-        }
+        return platform != null && ArduinoArtifactMetadata.isValid(
+                platform.url, platform.checksum, platform.sizeBytes);
     }
 
     private static String clean(String value) {
