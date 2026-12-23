@@ -40,7 +40,7 @@ public final class ArduinoLibraryInstallPipeline {
         if (candidate.sizeBytes > CustomPackageArchiveInspector.MAX_ARCHIVE_BYTES) {
             throw new IOException("Library archive exceeds the safe ZIP inspector limit of 100 MiB.");
         }
-        String artifactId = safeToken(candidate.name + "-" + candidate.version);
+        String artifactId = safeToken(candidate.name + "-" + candidate.version).toLowerCase(java.util.Locale.ROOT);
         File archive = ArduinoArtifactDownloader.download(privateStagingRoot, artifactId, metadata);
         CustomBoardPackageManifest.Artifact artifact;
         try {
