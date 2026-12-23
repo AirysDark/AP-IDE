@@ -1150,7 +1150,7 @@ public final class MainActivity extends Activity {
                     showPlannedFeature("Add .ZIP Library", "ZIP import is not connected yet. Use Manage Libraries to search the online Arduino library catalogue; installation and dependency resolution are still in development.");
                     return true;
                 case 149:
-                    showLibraryCatalogueDialog();
+                    showInstalledLibrariesDialog();
                     return true;
                 case 150:
                 case 157:
@@ -1289,6 +1289,94 @@ public final class MainActivity extends Activity {
                 .show();
     }
 
+
+    /** Lists validated libraries from the durable inventory without blocking the editor. */
+    private void showInstalledLibrariesDialog() {
+        status.setText("Loading installed libraries…");
+        Thread worker = new Thread(() -> {
+            List<ArduinoLibraryInventory.Entry> entries = new java.util.ArrayList<>();
+            String failure = null;
+            try {
+                File root = new File(getFilesDir(), "arduino");
+                entries.addAll(ArduinoLibraryInstallPipeline.listInstalled(new File(root, "libraries"),
+                        new File(root, "library-inventory.properties")));
+            } catch (Exception e) {
+                failure = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
+            }
+            final String problem = failure;
+            final List<ArduinoLibraryInventory.Entry> result = new java.util.ArrayList<>(entries);
+            new Handler(Looper.getMainLooper()).post(() -> {
+                if (problem != null) { showPlannedFeature("Installed library inventory error", problem); return; }
+                if (result.isEmpty()) {
+                    new AlertDialog.Builder(MainActivity.this).setTitle("Installed Libraries")
+                            .setMessage("No validated Arduino libraries are installed yet.")
+                            .setPositiveButton("Browse catalogue", (d, w) -> showLibraryCatalogueDialog())
+                            .setNegativeButton("Close", (d, w) -> { }).show();
+                    status.setText("No installed libraries.");
+                    return;
+                }
+                String[] labels = new String[result.size()];
+                for (int i = 0; i < result.size(); i++) {
+                    ArduinoLibraryInventory.Entry entry = result.get(i);
+                    labels[i] = entry.name + " · " + entry.version + (entry.enabled ? "" : " · disabled");
+                }
+                status.setText("Installed libraries: " + result.size());
+                new AlertDialog.Builder(MainActivity.this).setTitle("Installed Libraries")
+                        .setItems(labels, (d, i) -> showInstalledLibraryActions(result.get(i)))
+                        .setPositiveButton("Browse catalogue", (d, w) -> showLibraryCatalogueDialog())
+                        .setNegativeButton("Close", (d, w) -> { }).show();
+            });
+        }, "ap-ide-installed-libraries");
+        worker.setDaemon(true);
+        worker.start();
+    }
+
+    private void showInstalledLibraryActions(ArduinoLibraryInventory.Entry entry) {
+        String[] actions = {"Details", entry.enabled ? "Disable in inventory" : "Enable in inventory", "Remove library version"};
+        new AlertDialog.Builder(this).setTitle(entry.name + " " + entry.version)
+                .setItems(actions, (d, index) -> {
+                    if (index == 0) {
+                        new AlertDialog.Builder(MainActivity.this).setTitle("Library details")
+                                .setMessage("Name: " + entry.name + "\nVersion: " + entry.version
+                                        + "\nInventory state: " + (entry.enabled ? "enabled" : "disabled")
+                                        + "\nSHA-256: " + entry.sha256 + "\nDirectory: " + entry.directory
+                                        + "\n\nEnable/disable changes inventory state only; compiler integration is not implemented.")
+                                .setPositiveButton("OK", (x, y) -> { }).show();
+                    } else if (index == 1) {
+                        runLibraryInventoryAction("Updating library inventory…", () -> {
+                            File root = new File(getFilesDir(), "arduino");
+                            new ArduinoLibraryInventory(new File(root, "libraries"), new File(root, "library-inventory.properties"))
+                                    .setEnabled(entry.name, entry.version, !entry.enabled);
+                        });
+                    } else {
+                        new AlertDialog.Builder(MainActivity.this).setTitle("Remove library?")
+                                .setMessage("Remove " + entry.name + " " + entry.version + " from AP-IDE private storage?")
+                                .setPositiveButton("Remove", (x, y) -> runLibraryInventoryAction("Removing library…", () -> {
+                                    File root = new File(getFilesDir(), "arduino");
+                                    ArduinoLibraryInstallPipeline.remove(new File(root, "libraries"),
+                                            new File(root, "library-inventory.properties"), entry.name, entry.version);
+                                }))
+                                .setNegativeButton("Cancel", (x, y) -> { }).show();
+                    }
+                }).setNegativeButton("Close", (d, w) -> { }).show();
+    }
+
+    private interface LibraryInventoryAction { void run() throws Exception; }
+
+    private void runLibraryInventoryAction(String working, LibraryInventoryAction action) {
+        status.setText(working);
+        Thread worker = new Thread(() -> {
+            String failure = null;
+            try { action.run(); } catch (Exception e) { failure = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage(); }
+            final String problem = failure;
+            new Handler(Looper.getMainLooper()).post(() -> {
+                if (problem == null) showInstalledLibrariesDialog();
+                else showPlannedFeature("Library action failed", problem);
+            });
+        }, "ap-ide-library-inventory-action");
+        worker.setDaemon(true);
+        worker.start();
+    }
 
     /** Install a dependency-free catalogue version on a worker thread, using app-private storage. */
     private void installLibraryVersion(ArduinoLibraryCatalog.LibraryVersion version) {
