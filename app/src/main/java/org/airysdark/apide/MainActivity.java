@@ -1196,12 +1196,14 @@ public final class MainActivity extends Activity {
                     Thread worker = new Thread(() -> {
                         String failure = null;
                         List<ArduinoLibraryCatalog.LibraryVersion> matches = new java.util.ArrayList<>();
+                        final List<ArduinoLibraryCatalog.LibraryVersion> catalogue =
+                                new java.util.ArrayList<>();
                         try {
                             String document = ArduinoLibraryIndexClient.fetchIndexJson(
                                     "https://downloads.arduino.cc/libraries/library_index.json");
-                            List<ArduinoLibraryCatalog.LibraryVersion> all =
-                                    ArduinoLibraryCatalog.parse(java.util.Collections.singletonList(document));
-                            matches.addAll(ArduinoLibraryCatalog.findVersions(all, query));
+                            catalogue.addAll(ArduinoLibraryCatalog.parse(
+                                    java.util.Collections.singletonList(document)));
+                            matches.addAll(ArduinoLibraryCatalog.findVersions(catalogue, query));
                         } catch (Exception e) {
                             String detail = e.getMessage();
                             failure = "Could not load the Arduino library catalogue.\n"
@@ -1261,7 +1263,7 @@ public final class MainActivity extends Activity {
                                         String planDescription = "Install is unavailable because the dependency plan or archive metadata is invalid.";
                                         try {
                                             ArduinoLibraryDependencyResolver.Plan plan =
-                                                    ArduinoLibraryDependencyResolver.resolve(all, version);
+                                                    ArduinoLibraryDependencyResolver.resolve(catalogue, version);
                                             boolean safe = !plan.installOrder.isEmpty();
                                             StringBuilder planText = new StringBuilder();
                                             for (ArduinoLibraryCatalog.LibraryVersion planned : plan.installOrder) {
@@ -1281,7 +1283,7 @@ public final class MainActivity extends Activity {
                                                 .setTitle("Library details")
                                                 .setMessage(details.toString())
                                                 .setPositiveButton(planInstallable ? "Install plan" : "Close", (d, w) -> {
-                                                    if (planInstallable) installLibraryPlan(version, all);
+                                                    if (planInstallable) installLibraryPlan(version, catalogue);
                                                 })
                                                 .setNegativeButton("Cancel", (d, w) -> { })
                                                 .show();
