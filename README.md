@@ -30,27 +30,83 @@ Output: `app/build/outputs/apk/debug/app-debug.apk`.
 
 ## Main-screen navigation and first-run setup
 
-- The main screen uses a compact, editor-first top bar: **AP-IDE** on the left, three square quick-action buttons, then the **⋮ overflow dropdown at the top-right**. The quick-action order from left to right is **Compile** (✓), **Flash** (⇧), and **Serial monitor** (≋). Each button has an accessibility description. These are placeholders for now and show a clear pending-capability message; they do not yet compile, upload, or open a serial connection.
+- The main screen uses a compact, editor-first top bar: **AP-IDE** on the left, then three square quick-action buttons, then the **⋮ main menu at the top-right**. Quick-action order is **Compile** (✓), **Flash** (⇧), and **Serial monitor** (≋). These buttons are accessible-labelled placeholders until compiler, uploader, and USB serial integrations are implemented.
 
-### Top-right dropdown menu design
+### Top-right main menu layout
 
-The top-right **⋮** button opens a dropdown anchored to the toolbar. Keep secondary actions here so the editor stays uncluttered, while the three frequent build/device actions remain visible on the toolbar.
+The main menu is hierarchical, with categories and nested submenus to keep the editor uncluttered:
 
-Menu entries, in display order:
+```text
+⋮ Main Menu
+├── Sketch
+│   ├── New
+│   ├── Open
+│   │   ├── Device (Local Storage)
+│   │   ├── Sketchbook
+│   │   ├── Examples (Built-in & Library)
+│   │   └── Dropbox / Google Drive
+│   ├── Save / Save As
+│   ├── Close
+│   └── Delete
+├── File
+│   ├── New
+│   ├── Rename
+│   └── Remove
+├── Edit
+│   ├── Undo / Redo
+│   ├── Search and replace
+│   ├── Select All / Cut / Copy / Paste
+│   ├── Comment / Uncomment
+│   ├── Indent / Auto-Format
+│   └── Match brace / Go to line
+├── Actions
+│   ├── Verify / Compile
+│   ├── Clear compile cache
+│   ├── Upload (USB OTG / Precompiled)
+│   ├── Upload using Programmer
+│   ├── Burn Bootloader
+│   ├── Simulate
+│   └── Code Complete
+├── Tools
+│   ├── Monitor (Serial Monitor)
+│   ├── Serial Plotter
+│   └── Circuit Editor (when Arduino Uno is active)
+├── AI
+│   ├── Explain the selection
+│   ├── Explain the line
+│   ├── Explain the code block
+│   ├── Explain the function
+│   └── Analyze the output
+├── Settings
+│   ├── Board Type
+│   ├── Manage SDKs / Cores
+│   ├── Editor Settings
+│   ├── Uploader / Compiler Settings
+│   ├── Execution mode
+│   ├── Test root authorization
+│   └── Permissions & first-run setup
+├── Libraries
+│   ├── Manage Libraries
+│   ├── Add .ZIP Library
+│   └── Installed / Available Libraries
+├── Misc
+│   ├── Troubleshooting / FAQ
+│   ├── USB OTG Guide
+│   ├── Share / Export Sketch
+│   └── Exit
+└── Help
+    ├── Onboarding
+    ├── Application blog
+    ├── Privacy Policy
+    ├── Troubleshooting
+    └── Report the issue
+```
 
-1. **New sketch** — create a named sketch from the starter template; confirm before replacing unsaved edits.
-2. **Open sketch** — choose a sketch through Android's document picker; confirm before replacing unsaved edits.
-3. **Save sketch** — save the current sketch through Android's document picker.
-4. **Match brace** — navigate to a matching brace in the source.
-5. **Check sketch** — run the lightweight source sanity check (not a compiler).
-6. **Execution mode** — choose Non-root (recommended) or Root (advanced).
-7. **Test root authorization** — explicitly test root authorization; this may trigger the root manager's prompt.
-8. **Board Manager URLs** — edit the additional Arduino package-index URLs.
-9. **Refresh package indexes** — fetch and validate configured Boards Manager indexes.
-10. **Permissions & first-run setup** — revisit the setup and permission guidance.
-11. **Go to line** — navigate to a one-based source line number.
+**Implemented menu actions:** create/open/save sketches through Android's document picker; close or clear the current editor buffer without deleting saved files; rename the suggested filename; select/cut/copy/paste; search and replace; toggle line comments on selected lines; match braces; go to line; run the source sanity check; open the Boards Manager URL editor; change execution mode; run the explicit root authorization test; share/export source text; and revisit setup.
 
-The menu currently uses Android's native popup-menu presentation. Keep the visible labels descriptive, retain the above order unless the menu is deliberately redesigned, and avoid moving infrequent setup/diagnostic actions into the toolbar. The toolbar buttons and dropdown are UI entry points only; compile, flash, and serial functionality remain unimplemented until their toolchain and USB integrations are completed.
+**Planned or partially implemented actions:** built-in/library examples, cloud-storage shortcuts, undo/redo history, full C/C++ auto-formatting, actual Arduino compilation and cache management, USB OTG upload/programmer/bootloader operations, simulation, code completion, serial plotter, circuit editor, AI provider calls, board-type selection, SDK/core installation, editor/compiler settings, and library management. These entries currently show an explanatory message rather than pretending the feature works. The Circuit Editor entry is listed as a future board-context option; it is not yet conditionally hidden when a non-Uno board is selected.
+
+The native Android popup-menu presentation supplies the category/submenu navigation. Saved-file deletion is deliberately not claimed: **Close/Delete/Remove** only clears the current editor buffer and recovery draft, and explicitly does not delete a file already saved on storage.
 - On first launch, AP-IDE presents a setup screen where users choose **Non-root (recommended)** or **Root (advanced)** before continuing. Root mode requires a separate confirmation and selecting it does not grant root authorization.
 - After first-run setup, AP-IDE checks root status at startup. In non-root mode it only checks common root indicators and does not invoke the root manager. In Root (advanced) mode it runs a fixed `su -c id` identity probe and reports whether `uid=0` is confirmed; the root manager may show its authorization prompt. A failed or unanswered check does not change the selected mode.
 - AP-IDE checks shared-storage access at startup. On Android 11 and newer, direct shared-storage browsing uses Android's special **Allow access to manage all files** settings screen; users can decline and continue using the document picker for individual sketches. Older Android versions use the legacy read-storage runtime permission.
