@@ -48,6 +48,8 @@ public final class MainActivity extends Activity {
     private boolean applyingSyntaxHighlighting = false;
     private boolean recoveredDraft = false;
     private static final String RECOVERY_PREFS = "ap_ide_recovery";
+    private static final String FILE_PREFS = "ap_ide_files";
+    private static final String LAST_SAVE_URI = "last_save_uri";
 
     @Override
     protected void onDestroy() {
@@ -316,6 +318,26 @@ public final class MainActivity extends Activity {
     }
 
     private void saveSketch() {
+        android.content.SharedPreferences files = getSharedPreferences(FILE_PREFS, MODE_PRIVATE);
+        String savedUri = files.getString(LAST_SAVE_URI, null);
+        if (savedUri != null && !savedUri.isEmpty()) {
+            try {
+                saveDocument(Uri.parse(savedUri));
+                dirty = false;
+                clearRecoveryDraft();
+                updateFileName();
+                status.setText("Saved " + currentFileName);
+                return;
+            } catch (Exception writeFailure) {
+                // A provider may revoke persisted access or become unavailable. Let the
+                // user choose a destination again rather than silently losing the draft.
+                status.setText("Previous save location unavailable. Choose a location again.");
+            }
+        }
+        openSavePicker();
+    }
+
+    private void openSavePicker() {
         Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
         intent.addCategory(Intent.CATEGORY_OPENABLE);
         intent.setType("text/plain");
@@ -323,6 +345,33 @@ public final class MainActivity extends Activity {
                 ? "sketch.ino" : currentFileName;
         intent.putExtra(Intent.EXTRA_TITLE, suggestedName);
         startActivityForResult(intent, REQUEST_SAVE_SKETCH);
+    }
+
+    private void saveDocument(Uri uri) throws Exception {
+        try (OutputStream out = getContentResolver().openOutputStream(uri, "wt")) {
+            if (out == null) throw new IllegalStateException("Could not open destination");
+            out.write(sketchEditor.getText().toString().getBytes(StandardCharsets.UTF_8));
+            out.flush();
+        }
+    }
+
+    private void rememberDocumentUri(Uri uri, Intent result) {
+        if (uri == null) return;
+        if (result != null) {
+            int grantFlags = result.getFlags()
+                    & (Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+            if ((grantFlags & Intent.FLAG_GRANT_READ_URI_PERMISSION) != 0
+                    || (grantFlags & Intent.FLAG_GRANT_WRITE_URI_PERMISSION) != 0) {
+                try {
+                    getContentResolver().takePersistableUriPermission(uri, grantFlags);
+                } catch (SecurityException ignored) {
+                    // Some document providers grant only temporary access. The next save
+                    // will safely fall back to the document picker if access expires.
+                }
+            }
+        }
+        getSharedPreferences(FILE_PREFS, MODE_PRIVATE).edit()
+                .putString(LAST_SAVE_URI, uri.toString()).apply();
     }
 
     @Override
@@ -362,6 +411,7 @@ public final class MainActivity extends Activity {
                     suppressDirtyTracking = false;
                 }
                 currentFileName = openedName;
+                rememberDocumentUri(uri, data);
                 dirty = false;
                 clearRecoveryDraft();
                 updateFileName();
@@ -369,11 +419,8 @@ public final class MainActivity extends Activity {
                 status.setText("Opened " + currentFileName);
             } else {
                 String savedName = displayName(uri);
-                try (OutputStream out = getContentResolver().openOutputStream(uri, "wt")) {
-                    if (out == null) throw new IllegalStateException("Could not open destination");
-                    out.write(sketchEditor.getText().toString().getBytes(StandardCharsets.UTF_8));
-                    out.flush();
-                }
+                saveDocument(uri);
+                rememberDocumentUri(uri, data);
                 currentFileName = savedName;
                 dirty = false;
                 clearRecoveryDraft();
