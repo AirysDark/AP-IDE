@@ -235,6 +235,8 @@ AP-IDE must remain usable on ordinary, non-rooted Android devices while offering
 - [x] Reject file-as-parent path conflicts and test symlink metadata/path conflicts
 - [x] Add staged ZIP extraction that rechecks SHA-256 and size, preflights metadata, enforces actual expanded-byte limits, refuses overwrite, and cleans up failed staging
 - [x] Add extraction tests for safe content, digest tampering, existing destination refusal, and traversal rejection
+- [x] Add read-only Arduino library layout validation for `src`, `library.properties`, source/header presence, single-root archives, and symlink rejection
+- [x] Add library layout tests for valid layouts, missing metadata/layout, missing source files, multiple roots, and symlinks where supported
 - [ ] Support selecting a driver/package source, reviewing its metadata and target compatibility, and installing, updating, disabling, and removing packages with clear status and error logs
 - [ ] Prefer app-private or user-selected storage and normal Android APIs; use root only for a specific operation that demonstrably requires elevated access
 - [ ] Before any root-assisted installation, verify package integrity (such as a published checksum), show the exact files and destination, and require explicit confirmation
