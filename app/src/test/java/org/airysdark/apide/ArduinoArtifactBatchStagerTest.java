@@ -21,7 +21,7 @@ public class ArduinoArtifactBatchStagerTest {
         File root = Files.createTempDirectory("apide-batch-unresolved").toFile();
         CustomPackageInstallJournal journal = new CustomPackageInstallJournal(new File(root, "journal.properties"));
         ArduinoPlatformCatalog.PlatformVersion platform = ArduinoPlatformCatalog.parse(Collections.singletonList(
-                "{\"packages\":[{\"name\":\"example\",\"platforms\":[{\"name\":\"Board\",\"version\":\"1.0\",\"architecture\":\"avr\",\"url\":\"https://example.test/board.zip\",\"checksum\":\"SHA-256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"size\":10}]}]}")).get(0);
+                "{\"packages\":[{\"name\":\"example\",\"platforms\":[{\"name\":\"Board\",\"version\":\"1.0\",\"architecture\":\"avr\",\"url\":\"https://example.test/board.zip\",\"checksum\":\"SHA-256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"size\":10,\"toolsDependencies\":[{\"packager\":\"vendor\",\"name\":\"compiler\",\"version\":\"1.0\"}]}]}")).get(0);
         ArduinoToolDependencyResolver.Resolution resolution = ArduinoToolDependencyResolver.resolve(
                 platform, Collections.singletonList("{\"packages\":[]}"), "linux_aarch64");
         try {
