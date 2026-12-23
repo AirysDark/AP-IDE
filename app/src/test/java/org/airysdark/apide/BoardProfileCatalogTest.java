@@ -29,4 +29,37 @@ public class BoardProfileCatalogTest {
         assertEquals("Not selected", BoardProfileCatalog.find("unsupported").displayName);
         assertEquals("", BoardProfileCatalog.find("unsupported").corePackage);
     }
+
+    @Test
+    public void filtersCoreVersionsByExactPackageAndArchitecture() throws Exception {
+        String index = "{\"packages\":["
+                + "{\"name\":\"arduino\",\"platforms\":["
+                + "{\"name\":\"Arduino AVR Boards\",\"version\":\"1.8.6\",\"architecture\":\"avr\"},"
+                + "{\"name\":\"Renesas Boards\",\"version\":\"1.0.0\",\"architecture\":\"renesas_uno\"}]},"
+                + "{\"name\":\"esp32\",\"platforms\":["
+                + "{\"name\":\"ESP32 Arduino\",\"version\":\"3.0.0\",\"architecture\":\"esp32\"}]}]}";
+        java.util.List<ArduinoPlatformCatalog.PlatformVersion> platforms =
+                ArduinoPlatformCatalog.parse(java.util.Collections.singletonList(index));
+
+        java.util.List<ArduinoPlatformCatalog.PlatformVersion> uno =
+                BoardProfileCatalog.filterPlatforms(platforms, "Arduino Uno");
+        assertEquals(1, uno.size());
+        assertEquals("avr", uno.get(0).architecture);
+        assertEquals("arduino", uno.get(0).packageId);
+
+        java.util.List<ArduinoPlatformCatalog.PlatformVersion> unoR4 =
+                BoardProfileCatalog.filterPlatforms(platforms, "Arduino Uno R4");
+        assertEquals(1, unoR4.size());
+        assertEquals("renesas_uno", unoR4.get(0).architecture);
+    }
+
+    @Test
+    public void unmappedBoardLeavesCatalogueUnfiltered() throws Exception {
+        String index = "{\"packages\":[{\"name\":\"custom\",\"platforms\":["
+                + "{\"name\":\"Custom Core\",\"version\":\"1.2.3\",\"architecture\":\"custom\"}]}]}";
+        java.util.List<ArduinoPlatformCatalog.PlatformVersion> platforms =
+                ArduinoPlatformCatalog.parse(java.util.Collections.singletonList(index));
+        assertEquals(platforms.size(),
+                BoardProfileCatalog.filterPlatforms(platforms, "Not selected").size());
+    }
 }
