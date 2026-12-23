@@ -417,3 +417,9 @@ When a physical keyboard is connected, AP-IDE supports these editor shortcuts:
 - **Ctrl+F** — Open the current Search and Replace dialog.
 
 These shortcuts use the same save and per-tab history paths as the on-screen menu. Save still follows Android document-picker permissions and may ask for a destination when no writable save target has been selected.
+
+
+Additional hardware-keyboard shortcuts:
+
+- **Ctrl+G** — Go to line, with bounds checking against the current file.
+- **Ctrl+/** — Comment or uncomment the current line(s) using the existing editor command.

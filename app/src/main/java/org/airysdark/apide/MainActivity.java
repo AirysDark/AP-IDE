@@ -328,6 +328,12 @@ public final class MainActivity extends Activity {
                 case android.view.KeyEvent.KEYCODE_F:
                     showSearchReplaceDialog();
                     return true;
+                case android.view.KeyEvent.KEYCODE_G:
+                    showGoToLineDialog();
+                    return true;
+                case android.view.KeyEvent.KEYCODE_SLASH:
+                    toggleLineComment();
+                    return true;
                 default:
                     break;
             }
