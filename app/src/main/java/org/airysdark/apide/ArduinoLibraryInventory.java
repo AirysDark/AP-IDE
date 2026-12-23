@@ -48,6 +48,10 @@ public final class ArduinoLibraryInventory {
     }
 
     public synchronized List<Entry> list() throws IOException {
+        return readEntries(true);
+    }
+
+    private List<Entry> readEntries(boolean requireExistingDirectories) throws IOException {
         Properties properties = readProperties();
         List<Entry> entries = new ArrayList<>();
         String countText = properties.getProperty("count", "0");
@@ -68,11 +72,13 @@ public final class ArduinoLibraryInventory {
             validateIdentity(name, version);
             if (!sha256.matches("(?i)[0-9a-f]{64}")) throw new IOException("Library inventory contains an invalid SHA-256.");
             File resolved = resolveInstalledDirectory(directory);
-            if (!resolved.isDirectory()) throw new IOException("An inventoried library directory is missing: " + name + "@" + version);
-            entries.add(new Entry(name, version, resolved.getAbsolutePath(), sha256.toLowerCase(java.util.Locale.ROOT),
-                    Boolean.parseBoolean(enabledText)));
+            if (requireExistingDirectories && !resolved.isDirectory()) {
+                throw new IOException("An inventoried library directory is missing: " + name + "@" + version);
+            }
+            entries.add(new Entry(name, version, resolved.getAbsolutePath(),
+                    sha256.toLowerCase(java.util.Locale.ROOT), Boolean.parseBoolean(enabledText)));
         }
-        return Collections.unmodifiableList(entries);
+        return entries;
     }
 
     /** Register a library only after its archive and extracted layout have been validated by callers. */
@@ -120,7 +126,7 @@ public final class ArduinoLibraryInventory {
 
     /** Removes only the inventory record; filesystem deletion is intentionally a separate operation. */
     public synchronized void forget(String name, String version) throws IOException {
-        List<Entry> entries = new ArrayList<>(list());
+        List<Entry> entries = new ArrayList<>(readEntries(false));
         boolean removed = entries.removeIf(entry -> entry.name.equals(name) && entry.version.equals(version));
         if (!removed) throw new IOException("Library version is not present in the inventory.");
         write(entries);
