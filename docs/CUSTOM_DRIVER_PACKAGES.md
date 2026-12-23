@@ -48,7 +48,7 @@ The example URL, checksum, size, and versions are placeholders and are not insta
 
 ## Validation and installation requirements
 
-The initial `CustomBoardPackageManifest` parser validates schema version, required metadata, package type, semantic version shape, target and feature identifiers, artifact kinds, HTTPS URLs, SHA-256 format, duplicate artifact IDs, and per-artifact/combined size limits. It does not fetch URLs or verify that a digest matches downloaded bytes; those checks belong in the future download layer.
+The initial `CustomBoardPackageManifest` parser validates schema version, required metadata, package type, semantic version shape, target and feature identifiers, artifact kinds, HTTPS URLs, SHA-256 format, duplicate artifact IDs, and per-artifact/combined size limits. JUnit tests cover valid manifests, unknown schemas, non-HTTPS URLs, URL credentials, malformed hashes, artifact size boundaries, duplicate artifact IDs, malformed JSON, and oversized manifests. These tests are committed but have not yet been confirmed by a CI run. The parser does not fetch URLs or verify that a digest matches downloaded bytes; those checks belong in the future download layer.
 
 1. Parse the manifest as untrusted input and reject unknown schema versions, missing required fields, malformed identifiers, invalid URLs, negative or excessive artifact sizes, and malformed SHA-256 values.
 2. Enforce HTTPS for remote artifacts unless the user explicitly imports a local file through Android's document picker.
