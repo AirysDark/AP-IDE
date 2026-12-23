@@ -53,7 +53,7 @@ public class ArduinoArtifactDownloaderTest {
     }
 
     @Test public void rejectsDigestMismatchAndRemovesPartialFile() throws Exception {
-        byte[] actual = "altered archive".getBytes(StandardCharsets.UTF_8);
+        byte[] actual = "altered archives".getBytes(StandardCharsets.UTF_8);
         byte[] expected = "expected archive".getBytes(StandardCharsets.UTF_8);
         File root = Files.createTempDirectory("apide-artifact-mismatch").toFile();
         ArduinoArtifactMetadata metadata = metadata(expected, expected.length);
