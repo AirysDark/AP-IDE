@@ -51,7 +51,7 @@ public final class ArduinoCoreInventory {
         identity(id,version,architecture);
         if(boards==null || boards.size()>500) throw new IOException("Invalid board list.");
         List<String> clean=new ArrayList<>();
-        for(String b:boards) { if(b==null||!b.matches("[A-Za-z0-9._:-]{1,160}")) throw new IOException("Invalid board ID."); if(!clean.contains(b))clean.add(b); }
+        for(String b:boards) { if(b==null||!b.matches("[A-Za-z0-9._:-]{1,160}")) throw new IOException("Invalid board ID."); if(clean.contains(b)) throw new IOException("Duplicate board ID."); clean.add(b); }
         if(sha256==null||!sha256.matches("(?i)[0-9a-f]{64}")) throw new IOException("A valid archive SHA-256 is required.");
         File f=inside(directory==null?null:directory.getPath());
         if(!f.isDirectory()||!new File(f,"platform.txt").isFile()||Files.isSymbolicLink(new File(f,"platform.txt").toPath()))
