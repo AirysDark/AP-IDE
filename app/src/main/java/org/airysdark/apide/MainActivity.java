@@ -1316,21 +1316,22 @@ public final class MainActivity extends Activity {
                 File root = new File(getFilesDir(), "arduino");
                 List<ArduinoLibraryInventory.Entry> installed = ArduinoLibraryInstallPipeline.listInstalled(
                         new File(root, "libraries"), new File(root, "library-inventory.properties"));
-                java.util.Map<String, String> enabledVersions = new java.util.TreeMap<>(String.CASE_INSENSITIVE_ORDER);
-                for (ArduinoLibraryInventory.Entry entry : installed) {
-                    if (entry.enabled) {
-                        String previous = enabledVersions.get(entry.name);
-                        if (previous == null || previous.compareTo(entry.version) < 0) {
-                            enabledVersions.put(entry.name, entry.version);
-                        }
-                    }
-                }
+                int enabledVersionCount = 0;
+                for (ArduinoLibraryInventory.Entry entry : installed) if (entry.enabled) enabledVersionCount++;
                 java.util.List<String> missing = new java.util.ArrayList<>();
                 for (java.util.Map.Entry<String, String> required : settings.getRequiredLibraries().entrySet()) {
-                    String available = enabledVersions.get(required.getKey());
-                    if (!required.getValue().equals(available)) {
+                    boolean exactAvailable = false;
+                    java.util.List<String> otherVersions = new java.util.ArrayList<>();
+                    for (ArduinoLibraryInventory.Entry entry : installed) {
+                        if (entry.enabled && entry.name.equalsIgnoreCase(required.getKey())) {
+                            if (required.getValue().equals(entry.version)) exactAvailable = true;
+                            else otherVersions.add(entry.version);
+                        }
+                    }
+                    if (!exactAvailable) {
                         missing.add(required.getKey() + "@" + required.getValue()
-                                + (available == null ? " — not installed/enabled" : " — available version " + available));
+                                + (otherVersions.isEmpty() ? " — not installed/enabled"
+                                : " — other enabled version(s): " + String.join(", ", otherVersions)));
                     }
                 }
                 StringBuilder text = new StringBuilder();
