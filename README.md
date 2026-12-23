@@ -218,7 +218,8 @@ Every phase is divided into **four parts** so work can be tracked in smaller, re
 - [ ] Download, verify, structurally validate, install, update, and safely remove libraries
 - [x] Resolve dependency trees into dependency-first plans; honor exact declared versions, choose the highest dotted version when unspecified, and reject missing dependencies or unsafe archive metadata
 - [x] Record exact library version requirements in project-local settings
-- [ ] Persist a real installed-library inventory and offline cache status
+- [x] Add a durable, atomic library inventory for validated installed versions, with SHA-256 metadata, enable/disable state, and record-only removal
+- [ ] Connect the inventory to a real library installer and report offline cache status
 
 #### Part 4 — Project configuration and offline readiness
 - [x] Add a project-local settings format for board ID, exact pinned core package/version, and required library versions
