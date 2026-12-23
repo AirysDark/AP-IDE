@@ -4,6 +4,7 @@ import android.content.Context;
 
 import java.io.BufferedInputStream;
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -15,23 +16,36 @@ import java.security.NoSuchAlgorithmException;
 import java.util.Locale;
 
 /**
- * Downloads a single declared package artifact into app-private staging storage.
- * This class never extracts archives, executes downloaded content, or writes outside cacheDir.
+ * Downloads a declared artifact into app-private staging storage and verifies its digest.
+ * Never extracts archives, executes downloaded content, or writes outside the supplied staging root.
  */
 public final class CustomPackageArtifactDownloader {
     private static final int CONNECT_TIMEOUT_MS = 10000;
     private static final int READ_TIMEOUT_MS = 15000;
     private static final int BUFFER_SIZE = 8192;
 
+    interface ConnectionFactory {
+        HttpURLConnection open(URL url) throws IOException;
+    }
+
+    private static final ConnectionFactory DEFAULT_CONNECTION_FACTORY =
+            url -> (HttpURLConnection) url.openConnection();
+
     private CustomPackageArtifactDownloader() { }
 
-    /**
-     * Downloads and verifies an artifact declared by a validated manifest.
-     * A failed transfer or digest mismatch deletes its temporary file.
-     */
     public static File downloadAndVerify(Context context,
             CustomBoardPackageManifest.Artifact artifact) throws IOException {
-        if (context == null || artifact == null) throw new IllegalArgumentException("Context and artifact are required.");
+        if (context == null) throw new IllegalArgumentException("Context is required.");
+        File root = new File(context.getCacheDir(), "ap-ide-package-staging");
+        return downloadAndVerify(root, artifact, DEFAULT_CONNECTION_FACTORY);
+    }
+
+    // Package-private seam permits deterministic tests without real network access.
+    static File downloadAndVerify(File root, CustomBoardPackageManifest.Artifact artifact,
+            ConnectionFactory connectionFactory) throws IOException {
+        if (root == null || artifact == null || connectionFactory == null) {
+            throw new IllegalArgumentException("Staging directory, artifact, and connection factory are required.");
+        }
         if (artifact.sizeBytes <= 0
                 || artifact.sizeBytes > CustomBoardPackageManifest.MAX_ARTIFACT_BYTES) {
             throw new IOException("Artifact size is outside the allowed limit.");
@@ -48,7 +62,6 @@ public final class CustomPackageArtifactDownloader {
             throw new IOException("Artifact URL must be HTTPS and contain no credentials or fragment.");
         }
 
-        File root = new File(context.getCacheDir(), "ap-ide-package-staging");
         if (!root.exists() && !root.mkdirs()) throw new IOException("Cannot create private staging directory.");
         if (!root.isDirectory()) throw new IOException("Staging path is not a directory.");
 
@@ -56,7 +69,6 @@ public final class CustomPackageArtifactDownloader {
         File temporary = new File(root, safeId + ".part");
         File verified = new File(root, safeId + "-" + artifact.sha256.toLowerCase(Locale.ROOT) + ".verified");
         if (verified.exists() && verified.isFile() && verified.length() == artifact.sizeBytes) {
-            // Re-hash cached files before reuse; filenames are not proof of integrity.
             if (artifact.sha256.equalsIgnoreCase(hashFile(verified))) return verified;
             if (!verified.delete()) throw new IOException("Cannot remove invalid cached artifact.");
         }
@@ -64,7 +76,7 @@ public final class CustomPackageArtifactDownloader {
         HttpURLConnection connection = null;
         try {
             URL url = uri.toURL();
-            connection = (HttpURLConnection) url.openConnection();
+            connection = connectionFactory.open(url);
             connection.setInstanceFollowRedirects(false);
             connection.setConnectTimeout(CONNECT_TIMEOUT_MS);
             connection.setReadTimeout(READ_TIMEOUT_MS);
@@ -131,7 +143,7 @@ public final class CustomPackageArtifactDownloader {
         } catch (NoSuchAlgorithmException e) {
             throw new IOException("SHA-256 is unavailable on this Android runtime.", e);
         }
-        try (InputStream input = new BufferedInputStream(new java.io.FileInputStream(file))) {
+        try (InputStream input = new BufferedInputStream(new FileInputStream(file))) {
             byte[] buffer = new byte[BUFFER_SIZE];
             int count;
             while ((count = input.read(buffer)) != -1) digest.update(buffer, 0, count);
