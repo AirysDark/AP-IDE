@@ -1440,38 +1440,6 @@ public final class MainActivity extends Activity {
     }
 
 
-        status.setText("Preparing library install: " + version.name + " " + version.version + "…");
-        Thread worker = new Thread(() -> {
-            String outcome;
-            try {
-                File privateRoot = new File(getFilesDir(), "arduino");
-                File staging = new File(privateRoot, "library-staging");
-                File libraries = new File(privateRoot, "libraries");
-                File inventory = new File(privateRoot, "library-inventory.properties");
-                ArduinoLibraryInstallPipeline.Result installed =
-                        ArduinoLibraryInstallPipeline.install(version, staging, libraries, inventory);
-                outcome = "Installed " + installed.name + " " + installed.version
-                        + "\\nLocation: " + installed.installedDirectory.getAbsolutePath()
-                        + "\\nSHA-256 verified and inventory updated.";
-            } catch (Exception failure) {
-                String reason = failure.getMessage();
-                outcome = "Library installation failed safely.\\n"
-                        + (reason == null || reason.trim().isEmpty()
-                        ? failure.getClass().getSimpleName() : reason);
-            }
-            final String message = outcome;
-            new Handler(Looper.getMainLooper()).post(() -> {
-                status.setText(message.startsWith("Installed ") ? "Library installed." : "Library install failed.");
-                new AlertDialog.Builder(MainActivity.this)
-                        .setTitle(message.startsWith("Installed ") ? "Library installed" : "Library install failed")
-                        .setMessage(message)
-                        .setPositiveButton("OK", (d, w) -> { })
-                        .show();
-            });
-        }, "ap-ide-library-install");
-        worker.setDaemon(true);
-        worker.start();
-    }
 
     private void showPlannedFeature(String title, String message) {
         new AlertDialog.Builder(this)
