@@ -125,18 +125,22 @@ public final class MainActivity extends Activity {
         fileNameView = new TextView(this);
         fileNameView.setTextColor(0xFF80CBC4);
         fileNameView.setTextSize(13);
-        LinearLayout.LayoutParams fileNameParams = new LinearLayout.LayoutParams(-1, -2);
-        fileNameParams.bottomMargin = dp(6);
-        root.addView(fileNameView, fileNameParams);
-
+        LinearLayout fileHeader = new LinearLayout(this);
+        fileHeader.setOrientation(LinearLayout.HORIZONTAL);
+        fileHeader.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams fileNameParams = new LinearLayout.LayoutParams(-2, -2);
+        fileNameParams.rightMargin = dp(8);
+        fileHeader.addView(fileNameView, fileNameParams);
         HorizontalScrollView tabsScroll = new HorizontalScrollView(this);
-        tabsScroll.setHorizontalScrollBarEnabled(true);
+        tabsScroll.setHorizontalScrollBarEnabled(false);
         tabStrip = new LinearLayout(this);
         tabStrip.setOrientation(LinearLayout.HORIZONTAL);
         tabsScroll.addView(tabStrip, new HorizontalScrollView.LayoutParams(-2, -2));
-        LinearLayout.LayoutParams tabsParams = new LinearLayout.LayoutParams(-1, -2);
-        tabsParams.bottomMargin = dp(6);
-        root.addView(tabsScroll, tabsParams);
+        fileHeader.addView(tabsScroll, new LinearLayout.LayoutParams(0, -2, 1));
+        LinearLayout.LayoutParams fileHeaderParams = new LinearLayout.LayoutParams(-1, -2);
+        fileHeaderParams.bottomMargin = dp(6);
+        root.addView(fileHeader, fileHeaderParams);
+
         LinearLayout editorRow = new LinearLayout(this);
         editorRow.setOrientation(LinearLayout.HORIZONTAL);
         editorRow.setBackgroundColor(0xFF1B2630);
