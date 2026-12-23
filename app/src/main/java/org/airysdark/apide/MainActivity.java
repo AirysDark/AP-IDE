@@ -40,6 +40,7 @@ public final class MainActivity extends Activity {
     private TextView fileNameView;
     private TextView lineNumbers;
     private TextView modeView;
+    private RootCommandRunner.Session activeRootCheck;
     private String currentFileName = "Untitled.ino";
     private boolean dirty = false;
     private boolean suppressDirtyTracking = false;
@@ -221,7 +222,13 @@ public final class MainActivity extends Activity {
 
         Button rootTestButton = new Button(this);
         rootTestButton.setText("Test root authorization");
-        rootTestButton.setOnClickListener(v -> testRootAuthorization(rootTestButton));
+        rootTestButton.setOnClickListener(v -> {
+            if (activeRootCheck != null) {
+                activeRootCheck.cancel();
+            } else {
+                testRootAuthorization(rootTestButton);
+            }
+        });
         root.addView(rootTestButton, new LinearLayout.LayoutParams(-1, -2));
 
         Button boardManagerButton = new Button(this);
@@ -614,15 +621,19 @@ public final class MainActivity extends Activity {
             status.setText("Select Root (advanced) mode before testing root authorization.");
             return;
         }
-        testButton.setEnabled(false);
-        status.setText("Requesting root authorization for a fixed identity check...");
+        if (activeRootCheck != null) return;
+        RootCommandRunner.Session session = new RootCommandRunner.Session();
+        activeRootCheck = session;
+        testButton.setText("Cancel root test");
+        status.setText("Requesting root authorization for a fixed identity check. Tap Cancel root test to stop the child process.");
         Thread worker = new Thread(() -> {
-            RootCommandRunner.Result result = RootCommandRunner.checkIdentity();
+            RootCommandRunner.Result result = session.runIdentityCheck();
             new Handler(Looper.getMainLooper()).post(() -> {
-                testButton.setEnabled(true);
+                if (activeRootCheck == session) activeRootCheck = null;
+                testButton.setText("Test root authorization");
                 status.setText(result.success
                         ? "Root authorization confirmed: " + result.output
-                        : "Root authorization test failed: " + result.message);
+                        : "Root authorization test: " + result.message);
                 updateModeLabel();
             });
         }, "AP-IDE-root-check");
