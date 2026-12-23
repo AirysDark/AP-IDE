@@ -15,11 +15,17 @@ public final class ArduinoArtifactBatchStager {
         public final String artifactId;
         public final File file;
         public final long sizeBytes;
+        public final String expectedSha256;
 
         private StagedArtifact(String artifactId, File file, long sizeBytes) {
+            this(artifactId, file, sizeBytes, null);
+        }
+
+        private StagedArtifact(String artifactId, File file, long sizeBytes, String expectedSha256) {
             this.artifactId = artifactId;
             this.file = file;
             this.sizeBytes = sizeBytes;
+            this.expectedSha256 = expectedSha256;
         }
     }
 
@@ -75,7 +81,7 @@ public final class ArduinoArtifactBatchStager {
         try {
             for (Request request : requests) {
                 File file = ArduinoArtifactDownloader.download(stagingDirectory, request.id, request.metadata);
-                staged.add(new StagedArtifact(request.id, file, request.metadata.sizeBytes));
+                staged.add(new StagedArtifact(request.id, file, request.metadata.sizeBytes, request.metadata.sha256));
             }
             journal.advance(CustomPackageInstallJournal.Stage.STAGED);
             return new Result(staged, CustomPackageInstallJournal.Stage.STAGED);
