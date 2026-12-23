@@ -38,7 +38,7 @@ Every phase is divided into **four parts** so work can be tracked in smaller, re
 - [x] Native Android app shell and debug-APK workflow
 - [x] Basic sketch editing
 - [x] Keep the current sketch filename visible in the UI and indicate unsaved edits
-- [ ] Add line numbers and improve editing/navigation
+- [x] Add a line-number gutter synchronized with editor scrolling\n- [ ] Improve editing/navigation
 
 #### Part 2 — File handling and recovery
 - [x] Open and save `.ino` files through Android's document picker
