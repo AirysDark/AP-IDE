@@ -1231,8 +1231,8 @@ public final class MainActivity extends Activity {
                             }
                             new AlertDialog.Builder(MainActivity.this)
                                     .setTitle("Library versions (" + results.size() + " matches)")
-                                    .setItems(labels, (listDialog, which) -> {
-                                        ArduinoLibraryCatalog.LibraryVersion version = results.get(which);
+                                    .setItems(labels, (listDialog, versionIndex) -> {
+                                        ArduinoLibraryCatalog.LibraryVersion version = results.get(versionIndex);
                                         StringBuilder details = new StringBuilder();
                                         details.append(version.name).append(" ").append(version.version);
                                         if (!version.sentence.isEmpty()) details.append("\n\n").append(version.sentence);
