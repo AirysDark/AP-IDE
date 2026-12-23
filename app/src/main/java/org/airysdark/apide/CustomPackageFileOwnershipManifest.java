@@ -102,7 +102,7 @@ public final class CustomPackageFileOwnershipManifest {
 
     private static void validateRelativePath(String path) throws JSONException {
         if (path.isEmpty() || path.length() > 1024 || path.startsWith("/")
-                || path.indexOf('\\\\') >= 0 || path.indexOf(':') >= 0
+                || path.indexOf('\\') >= 0 || path.indexOf(':') >= 0
                 || path.indexOf('\0') >= 0) {
             throw new JSONException("Owned file path is absolute or malformed.");
         }
