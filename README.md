@@ -224,7 +224,8 @@ AP-IDE must remain usable on ordinary, non-rooted Android devices while offering
 - [ ] Evaluate whether root mode can safely support executable/toolchain locations that non-root Android restrictions prevent
 - [ ] Compare app-private storage, shared storage, and root-accessible paths before choosing any installation location
 - [x] Define the custom board-support package categories, manifest fields, validation boundary, and Keyestudio MAX implementation path in [Custom driver packages](docs/CUSTOM_DRIVER_PACKAGES.md)
-- [ ] Implement a manifest parser and validation tests before enabling downloads
+- [x] Implement a strict manifest parser for schema version, package metadata, target features, HTTPS artifact URLs, SHA-256 format, and size limits
+- [ ] Add automated parser validation tests and download-layer checksum verification before enabling installation
 - [ ] Support selecting a driver/package source, reviewing its metadata and target compatibility, and installing, updating, disabling, and removing packages with clear status and error logs
 - [ ] Prefer app-private or user-selected storage and normal Android APIs; use root only for a specific operation that demonstrably requires elevated access
 - [ ] Before any root-assisted installation, verify package integrity (such as a published checksum), show the exact files and destination, and require explicit confirmation
