@@ -34,6 +34,7 @@ public final class MainActivity extends Activity {
     private String currentFileName = "Untitled.ino";
     private boolean dirty = false;
     private boolean suppressDirtyTracking = false;
+    private boolean applyingAutoIndent = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -121,7 +122,32 @@ public final class MainActivity extends Activity {
                     updateFileName();
                 }
             }
-            @Override public void afterTextChanged(Editable s) { }
+            @Override public void afterTextChanged(Editable s) {
+                if (applyingAutoIndent || suppressDirtyTracking) return;
+                int cursor = sketchEditor.getSelectionStart();
+                if (cursor <= 0 || cursor != sketchEditor.getSelectionEnd()
+                        || s.charAt(cursor - 1) != '\n') return;
+                int previousLineEnd = cursor - 1;
+                int previousLineStart = previousLineEnd - 1;
+                while (previousLineStart >= 0 && s.charAt(previousLineStart) != '\n') {
+                    previousLineStart--;
+                }
+                previousLineStart++;
+                int indentEnd = previousLineStart;
+                while (indentEnd < previousLineEnd
+                        && (s.charAt(indentEnd) == ' ' || s.charAt(indentEnd) == '\t')) {
+                    indentEnd++;
+                }
+                String indent = s.subSequence(previousLineStart, indentEnd).toString();
+                String previousLine = s.subSequence(indentEnd, previousLineEnd).toString().trim();
+                if (previousLine.endsWith("{")) indent += "    ";
+                if (!indent.isEmpty()) {
+                    applyingAutoIndent = true;
+                    s.insert(cursor, indent);
+                    sketchEditor.setSelection(cursor + indent.length());
+                    applyingAutoIndent = false;
+                }
+            }
         });
         sketchEditor.setOnScrollChangeListener((view, scrollX, scrollY, oldScrollX, oldScrollY) -> {
             if (lineNumbers != null) lineNumbers.scrollTo(0, scrollY);
