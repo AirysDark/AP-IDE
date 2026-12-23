@@ -71,21 +71,44 @@ public final class ArduinoLibraryDependencyResolver {
         return best;
     }
 
+    /** Numeric dotted versions are compared by component; prereleases sort before releases. */
     static int compareVersions(String left, String right) {
-        String[] a = left.split("[.-]");
-        String[] b = right.split("[.-]");
+        String aValue = left.split("\\+", 2)[0];
+        String bValue = right.split("\\+", 2)[0];
+        String[] aParts = aValue.split("-", 2);
+        String[] bParts = bValue.split("-", 2);
+        String[] a = aParts[0].split("\\.");
+        String[] b = bParts[0].split("\\.");
         for (int i = 0; i < Math.max(a.length, b.length); i++) {
             String x = i < a.length ? a[i] : "0";
             String y = i < b.length ? b[i] : "0";
-            int result;
-            if (x.matches("\\d+") && y.matches("\\d+")) {
-                try { result = Long.compare(Long.parseLong(x), Long.parseLong(y)); }
-                catch (NumberFormatException tooLarge) {
-                    result = x.length() == y.length() ? x.compareTo(y) : Integer.compare(x.length(), y.length());
-                }
-            } else result = x.compareToIgnoreCase(y);
+            int result = compareVersionPart(x, y);
+            if (result != 0) return result;
+        }
+        boolean aPre = aParts.length > 1 && !aParts[1].isEmpty();
+        boolean bPre = bParts.length > 1 && !bParts[1].isEmpty();
+        if (aPre != bPre) return aPre ? -1 : 1;
+        if (!aPre) return 0;
+        String[] ap = aParts[1].split("[.-]");
+        String[] bp = bParts[1].split("[.-]");
+        for (int i = 0; i < Math.max(ap.length, bp.length); i++) {
+            if (i >= ap.length) return -1;
+            if (i >= bp.length) return 1;
+            int result = compareVersionPart(ap[i], bp[i]);
             if (result != 0) return result;
         }
         return 0;
+    }
+
+    private static int compareVersionPart(String x, String y) {
+        if (x.matches("\\d+") && y.matches("\\d+")) {
+            try { return Long.compare(Long.parseLong(x), Long.parseLong(y)); }
+            catch (NumberFormatException tooLarge) {
+                return x.length() == y.length() ? x.compareTo(y) : Integer.compare(x.length(), y.length());
+            }
+        }
+        if (x.matches("\\d+")) return -1;
+        if (y.matches("\\d+")) return 1;
+        return x.compareToIgnoreCase(y);
     }
 }
