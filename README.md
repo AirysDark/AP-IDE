@@ -80,6 +80,7 @@ The main menu is hierarchical, with categories and nested submenus to keep the e
 │   ├── Explain the function
 │   └── Analyze the output
 ├── Settings
+│   ├── Project Build Settings (app-private per-sketch pins; not compiler-enforced yet)
 │   ├── Board Type
 │   ├── Manage SDKs / Cores
 │   ├── Editor Settings
@@ -183,7 +184,7 @@ Every phase is divided into **four parts** so work can be tracked in smaller, re
 
 ### Phase 3 — Board packages, libraries, and settings
 
-**Implementation status (current):** the package catalogue and strict staged core preparation pipeline exist, but end-to-end core installation/activation is not yet complete. The project-settings foundation now stores an exact board ID, pinned core package/version, and required library versions in a versioned `.ap-ide-project.properties` file. Its offline-readiness check compares those exact requirements against supplied offline inventories; it does not itself discover, download, or install packages.
+**Implementation status (current):** the package catalogue and strict staged core preparation pipeline exist, but end-to-end core installation/activation is not yet complete. The project-settings foundation stores an exact board ID, pinned core package/version, and required library versions in a versioned `.ap-ide-project.properties` file. The editor now exposes **Settings → Project Build Settings**, keyed to the active sketch URI (or the untitled sketch name), and saves the settings atomically in AP-IDE private app storage. Because Android document-picker access often grants a single document rather than a writable project directory, the UI does not claim these settings are beside the sketch or included in exports. The offline-readiness model compares exact requirements against supplied inventories; it does not yet discover, download, or install cores.
 
 #### Part 1 — Board package catalogue
 - [x] Define initial board-package index parsing and display of package/platform metadata
@@ -222,7 +223,7 @@ Every phase is divided into **four parts** so work can be tracked in smaller, re
 - [x] Add dependency-first library installation plans with exact-version reuse, circular-dependency rejection, and reverse-order rollback when a package fails; archive metadata and size limits are checked before each download
 - [ ] Add library version update/switch actions and connect enabled-library state to the future compiler
 - [x] Resolve dependency trees into dependency-first plans; honor exact declared versions, choose the highest dotted version when unspecified, and reject missing dependencies or unsafe archive metadata
-- [x] Record exact library version requirements in project-local settings
+- [x] Record exact library version requirements in the project-settings model and app-private per-sketch settings
 - [x] Add a durable, atomic library inventory for validated installed versions, with SHA-256 metadata, enable/disable state, and record-only removal
 - [x] Connect a reusable installer pipeline to the durable library inventory
 - [ ] Wire installed-library inventory and verified archive cache into the UI and project offline-readiness report
@@ -232,7 +233,8 @@ Every phase is divided into **four parts** so work can be tracked in smaller, re
 - [x] Persist settings atomically in a versioned `.ap-ide-project.properties` file beside the project
 - [x] Validate incomplete core pins and malformed/unsupported settings files
 - [x] Add a testable offline-readiness comparison for exact core and library versions against supplied offline inventories
-- [ ] Integrate project settings into the editor's open/save project workflow
+- [x] Add an editor dialog for board ID, exact core package/version pins, and `Library Name=version` requirements, stored in app-private settings keyed to the active sketch identity
+- [ ] Persist settings beside the sketch or in an exported project folder through a SAF directory workflow
 - [ ] Show storage use, download sizes, and actual offline availability for each core version
 - [ ] Keep projects buildable with their selected core version after newer versions are installed
 - [ ] Test repeatable builds with explicitly selected core and library versions
