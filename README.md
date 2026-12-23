@@ -30,74 +30,151 @@ Output: `app/build/outputs/apk/debug/app-debug.apk`.
 
 ## Development roadmap
 
-The roadmap is ordered by dependencies: first make the editor dependable, then add a real compiler, and only then build board upload and hardware workflows. Checklist items are goals, not claims that the feature already exists.
+Every phase is divided into **four parts** so work can be tracked in smaller, reviewable milestones. Complete the parts in order unless a dependency requires otherwise. Checkboxes describe implementation status, not aspirations; do not mark a feature complete until it is implemented and verified.
 
 ### Phase 1 — Reliable editor and project files
 
+#### Part 1 — Editor foundation
 - [x] Native Android app shell and debug-APK workflow
 - [x] Basic sketch editing
-- [x] Open and save `.ino` files through Android's document picker
-- [x] Basic source sanity checks
 - [x] Keep the current sketch filename visible in the UI and indicate unsaved edits
-- [ ] Add line numbers, auto-indentation, matching-brace support, and improved editing/navigation
-- [ ] Add C/C++ syntax highlighting and readable compiler-output presentation
-- [ ] Support organising sketches as named projects and handling Arduino's sketch-folder/file naming convention
-- [x] Warn before discarding edits when opening another sketch or exiting\n- [x] Preserve editor text, filename, and dirty state during activity recreation\n- [ ] Add process-death recovery and tests for file open/save, unusual filenames, and malformed source
-- [ ] Add tests for file open/save, empty files, unusual filenames, and malformed source
+- [ ] Add line numbers and improve editing/navigation
+
+#### Part 2 — File handling and recovery
+- [x] Open and save `.ino` files through Android's document picker
+- [x] Warn before discarding edits when opening another sketch or exiting
+- [x] Preserve editor text, filename, and dirty state during activity recreation
+- [ ] Add process-death recovery and robust handling of file errors
+
+#### Part 3 — Code editing experience
+- [ ] Add auto-indentation and matching-brace support
+- [ ] Add C/C++ syntax highlighting
+- [ ] Present diagnostics and compiler output in a readable format
+
+#### Part 4 — Projects and verification
+- [x] Basic source sanity checks (not a compiler)
+- [ ] Organise sketches as named projects and follow Arduino sketch-folder/file naming conventions
+- [ ] Add tests for open/save, empty files, unusual filenames, malformed source, and recovery
 
 **Exit criteria:** users can create, reopen, edit, and save sketches reliably without losing unsaved work.
 
 ### Phase 2 — Build pipeline and AVR support
 
-- [ ] Define a board and build configuration model (board target, FQBN, core, compiler flags, libraries)
-- [ ] Select and document an Android-compatible AVR toolchain and its redistribution/licensing requirements
-- [ ] Integrate the AVR compiler and required Arduino core for a first supported AVR target
-- [ ] Capture compiler stdout/stderr, exit code, and actionable error locations
-- [ ] Add a build screen showing progress, success/failure, and generated firmware artifacts
-- [ ] Cache installed toolchain/core packages and report storage requirements
-- [ ] Add reproducible build tests using known-good and intentionally broken example sketches
+#### Part 1 — Build configuration
+- [ ] Define board/build configuration (target, FQBN, core, compiler flags, libraries)
+- [ ] Define build-job states, cancellation, and artifact locations
+- [ ] Specify a stable toolchain/core versioning model
 
-**Exit criteria:** AP-IDE can compile a known-good sketch for a declared AVR board target and clearly report a real compiler failure. A source sanity check must never be presented as a successful compilation.
+#### Part 2 — Toolchain selection and integration
+- [ ] Select an Android-compatible AVR toolchain
+- [ ] Review redistribution, licensing, ABI, and device compatibility
+- [ ] Integrate the compiler and required Arduino core for one initial AVR target
+
+#### Part 3 — Build user interface and diagnostics
+- [ ] Capture compiler stdout/stderr, exit code, and actionable error locations
+- [ ] Add a build screen with progress, success/failure, and firmware artifacts
+- [ ] Report missing tools, libraries, storage, and configuration problems clearly
+
+#### Part 4 — Caching and validation
+- [ ] Cache installed toolchain/core packages and report storage requirements
+- [ ] Add reproducible builds for known-good and intentionally broken sketches
+- [ ] Verify a real compile from the app on the initial supported target
+
+**Exit criteria:** AP-IDE compiles a known-good sketch for a declared AVR target and reports real compiler failures. Source sanity checks must never be presented as compilation.
 
 ### Phase 3 — Board packages, libraries, and settings
 
-- [ ] Add board/core and library management with versions and install status
-- [ ] Define package indexes, download verification, storage layout, and update/recovery behaviour
-- [ ] Support library dependency resolution and explain missing-library errors
+#### Part 1 — Board package catalogue
+- [ ] Define board-package index handling and package metadata
+- [ ] Show available, installed, and selected board/core versions
+- [ ] Provide a board selection screen with clear supported-target status
+
+#### Part 2 — Install and update management
+- [ ] Download and install board cores/toolchains
+- [ ] Verify downloads and handle interrupted or failed installations
+- [ ] Support version selection and safe update/recovery behaviour
+
+#### Part 3 — Library management
+- [ ] Search, install, update, and remove libraries
+- [ ] Resolve library dependencies and report missing-library errors
+- [ ] Track library versions and project requirements
+
+#### Part 4 — Project configuration and offline readiness
 - [ ] Add project-specific board and build settings
-- [ ] Provide clear storage, download-size, and offline-availability information
+- [ ] Show storage use, download sizes, and offline availability
+- [ ] Test repeatable builds with explicitly selected core and library versions
 
 **Exit criteria:** users can configure a supported board and required libraries repeatably, without hidden or ambiguous build settings.
 
 ### Phase 4 — USB OTG upload and serial monitor
 
-- [ ] Inspect Android USB host/OTG APIs and test device compatibility
-- [ ] Implement USB device discovery, permission requests, disconnect handling, and clear diagnostics
-- [ ] Implement upload for the first supported AVR board using the correct bootloader/protocol and uploader
-- [ ] Add serial monitor with configurable baud rate, connection status, and safe lifecycle handling
-- [ ] Test cable/adapter differences, permission denial, reconnects, failed uploads, and board reset timing
+#### Part 1 — USB discovery and permissions
+- [ ] Inspect Android USB host/OTG APIs and device compatibility
+- [ ] Discover connected USB devices and request permissions
+- [ ] Handle permission denial, disconnects, and reconnects with clear diagnostics
+
+#### Part 2 — First AVR upload path
+- [ ] Identify the initial board's bootloader/protocol and uploader requirements
+- [ ] Implement upload for the first supported AVR board
+- [ ] Report upload progress, errors, and completion separately from compilation
+
+#### Part 3 — Serial monitor
+- [ ] Add serial monitor with configurable baud rate
+- [ ] Implement connection status, receive display, and transmit controls
+- [ ] Handle screen lifecycle, disconnection, and resource cleanup safely
+
+#### Part 4 — Hardware validation
+- [ ] Test cable/adapter differences, reconnects, failed uploads, and board reset timing
 - [ ] Document tested phones, boards, cables, and known limitations
+- [ ] Verify the full compile-upload-serial workflow on real hardware
 
 **Exit criteria:** a supported physical board can be detected, receive a successfully compiled sketch, and exchange serial data over a verified USB OTG setup.
 
 ### Phase 5 — ESP32 support
 
-- [ ] Evaluate a compatible ESP32 compiler/toolchain strategy for Android, including binary size, RAM, storage, and execution constraints
-- [ ] Integrate the ESP32 board core and required compiler components with explicit versioning
-- [ ] Add ESP32 board selection and build configuration
-- [ ] Implement and test the appropriate upload path for supported ESP32 USB/serial hardware
-- [ ] Verify compatibility with ESP32-WROOM and ESP32-S3 targets on real hardware
-- [ ] Document targets that need a USB-to-UART bridge or a particular boot/reset arrangement
+#### Part 1 — Feasibility and toolchain design
+- [ ] Evaluate an Android-compatible ESP32 toolchain strategy
+- [ ] Measure binary size, RAM, storage, runtime, and device constraints
+- [ ] Choose and document an initial ESP32 target and pinned toolchain/core versions
 
-**Exit criteria:** at least one explicitly supported ESP32 target can compile and upload a test sketch on a documented Android/device/hardware combination. Support must be verified on hardware rather than inferred from successful compilation alone.
+#### Part 2 — ESP32 compiler and core
+- [ ] Integrate the selected ESP32 compiler components
+- [ ] Install/manage the matching ESP32 board core and dependencies
+- [ ] Add ESP32 board selection and build configuration
+
+#### Part 3 — ESP32 upload
+- [ ] Determine the supported USB/serial upload path for the selected target
+- [ ] Implement upload, progress reporting, and actionable errors
+- [ ] Document when USB-to-UART hardware or a particular boot/reset arrangement is required
+
+#### Part 4 — Hardware tests and expansion
+- [ ] Compile and upload a test sketch on real hardware
+- [ ] Verify ESP32-WROOM and ESP32-S3 separately before claiming support
+- [ ] Publish a target/device compatibility matrix and known limitations
+
+**Exit criteria:** at least one explicitly supported ESP32 target compiles and uploads on a documented Android/device/hardware combination. Hardware support must be tested, not inferred from compilation alone.
 
 ### Phase 6 — Release quality
 
-- [ ] Add automated unit/instrumentation tests and keep the GitHub Actions build green
-- [ ] Add versioned release builds, signing guidance, and release notes
-- [ ] Audit third-party toolchain and library licences before bundling or redistributing them
-- [ ] Improve accessibility, small-screen layouts, error messages, and long-running task cancellation
+#### Part 1 — Automated quality checks
+- [ ] Add unit and instrumentation tests
+- [ ] Keep the GitHub Actions build green and investigate failures
+- [ ] Test editor, file handling, builds, and device disconnect/error paths
+
+#### Part 2 — Release and signing
+- [ ] Add versioned release builds and release notes
+- [ ] Document secure signing-key handling and reproducible release steps
+- [ ] Verify APK installation and upgrade behaviour on supported Android versions
+
+#### Part 3 — Licensing, privacy, and accessibility
+- [ ] Audit third-party toolchain and library licences before redistribution
+- [ ] Document permissions, local file access, and privacy behaviour
+- [ ] Improve accessibility, small-screen layouts, and long-running task cancellation
+
+#### Part 4 — Documentation and release validation
 - [ ] Publish a tested compatibility matrix and known-issues list
+- [ ] Document installation, troubleshooting, and recovery
+- [ ] Run a release checklist against supported boards and Android devices
 
 **Exit criteria:** a reproducible release APK, documented supported configurations, and clear installation, privacy, and troubleshooting guidance.
 
