@@ -689,8 +689,6 @@ public final class MainActivity extends Activity {
             dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v -> {
                 dialog.dismiss();
                 showBoardManagerUrls();
-                // Let the URL editor close before showing the setup screen again.
-                new Handler(Looper.getMainLooper()).postDelayed(this::showFirstRunSetup, 250);
             });
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
                 if (selectedMode[0] == 0) {
