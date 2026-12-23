@@ -307,44 +307,75 @@ public final class MainActivity extends Activity {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
-        if (resultCode != RESULT_OK || data == null || data.getData() == null) return;
+        if (requestCode != REQUEST_OPEN_SKETCH && requestCode != REQUEST_SAVE_SKETCH) return;
+        if (resultCode != RESULT_OK) {
+            status.setText(requestCode == REQUEST_OPEN_SKETCH ? "Open cancelled." : "Save cancelled.");
+            return;
+        }
+        if (data == null || data.getData() == null) {
+            reportFileError(requestCode, "The document picker returned no file.");
+            return;
+        }
+
         Uri uri = data.getData();
         try {
             if (requestCode == REQUEST_OPEN_SKETCH) {
+                // Read the complete document before changing editor state. A read failure
+                // therefore leaves the current sketch and its recovery draft untouched.
                 StringBuilder text = new StringBuilder();
                 try (InputStream in = getContentResolver().openInputStream(uri)) {
                     if (in == null) throw new IllegalStateException("Could not open selected file");
                     try (BufferedReader reader = new BufferedReader(
                             new InputStreamReader(in, StandardCharsets.UTF_8))) {
-                        String line;
-                        while ((line = reader.readLine()) != null) text.append(line).append('\n');
+                        char[] buffer = new char[4096];
+                        int count;
+                        while ((count = reader.read(buffer)) != -1) text.append(buffer, 0, count);
                     }
                 }
+
+                String openedName = displayName(uri);
                 suppressDirtyTracking = true;
-                sketchEditor.setText(text.toString());
-                suppressDirtyTracking = false;
-                currentFileName = displayName(uri);
+                try {
+                    sketchEditor.setText(text.toString());
+                } finally {
+                    suppressDirtyTracking = false;
+                }
+                currentFileName = openedName;
                 dirty = false;
                 clearRecoveryDraft();
                 updateFileName();
                 updateLineNumbers();
                 status.setText("Opened " + currentFileName);
-            } else if (requestCode == REQUEST_SAVE_SKETCH) {
+            } else {
+                String savedName = displayName(uri);
                 try (OutputStream out = getContentResolver().openOutputStream(uri, "wt")) {
                     if (out == null) throw new IllegalStateException("Could not open destination");
                     out.write(sketchEditor.getText().toString().getBytes(StandardCharsets.UTF_8));
                     out.flush();
                 }
-                currentFileName = displayName(uri);
+                currentFileName = savedName;
                 dirty = false;
                 clearRecoveryDraft();
                 updateFileName();
                 status.setText("Saved " + currentFileName);
             }
         } catch (Exception e) {
-            suppressDirtyTracking = false;
-            status.setText("File error: " + e.getMessage());
+            reportFileError(requestCode, e.getMessage());
         }
+    }
+
+    /** Keep the editor state recoverable and show a useful error even when the provider
+     * supplies an exception without a message. */
+    private void reportFileError(int requestCode, String detail) {
+        suppressDirtyTracking = false;
+        if (detail == null || detail.trim().isEmpty()) {
+            detail = "The storage provider did not give more details.";
+        }
+        updateFileName();
+        persistRecoveryDraft();
+        String action = requestCode == REQUEST_OPEN_SKETCH ? "open" : "save";
+        status.setText("Could not " + action + " file: " + detail
+                + (dirty ? " Unsaved changes are still in the editor." : ""));
     }
 
     /** Persist the working draft so an OS-killed process can recover unsaved edits. */
