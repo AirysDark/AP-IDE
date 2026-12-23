@@ -84,8 +84,7 @@ public final class MainActivity extends Activity {
 
         Button daveButton = createToolbarButton("Dave", "Open Dave assistant");
         daveButton.setTextSize(12);
-        daveButton.setOnClickListener(v -> showPlannedFeature("Dave assistant",
-                "The Dave button is now in the top toolbar. Dave's assistant actions are not connected yet."));
+        daveButton.setOnClickListener(v -> showDaveAssistant());
         topBar.addView(daveButton, new LinearLayout.LayoutParams(dp(52), dp(40)));
 
         Button compileButton = createToolbarButton("✓", "Compile sketch");
@@ -693,6 +692,52 @@ public final class MainActivity extends Activity {
         params.leftMargin = dp(2);
         params.rightMargin = dp(2);
         return params;
+    }
+
+    /** Lightweight offline editor helpers. These checks do not compile or execute sketch code. */
+    private void showDaveAssistant() {
+        String[] actions = {"Check sketch structure", "Explain sketch structure", "Find TODO / FIXME notes"};
+        new AlertDialog.Builder(this)
+                .setTitle("Dave · Sketch assistant")
+                .setItems(actions, (dialog, which) -> {
+                    String source = sketchEditor.getText().toString();
+                    if (which == 0) {
+                        checkSketch();
+                        showPlannedFeature("Dave · Basic check", status.getText().toString()
+                                + "\\n\\nThis is a lightweight source check, not an Arduino compilation.");
+                    } else if (which == 1) {
+                        String explanation = "Sketch: " + currentFileName
+                                + "\\nLines: " + source.split("\\n", -1).length
+                                + "\\nCharacters: " + source.length()
+                                + "\\n\\nsetup(): " + (source.contains("void setup(")
+                                    ? "present; normally runs once after startup." : "not found.")
+                                + "\\nloop(): " + (source.contains("void loop(")
+                                    ? "present; normally repeats while the board runs." : "not found.")
+                                + "\\n\\nDave currently provides offline structural guidance only. It does not understand library dependencies or compile this sketch.";
+                        showPlannedFeature("Dave · Sketch overview", explanation);
+                    } else {
+                        java.util.regex.Matcher matcher = java.util.regex.Pattern
+                                .compile("(?i)\\\\b(TODO|FIXME)\\\\b[^\\\\r\\\\n]*")
+                                .matcher(source);
+                        StringBuilder matches = new StringBuilder();
+                        int count = 0;
+                        while (matcher.find() && count < 50) {
+                            int line = 1;
+                            for (int i = 0; i < matcher.start(); i++) {
+                                if (source.charAt(i) == '\\n') line++;
+                            }
+                            matches.append("Line ").append(line).append(": ")
+                                    .append(matcher.group()).append("\\n");
+                            count++;
+                        }
+                        showPlannedFeature("Dave · TODO / FIXME",
+                                count == 0 ? "No TODO or FIXME notes found."
+                                        : matches.toString().trim()
+                                            + (count == 50 ? "\\n\\nShowing the first 50 matches." : ""));
+                    }
+                })
+                .setNegativeButton("Close", (dialog, which) -> { })
+                .show();
     }
 
     private void onCompileButton() {
