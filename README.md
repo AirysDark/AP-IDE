@@ -184,7 +184,7 @@ Every phase is divided into **four parts** so work can be tracked in smaller, re
 
 ### Phase 3 — Board packages, libraries, and settings
 
-**Implementation status (current):** the package catalogue and strict staged core preparation pipeline exist, but end-to-end core installation/activation is not yet complete. The project-settings foundation stores an exact board ID, pinned core package/version, and required library versions in a versioned `.ap-ide-project.properties` file. The editor now exposes **Settings → Project Build Settings**, keyed to the active sketch URI (or the untitled sketch name), and saves the settings atomically in AP-IDE private app storage. Because Android document-picker access often grants a single document rather than a writable project directory, the UI does not claim these settings are beside the sketch or included in exports. The offline-readiness model compares exact requirements against supplied inventories; it does not yet discover, download, or install cores.
+**Implementation status (current):** the package catalogue and strict staged core preparation pipeline exist, but end-to-end core installation/activation is not yet complete. The project-settings foundation stores an exact board ID, pinned core package/version, and required library versions in a versioned `.ap-ide-project.properties` file. The editor now exposes **Settings → Project Build Settings**, keyed to the active sketch URI (or the untitled sketch name), and saves the settings atomically in AP-IDE private app storage. Because Android document-picker access often grants a single document rather than a writable project directory, the UI does not claim these settings are beside the sketch or included in exports. The new **Settings → Check Offline Readiness** report compares exact library requirements with the durable enabled-library inventory. It explicitly reports core availability as unknown because installed-core inventory is not implemented. This report is not proof that a sketch can compile offline; verified archive-cache and compiler/toolchain checks are still missing.
 
 #### Part 1 — Board package catalogue
 - [x] Define initial board-package index parsing and display of package/platform metadata
@@ -226,7 +226,8 @@ Every phase is divided into **four parts** so work can be tracked in smaller, re
 - [x] Record exact library version requirements in the project-settings model and app-private per-sketch settings
 - [x] Add a durable, atomic library inventory for validated installed versions, with SHA-256 metadata, enable/disable state, and record-only removal
 - [x] Connect a reusable installer pipeline to the durable library inventory
-- [ ] Wire installed-library inventory and verified archive cache into the UI and project offline-readiness report
+- [x] Connect the durable enabled-library inventory to a per-sketch offline-readiness report for exact library-version matching
+- [ ] Add verified archive-cache accounting and installed-core inventory to the offline-readiness report
 
 #### Part 4 — Project configuration and offline readiness
 - [x] Add a project-local settings format for board ID, exact pinned core package/version, and required library versions
@@ -235,7 +236,8 @@ Every phase is divided into **four parts** so work can be tracked in smaller, re
 - [x] Add a testable offline-readiness comparison for exact core and library versions against supplied offline inventories
 - [x] Add an editor dialog for board ID, exact core package/version pins, and `Library Name=version` requirements, stored in app-private settings keyed to the active sketch identity
 - [ ] Persist settings beside the sketch or in an exported project folder through a SAF directory workflow
-- [ ] Show storage use, download sizes, and actual offline availability for each core version
+- [x] Show exact library requirement matches/mismatches from the durable inventory in the offline-readiness report
+- [ ] Show storage use, download sizes, verified archive-cache availability, and installed-core availability for each core version
 - [ ] Keep projects buildable with their selected core version after newer versions are installed
 - [ ] Test repeatable builds with explicitly selected core and library versions
 
