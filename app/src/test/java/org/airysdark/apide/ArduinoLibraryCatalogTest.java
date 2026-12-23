@@ -29,7 +29,8 @@ public class ArduinoLibraryCatalogTest {
     @Test public void searchesNameAndSummaryCaseInsensitively() throws Exception {
         List<ArduinoLibraryCatalog.LibraryVersion> versions = ArduinoLibraryCatalog.parse(Arrays.asList(INDEX));
         assertEquals(2, ArduinoLibraryCatalog.findVersions(versions, "EXAMPLE").size());
-        assertEquals(1, ArduinoLibraryCatalog.findVersions(versions, "example library").size() == 2 ? 0 : 1);
+        assertEquals(2, ArduinoLibraryCatalog.findVersions(versions, "example library").size());
+        assertEquals(1, ArduinoLibraryCatalog.findVersions(versions, "an example").size());
         assertTrue(ArduinoLibraryCatalog.findVersions(versions, "missing").isEmpty());
     }
 
