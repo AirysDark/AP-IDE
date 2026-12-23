@@ -1271,7 +1271,16 @@ public final class MainActivity extends Activity {
             if (index < activeTabIndex) activeTabIndex--;
             persistOpenTabs(); renderTabs();
         }
-        clearRecoveryDraft(); updateFileName(); updateLineNumbers(); renderTabs(); persistOpenTabs();
+        // Closing a background tab must not erase the active editor's crash-recovery draft.
+        // If the active tab was closed, recovery now follows whichever tab became active.
+        if (closingActive) {
+            if (dirty) persistRecoveryDraft();
+            else clearRecoveryDraft();
+        }
+        updateFileName();
+        updateLineNumbers();
+        renderTabs();
+        persistOpenTabs();
         status.setText("Closed tab " + closedName);
     }
     private void renameCurrentFile(String newName) {
