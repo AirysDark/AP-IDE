@@ -204,6 +204,11 @@ public final class MainActivity extends Activity {
         checkButton.setOnClickListener(v -> checkSketch());
         root.addView(checkButton, new LinearLayout.LayoutParams(-1, -2));
 
+        Button boardManagerButton = new Button(this);
+        boardManagerButton.setText("Board Manager URLs");
+        boardManagerButton.setOnClickListener(v -> showBoardManagerUrls());
+        root.addView(boardManagerButton, new LinearLayout.LayoutParams(-1, -2));
+
         status = new TextView(this);
         status.setText(recoveredDraft
                 ? "Recovered an unsaved draft. Save it to keep your changes."
