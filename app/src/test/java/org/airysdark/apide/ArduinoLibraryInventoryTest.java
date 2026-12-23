@@ -14,7 +14,9 @@ public class ArduinoLibraryInventoryTest {
         File root = new File(base, "libraries");
         File library = new File(root, "Example");
         assertTrue(library.mkdirs());
-        File source = new File(library, "Example.cpp");
+        File src = new File(library, "src");
+        assertTrue(src.mkdirs());
+        File source = new File(src, "Example.cpp");
         assertTrue(source.createNewFile());
         CustomArduinoLibraryValidator.Report report = CustomArduinoLibraryValidator.validate(library);
         File registry = new File(base, "inventory.properties");
@@ -40,7 +42,9 @@ public class ArduinoLibraryInventoryTest {
         File root = new File(base, "libraries");
         File outside = new File(base, "outside");
         assertTrue(outside.mkdirs());
-        File source = new File(outside, "Example.cpp");
+        File src = new File(outside, "src");
+        assertTrue(src.mkdirs());
+        File source = new File(src, "Example.cpp");
         assertTrue(source.createNewFile());
         CustomArduinoLibraryValidator.Report report = CustomArduinoLibraryValidator.validate(outside);
         ArduinoLibraryInventory inventory = new ArduinoLibraryInventory(root, new File(base, "inventory.properties"));
