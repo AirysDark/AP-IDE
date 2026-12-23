@@ -1,0 +1,77 @@
+# Custom board driver and support-package design
+
+This document defines the first safe package-management boundary for AP-IDE. It is a design contract, not a claim that installation is implemented.
+
+## Package categories
+
+AP-IDE must keep these package types separate:
+
+- **Arduino platform/core** — compiler tools, platform recipes, board definitions, and upload tools from an Arduino Boards Manager index.
+- **Arduino library** — source/header files and metadata made available to sketches during compilation.
+- **AP-IDE board support package** — AP-IDE metadata and optional compatible library bundles for a board such as the Keyestudio MAX, including display, touch, or storage support.
+- **Android device/kernel driver** — a system-level driver or kernel module. This is not an Arduino library or board package and must never be installed by the ordinary board-package installer.
+
+A Keyestudio MAX support entry should identify the exact board and any display controller, touch controller, storage interface, and USB/serial interface that the package supports. A package must not claim to add kernel support that the Android device's kernel and vendor image do not already provide.
+
+## Proposed manifest
+
+A future package source should publish a JSON manifest similar to this example:
+
+```json
+{
+  "schemaVersion": 1,
+  "packageId": "org.airysdark.apide.keyestudio-max-support",
+  "displayName": "Keyestudio MAX board support",
+  "version": "0.1.0",
+  "packageType": "ap-ide-board-support",
+  "targets": [
+    {
+      "boardId": "keyestudio-max",
+      "features": ["display", "touch", "sd-storage"]
+    }
+  ],
+  "artifacts": [
+    {
+      "id": "max-display-library",
+      "kind": "arduino-library-archive",
+      "url": "https://example.invalid/max-display-library.zip",
+      "sha256": "REPLACE_WITH_64_HEX_CHARACTER_SHA256",
+      "sizeBytes": 0
+    }
+  ],
+  "minimumApIdeVersion": "0.1.0",
+  "license": "SEE_ARTIFACT_LICENSE"
+}
+```
+
+The example URL, checksum, size, and versions are placeholders and are not installable. Production manifests must use a real maintained source and a real SHA-256 digest.
+
+## Validation and installation requirements
+
+1. Parse the manifest as untrusted input and reject unknown schema versions, missing required fields, malformed identifiers, invalid URLs, negative or excessive artifact sizes, and malformed SHA-256 values.
+2. Enforce HTTPS for remote artifacts unless the user explicitly imports a local file through Android's document picker.
+3. Download to app-private staging storage with connection/read timeouts and a strict byte limit; never extract directly into a destination.
+4. Verify the complete artifact size and SHA-256 digest before extraction or activation. A digest proves consistency with the manifest, not publisher identity; signed metadata or a trusted repository is a later hardening requirement.
+5. Reject archive path traversal, absolute paths, symlinks, duplicate/conflicting paths, and excessive file counts or expanded size.
+6. Show the package name, version, target board, requested file destinations, source, and licence before installation. Require explicit user confirmation.
+7. Install board-support libraries in an app-managed package directory. Keep a manifest of installed files so update, disable, and removal can be performed without deleting user sketches or unrelated files.
+8. Use atomic staging and activation so interrupted installs do not leave a half-installed package active. Preserve the previous version until the new version passes validation.
+9. Root mode must not be a shortcut around validation. No package-provided script or manifest field may become a shell command. Any future root-only operation needs a separate, fixed, reviewed operation with a preview and confirmation.
+10. Do not install Android kernel modules, write to system partitions, or change device permissions as part of an Arduino board-support package. Treat such a requirement as a separate, device-specific project.
+
+## Keyestudio MAX implementation path
+
+1. Identify the exact MAX board revision and the installed display/touch/storage controllers.
+2. Determine whether each requirement is an Arduino library, an Arduino platform/core, an Android USB permission/driver issue, or an actual kernel-driver requirement.
+3. Prefer published Arduino libraries and existing board definitions where suitable; record exact versions and licences.
+4. Add the package manifest parser and validation tests before enabling downloads.
+5. Implement staged download, checksum verification, safe archive inspection, and app-private installation.
+6. Add UI for source selection, compatibility details, install/update/remove, and error logs.
+7. Test malformed manifests, bad hashes, oversized archives, path traversal, interrupted downloads, rollback, and removal on a physical device.
+
+## Non-goals for the first milestone
+
+- Arbitrary root shell commands.
+- Silent installation or elevation.
+- Installing kernel modules or modifying Android system partitions.
+- Claiming that a display library alone makes an unsupported Android USB or kernel interface work.
