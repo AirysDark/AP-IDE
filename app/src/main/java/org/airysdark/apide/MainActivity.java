@@ -134,7 +134,7 @@ public final class MainActivity extends Activity {
         setContentView(root);
     }
 
-    @Override\n    protected void onSaveInstanceState(Bundle outState) {\n        outState.putString("source", sketchEditor.getText().toString());\n        outState.putString("fileName", currentFileName);\n        outState.putBoolean("dirty", dirty);\n        super.onSaveInstanceState(outState);\n    }\n\n    private void confirmDiscardIfNeeded(Runnable action) {\n        if (!dirty) { action.run(); return; }\n        new AlertDialog.Builder(this)\n                .setTitle("Unsaved changes")\n                .setMessage("This sketch has unsaved changes. Continue and discard them?")\n                .setNegativeButton("Cancel", (dialog, which) -> { })\n                .setPositiveButton("Discard", (dialog, which) -> action.run())\n                .show();\n    }\n\n    private void openSketchPicker() {
+    @Override\n    protected void onSaveInstanceState(Bundle outState) {\n        outState.putString("source", sketchEditor.getText().toString());\n        outState.putString("fileName", currentFileName);\n        outState.putBoolean("dirty", dirty);\n        super.onSaveInstanceState(outState);\n    }\n\n    @Override\n    public void onBackPressed() {\n        confirmDiscardIfNeeded(this::finish);\n    }\n\n    private void confirmDiscardIfNeeded(Runnable action) {\n        if (!dirty) { action.run(); return; }\n        new AlertDialog.Builder(this)\n                .setTitle("Unsaved changes")\n                .setMessage("This sketch has unsaved changes. Continue and discard them?")\n                .setNegativeButton("Cancel", (dialog, which) -> { })\n                .setPositiveButton("Discard", (dialog, which) -> action.run())\n                .show();\n    }\n\n    private void openSketchPicker() {
         Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
         intent.addCategory(Intent.CATEGORY_OPENABLE);
         intent.setType("*/*");
@@ -146,7 +146,7 @@ public final class MainActivity extends Activity {
         Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
         intent.addCategory(Intent.CATEGORY_OPENABLE);
         intent.setType("text/plain");
-        intent.putExtra(Intent.EXTRA_TITLE, "sketch.ino");
+        intent.putExtra(Intent.EXTRA_TITLE, currentFileName == null || currentFileName.trim().isEmpty() ? "sketch.ino" : currentFileName);
         startActivityForResult(intent, REQUEST_SAVE_SKETCH);
     }
 
