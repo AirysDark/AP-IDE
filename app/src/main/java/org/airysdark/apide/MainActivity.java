@@ -681,24 +681,8 @@ public final class MainActivity extends Activity {
                                 + "\n\nDave currently provides offline structural guidance only. It does not understand library dependencies or compile this sketch.";
                         showPlannedFeature("Dave · Sketch overview", explanation);
                     } else {
-                        java.util.regex.Matcher matcher = java.util.regex.Pattern
-                                .compile("(?i)\\b(TODO|FIXME)\\b[^\\r\\n]*")
-                                .matcher(source);
-                        StringBuilder matches = new StringBuilder();
-                        int count = 0;
-                        while (matcher.find() && count < 50) {
-                            int line = 1;
-                            for (int i = 0; i < matcher.start(); i++) {
-                                if (source.charAt(i) == '\n') line++;
-                            }
-                            matches.append("Line ").append(line).append(": ")
-                                    .append(matcher.group()).append("\n");
-                            count++;
-                        }
-                        showPlannedFeature("Dave · TODO / FIXME",
-                                count == 0 ? "No TODO or FIXME notes found."
-                                        : matches.toString().trim()
-                                            + (count == 50 ? "\n\nShowing the first 50 matches." : ""));
+                        SketchTodoFinder.Result result = SketchTodoFinder.find(source, 50);
+                        showPlannedFeature("Dave · TODO / FIXME", result.message);
                     }
                 })
                 .setNegativeButton("Close", (dialog, which) -> { })
