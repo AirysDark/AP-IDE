@@ -48,7 +48,7 @@ public final class ArduinoPackageCatalog {
                     String platformName = platform.optString("name", "").trim();
                     String version = platform.optString("version", "").trim();
                     String architecture = platform.optString("architecture", "").trim();
-                    String key = platformName + "\u0000" + version + "\u0000" + architecture;
+                    String key = platformName.length() + ":" + platformName + version.length() + ":" + version\n                            + architecture.length() + ":" + architecture;
                     if (target.platforms.containsKey(key)) {
                         duplicatePlatforms++;
                     } else {
