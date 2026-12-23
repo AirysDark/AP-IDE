@@ -30,7 +30,7 @@ Output: `app/build/outputs/apk/debug/app-debug.apk`.
 
 ## Main-screen navigation and first-run setup
 
-- The top-right overflow menu contains **New sketch** and the editor actions that were previously displayed as buttons below the editor, including Open/Save, Match brace, Check sketch, execution mode, root authorization test, Board Manager URLs, and index refresh.
+- The top-right overflow menu contains **New sketch** and the editor actions that were previously displayed as buttons below the editor, including Open/Save, Match brace, Check sketch, Go to line, execution mode, root authorization test, Board Manager URLs, and index refresh.
 - On first launch, AP-IDE presents a setup screen where users choose **Non-root (recommended)** or **Root (advanced)** before continuing. Root mode requires a separate confirmation and selecting it does not grant root authorization.
 - The first-run screen explains the current Android access model: Internet access is a normal install-time permission; sketch files use Android's document picker; USB/OTG support is not implemented yet; this build does not request camera, microphone, contacts, or location permissions.
 - The first-run screen links directly to the Additional Boards Manager URLs editor. Users can revisit setup from the top-right menu and change execution mode there.
@@ -47,6 +47,7 @@ Every phase is divided into **four parts** so work can be tracked in smaller, re
 - [x] Basic sketch editing
 - [x] Keep the current sketch filename visible in the UI and indicate unsaved edits
 - [x] Add a line-number gutter synchronized with editor scrolling
+- [x] Add go-to-line navigation from the editor menu (one-based line numbers with range validation)
 - [ ] Improve editing/navigation
 
 #### Part 2 — File handling and recovery
