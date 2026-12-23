@@ -82,6 +82,12 @@ public final class MainActivity extends Activity {
         saveButton.setOnClickListener(v -> saveSketch());
         topBar.addView(saveButton, squareButtonParams());
 
+        Button daveButton = createToolbarButton("Dave", "Open Dave assistant");
+        daveButton.setTextSize(12);
+        daveButton.setOnClickListener(v -> showPlannedFeature("Dave assistant",
+                "The Dave button is now in the top toolbar. Dave's assistant actions are not connected yet."));
+        topBar.addView(daveButton, new LinearLayout.LayoutParams(dp(52), dp(40)));
+
         Button compileButton = createToolbarButton("✓", "Compile sketch");
         compileButton.setOnClickListener(v -> onCompileButton());
         topBar.addView(compileButton, squareButtonParams());
