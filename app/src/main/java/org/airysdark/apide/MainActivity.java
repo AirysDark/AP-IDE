@@ -432,8 +432,10 @@ public final class MainActivity extends Activity {
             try {
                 saveDocument(Uri.parse(savedUri));
                 dirty = false;
+                syncActiveTab();
                 clearRecoveryDraft();
                 updateFileName();
+                renderTabs();
                 status.setText("Saved " + currentFileName);
                 return;
             } catch (Exception writeFailure) {
@@ -959,24 +961,7 @@ public final class MainActivity extends Activity {
                     return true;
                 case 110:
                 case 113:
-                    confirmDiscardIfNeeded(() -> {
-                        new AlertDialog.Builder(this)
-                                .setTitle("Remove current sketch?")
-                                .setMessage("This clears the sketch from the editor and recovery draft. It does not delete a file already saved on your device.")
-                                .setNegativeButton("Cancel", (d, w) -> { })
-                                .setPositiveButton("Remove", (d, w) -> {
-                                    clearRecoveryDraft();
-                                    dirty = false;
-                                    currentFileName = "Untitled.ino";
-                                    suppressDirtyTracking = true;
-                                    sketchEditor.setText("");
-                                    suppressDirtyTracking = false;
-                                    updateFileName();
-                                    updateLineNumbers();
-                                    status.setText("Sketch removed from the editor; saved files were not deleted.");
-                                })
-                                .show();
-                    });
+                    confirmDiscardIfNeeded(this::confirmDeleteCurrentFile);
                     return true;
                 case 112:
                     promptRenameSketch();
@@ -1126,12 +1111,12 @@ public final class MainActivity extends Activity {
                 .setView(nameInput)
                 .setNegativeButton("Cancel", (d, w) -> { })
                 .setPositiveButton("Rename", (d, w) -> {
-                    String name = nameInput.getText().toString().trim()
-                            .replaceAll("[^A-Za-z0-9_-]", "_");
-                    if (name.isEmpty()) name = "sketch";
-                    currentFileName = name + ".ino";
-                    updateFileName();
-                    status.setText("Suggested filename changed to " + currentFileName + ". Save As to create a file with this name.");
+                    String name = nameInput.getText().toString().trim();
+                    if (!name.matches("[A-Za-z0-9_-][A-Za-z0-9_.-]*\\.(?i:ino|h|hpp|c|cc|cpp|cxx)") || name.contains("..")) {
+                        status.setText("Enter a valid filename, including its extension.");
+                        return;
+                    }
+                    renameCurrentFile(name);
                 })
                 .show();
     }
