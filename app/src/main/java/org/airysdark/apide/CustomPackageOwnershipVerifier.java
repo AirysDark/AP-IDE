@@ -43,14 +43,8 @@ public final class CustomPackageOwnershipVerifier {
         }
 
         for (CustomPackageFileOwnershipManifest.OwnedFile owned : manifest.files) {
-            File candidate;
-            try {
-                candidate = manifest.resolveOwnedFile(root, owned);
-            } catch (IOException | IllegalArgumentException unsafe) {
-                issues.add(owned.relativePath + ": unsafe path resolution.");
-                continue;
-            }
-
+            // Inspect each path component before canonical resolution, because canonical
+            // resolution can follow a symlink and obscure the original unsafe path.
             File cursor = root;
             boolean symlink = false;
             String[] segments = owned.relativePath.split("/");
@@ -63,6 +57,14 @@ public final class CustomPackageOwnershipVerifier {
             }
             if (symlink) {
                 issues.add(owned.relativePath + ": symbolic links are not allowed.");
+                continue;
+            }
+
+            File candidate;
+            try {
+                candidate = manifest.resolveOwnedFile(root, owned);
+            } catch (IOException | IllegalArgumentException unsafe) {
+                issues.add(owned.relativePath + ": unsafe path resolution.");
                 continue;
             }
             if (!candidate.isFile()) {
