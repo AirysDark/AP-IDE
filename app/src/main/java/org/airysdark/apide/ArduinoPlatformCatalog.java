@@ -25,10 +25,11 @@ public final class ArduinoPlatformCatalog {
         public final String checksum;
         public final long sizeBytes;
         public final List<String> boards;
+        public final List<ToolDependency> toolDependencies;
 
         private PlatformVersion(String packageName, String packageId, String maintainer,
                 String name, String version, String architecture, String url, String checksum,
-                long sizeBytes, List<String> boards) {
+                long sizeBytes, List<String> boards, List<ToolDependency> toolDependencies) {
             this.packageName = packageName;
             this.packageId = packageId;
             this.maintainer = maintainer;
@@ -39,6 +40,7 @@ public final class ArduinoPlatformCatalog {
             this.checksum = checksum;
             this.sizeBytes = sizeBytes;
             this.boards = Collections.unmodifiableList(new ArrayList<>(boards));
+            this.toolDependencies = Collections.unmodifiableList(new ArrayList<>(toolDependencies));
         }
 
         public String selectionKey() {
@@ -92,8 +94,24 @@ public final class ArduinoPlatformCatalog {
                             if (!boardName.isEmpty() && !boards.contains(boardName)) boards.add(boardName);
                         }
                     }
+                    List<ToolDependency> dependencies = new ArrayList<>();
+                    JSONArray dependencyArray = platform.optJSONArray("toolsDependencies");
+                    if (dependencyArray != null) {
+                        for (int k = 0; k < dependencyArray.length() && dependencies.size() < 128; k++) {
+                            JSONObject dependency = dependencyArray.optJSONObject(k);
+                            if (dependency == null) continue;
+                            String dependencyPackage = clean(dependency.optString("packager", ""));
+                            String dependencyName = clean(dependency.optString("name", ""));
+                            String dependencyVersion = clean(dependency.optString("version", ""));
+                            if (!dependencyPackage.isEmpty() && !dependencyName.isEmpty()
+                                    && !dependencyVersion.isEmpty()) {
+                                dependencies.add(new ToolDependency(dependencyPackage,
+                                        dependencyName, dependencyVersion));
+                            }
+                        }
+                    }
                     result.add(new PlatformVersion(packageName, packageId, maintainer, name,
-                            version, architecture, url, checksum, size, boards));
+                            version, architecture, url, checksum, size, boards, dependencies));
                     if (result.size() > MAX_PLATFORM_VERSIONS) {
                         throw new JSONException("Package catalogue exceeds the "
                                 + MAX_PLATFORM_VERSIONS + " platform-version safety limit.");
