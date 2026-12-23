@@ -27,6 +27,8 @@ public final class CustomBoardPackageManifest {
 
     private static final Pattern IDENTIFIER =
             Pattern.compile("[a-z0-9][a-z0-9._-]{2,127}");
+    private static final Pattern TOKEN =
+            Pattern.compile("[a-z0-9][a-z0-9._-]{0,63}");
     private static final Pattern VERSION =
             Pattern.compile("[0-9]+\\.[0-9]+\\.[0-9]+(?:[-+][0-9A-Za-z.-]+)?");
     private static final Pattern SHA256 = Pattern.compile("[0-9a-fA-F]{64}");
@@ -137,7 +139,7 @@ public final class CustomBoardPackageManifest {
                     throw new JSONException("Feature entries must be strings.");
                 }
                 String feature = ((String) value).trim();
-                if (!IDENTIFIER.matcher(feature).matches()) {
+                if (!TOKEN.matcher(feature).matches()) {
                     throw new JSONException("Invalid feature identifier: " + feature);
                 }
                 if (features.contains(feature)) {
