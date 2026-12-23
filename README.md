@@ -212,12 +212,12 @@ AP-IDE must remain usable on ordinary, non-rooted Android devices while offering
 - [x] Persist the user's mode choice and show the active mode and root-indicator status visibly
 
 #### Part 2 — Root command boundary and security
-- [ ] Implement a small, audited root-command runner with strict argument handling and bounded execution time
-- [ ] Request root authorization only when the user starts a feature that genuinely requires it
-- [ ] Never pass sketch source, filenames, URLs, or other untrusted input into a shell command without safe argument handling
-- [ ] Restrict root operations to documented AP-IDE tasks; do not run the whole UI as root
-- [ ] Capture command exit status and useful diagnostics while avoiding logging secrets or unrelated device data
-- [ ] Provide cancellation and handle denied, timed-out, or revoked root sessions
+- [x] Add a deliberately narrow root-command runner for a fixed `id` identity probe only; no caller-supplied command or arguments are accepted
+- [x] Request root authorization only after the user explicitly taps **Test root authorization** while Root (advanced) mode is selected
+- [x] Keep sketch source, filenames, URLs, and other untrusted input out of the shell command
+- [x] Keep the Android UI running as the normal app user; only the fixed identity probe is delegated to `su`
+- [x] Capture the exit status and bounded output, with a 12-second timeout and a clear failure result
+- [ ] Add a user-facing cancellation control and test denied, timed-out, and revoked root sessions on-device
 
 #### Part 3 — Root-assisted toolchain and filesystem options
 - [ ] Evaluate whether root mode can safely support executable/toolchain locations that non-root Android restrictions prevent
