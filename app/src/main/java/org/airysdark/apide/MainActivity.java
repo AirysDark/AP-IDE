@@ -76,6 +76,10 @@ public final class MainActivity extends Activity {
         title.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
         topBar.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
 
+        Button saveButton = createToolbarButton("💾", "Save sketch");
+        saveButton.setOnClickListener(v -> saveSketch());
+        topBar.addView(saveButton, squareButtonParams());
+
         Button compileButton = createToolbarButton("✓", "Compile sketch");
         compileButton.setOnClickListener(v -> onCompileButton());
         topBar.addView(compileButton, squareButtonParams());
