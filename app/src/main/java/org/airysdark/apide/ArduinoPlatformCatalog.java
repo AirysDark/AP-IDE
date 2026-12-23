@@ -14,6 +14,26 @@ import java.util.Locale;
 public final class ArduinoPlatformCatalog {
     public static final int MAX_PLATFORM_VERSIONS = 5000;
 
+    public static final class ToolDependency {
+        public final String packageId;
+        public final String name;
+        public final String version;
+
+        private ToolDependency(String packageId, String name, String version) {
+            this.packageId = packageId;
+            this.name = name;
+            this.version = version;
+        }
+
+        public String key() {
+            return packageId + ":" + name + "@" + version;
+        }
+
+        @Override public String toString() {
+            return name + " " + version + " (" + packageId + ")";
+        }
+    }
+
     public static final class PlatformVersion {
         public final String packageName;
         public final String packageId;
