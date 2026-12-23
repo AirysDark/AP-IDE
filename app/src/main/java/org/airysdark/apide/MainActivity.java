@@ -877,7 +877,7 @@ public final class MainActivity extends Activity {
                     showBoardTypeDialog();
                     return true;
                 case 141:
-                    showBoardManagerUrls();
+                    showSdkManagerDialog();
                     return true;
                 case 142:
                 case 143:
@@ -1358,6 +1358,116 @@ public final class MainActivity extends Activity {
         dialog.show();
     }
 
+    private void showSdkManagerDialog() {
+        android.content.SharedPreferences prefs = getSharedPreferences("ap_ide_sdk_selection", MODE_PRIVATE);
+        String selectedName = prefs.getString("platform_name", "");
+        String selectedVersion = prefs.getString("platform_version", "");
+        String installState = prefs.getString("install_state", "NOT_INSTALLED");
+        String summary = selectedName.isEmpty()
+                ? "No core version selected."
+                : "Selected: " + selectedName + " " + selectedVersion
+                    + "\nState: " + installState.replace('_', ' ')
+                    + "\nSelection is metadata only; no toolchain files are installed.";
+        LinearLayout panel = new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setPadding(dp(16), dp(8), dp(16), dp(4));
+        TextView selected = new TextView(this);
+        selected.setText(summary);
+        selected.setTextSize(14);
+        panel.addView(selected, new LinearLayout.LayoutParams(-1, -2));
+        Button urls = new Button(this);
+        urls.setText("Manage Boards Manager URLs");
+        panel.addView(urls, new LinearLayout.LayoutParams(-1, -2));
+        Button refresh = new Button(this);
+        refresh.setText("Refresh package catalogue");
+        panel.addView(refresh, new LinearLayout.LayoutParams(-1, -2));
+        Button state = new Button(this);
+        state.setText("Selected core / installation state");
+        panel.addView(state, new LinearLayout.LayoutParams(-1, -2));
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle("Manage SDKs / Cores")
+                .setView(panel)
+                .setNegativeButton("Close", (d, w) -> { })
+                .create();
+        urls.setOnClickListener(v -> {
+            dialog.dismiss();
+            showBoardManagerUrls();
+        });
+        refresh.setOnClickListener(v -> {
+            dialog.dismiss();
+            refreshPackageIndexes(refresh);
+        });
+        state.setOnClickListener(v -> showSelectedPlatformState());
+        dialog.show();
+    }
+
+    private void showSelectedPlatformState() {
+        android.content.SharedPreferences prefs = getSharedPreferences("ap_ide_sdk_selection", MODE_PRIVATE);
+        String name = prefs.getString("platform_name", "");
+        String version = prefs.getString("platform_version", "");
+        String architecture = prefs.getString("platform_architecture", "");
+        String state = prefs.getString("install_state", "NOT_INSTALLED");
+        String detail = name.isEmpty()
+                ? "No platform version is selected. Refresh the package catalogue and choose a version first."
+                : "Package: " + prefs.getString("package_name", "")
+                    + "\nPlatform: " + name
+                    + "\nVersion: " + version
+                    + "\nArchitecture: " + architecture
+                    + "\nState: " + state
+                    + "\n\nNo core files have been installed. AP-IDE currently records selection metadata only.";
+        new AlertDialog.Builder(this)
+                .setTitle("Core selection and installation state")
+                .setMessage(detail)
+                .setPositiveButton("OK", (d, w) -> { })
+                .show();
+    }
+
+    private void showPlatformVersionPicker(List<String> documents) {
+        final List<ArduinoPlatformCatalog.PlatformVersion> platforms;
+        try {
+            platforms = ArduinoPlatformCatalog.parse(documents);
+        } catch (org.json.JSONException invalid) {
+            showPlannedFeature("Package catalogue", "Could not parse platform versions: " + invalid.getMessage());
+            return;
+        }
+        String[] labels = new String[platforms.size()];
+        for (int i = 0; i < platforms.size(); i++) labels[i] = platforms.get(i).label();
+        new AlertDialog.Builder(this)
+                .setTitle("Select Arduino core version")
+                .setItems(labels, (dialog, which) -> {
+                    ArduinoPlatformCatalog.PlatformVersion platform = platforms.get(which);
+                    boolean complete = ArduinoPlatformCatalog.isInstallMetadataComplete(platform);
+                    android.content.SharedPreferences prefs = getSharedPreferences("ap_ide_sdk_selection", MODE_PRIVATE);
+                    prefs.edit()
+                            .putString("package_name", platform.packageName)
+                            .putString("package_id", platform.packageId)
+                            .putString("platform_name", platform.name)
+                            .putString("platform_version", platform.version)
+                            .putString("platform_architecture", platform.architecture)
+                            .putString("platform_url", platform.url)
+                            .putString("platform_checksum", platform.checksum)
+                            .putLong("platform_size_bytes", platform.sizeBytes)
+                            .putBoolean("install_metadata_complete", complete)
+                            .putString("install_state", "NOT_INSTALLED")
+                            .apply();
+                    status.setText("Selected " + platform.name + " " + platform.version
+                            + ". No core files installed.");
+                    String message = platform.label()
+                            + "\n\nInstall metadata: " + (complete
+                                ? "HTTPS archive, size and SHA-256 are present."
+                                : "incomplete or unsupported; installation must remain blocked.")
+                            + "\nState: NOT INSTALLED"
+                            + "\n\nThis milestone saves a selected package version only. It does not download, extract, execute, or install toolchains.";
+                    new AlertDialog.Builder(this)
+                            .setTitle("Core version selected")
+                            .setMessage(message)
+                            .setPositiveButton("OK", (d, w) -> { })
+                            .show();
+                })
+                .setNegativeButton("Cancel", (dialog, which) -> { })
+                .show();
+    }
+
     /** Download indexes on a worker thread; never block Android's UI thread. */
     private void refreshPackageIndexes(Button refreshButton) {
         List<String> urls = BoardManagerUrlStore.load(this);
@@ -1396,15 +1506,26 @@ public final class MainActivity extends Activity {
             }
             final String finalReport = report;
             final int successCount = documents.size();
+            final List<String> loadedDocuments = new java.util.ArrayList<>(documents);
             new Handler(Looper.getMainLooper()).post(() -> {
                 refreshButton.setEnabled(true);
                 status.setText("Package indexes: " + successCount + " of "
-                        + urls.size() + " loaded. No cores installed.");
-                new AlertDialog.Builder(MainActivity.this)
+                        + urls.size() + " loaded. Core installation is not enabled yet.");
+                AlertDialog resultDialog = new AlertDialog.Builder(MainActivity.this)
                         .setTitle("Merged board package catalogue")
                         .setMessage(finalReport)
-                        .setPositiveButton("Close", (dialog, which) -> { })
-                        .show();
+                        .setPositiveButton("Choose core version", null)
+                        .setNegativeButton("Close", (dialog, which) -> { })
+                        .create();
+                resultDialog.setOnShowListener(ignored -> {
+                    Button choose = resultDialog.getButton(AlertDialog.BUTTON_POSITIVE);
+                    choose.setEnabled(!loadedDocuments.isEmpty());
+                    choose.setOnClickListener(v -> {
+                        resultDialog.dismiss();
+                        showPlatformVersionPicker(loadedDocuments);
+                    });
+                });
+                resultDialog.show();
             });
         }, "AP-IDE-package-index-refresh");
         worker.start();
