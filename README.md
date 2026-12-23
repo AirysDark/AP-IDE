@@ -4,7 +4,7 @@ AP-IDE is a native Android Arduino IDE project, designed to run on Android phone
 
 ## Current milestone
 
-The app has a native sketch editor, Android document-picker support for opening and saving `.ino` files, persistent recovery for unsaved drafts, and a lightweight source sanity check. GitHub Actions is configured to build a debug APK.
+The app has a native sketch editor, Android document-picker support for opening and saving `.ino` files, persistent recovery for unsaved drafts, a lightweight source sanity check, and a basic editor for saving additional Arduino Boards Manager URLs. Package-index downloading, parsing, core installation, compilation, and uploading are not implemented yet. GitHub Actions is configured to build a debug APK.
 
 **Important:** “Check sketch” is only a basic sanity check; it does not compile C++ or verify board-specific APIs, libraries, or toolchain settings. Actual AVR/ESP32 compilation and board uploading are not implemented yet.
 
@@ -97,10 +97,11 @@ Every phase is divided into **four parts** so work can be tracked in smaller, re
 
 #### Part 1 — Board package catalogue
 - [ ] Define board-package index handling and package metadata
-- [ ] Support configurable **Additional Boards Manager URLs**, like Arduino IDE, so users can add third-party board package index URLs
-- [ ] Validate URL input and report unreachable indexes, invalid JSON/metadata, and duplicate package entries clearly
-- [ ] Persist custom URLs across app restarts and allow users to edit or remove them
-- [ ] Refresh and merge package indexes safely without replacing or corrupting installed platform data
+- [x] Add an in-app editor for **Additional Boards Manager URLs**
+- [x] Validate custom URLs as complete HTTP/HTTPS URLs with a hostname; deduplicate entries
+- [x] Persist custom URLs across app restarts and allow users to edit or clear the list
+- [ ] Fetch package indexes and report unreachable URLs or invalid JSON/metadata clearly
+- [ ] Merge package indexes safely and report duplicate package entries without replacing installed platform data
 - [ ] Show available, installed, and selected board/core versions
 - [ ] Provide a board selection screen with clear supported-target status
 
