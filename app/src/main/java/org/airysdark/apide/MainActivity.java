@@ -1300,8 +1300,8 @@ public final class MainActivity extends Activity {
     }
 
     /**
-     * Reports offline readiness using the durable library inventory. Core readiness remains
-     * explicitly unknown until AP-IDE has a durable installed-core inventory.
+     * Reports offline readiness using durable library and core inventories.
+     * This remains an inventory check, not a compiler/toolchain validation.
      */
     private void showProjectOfflineReadiness() {
         FileTab active = getActiveTab();
@@ -1318,6 +1318,9 @@ public final class MainActivity extends Activity {
                         new File(root, "libraries"), new File(root, "library-inventory.properties"));
                 int enabledVersionCount = 0;
                 for (ArduinoLibraryInventory.Entry entry : installed) if (entry.enabled) enabledVersionCount++;
+                ArduinoCoreInventory coreInventory = new ArduinoCoreInventory(
+                        new File(root, "cores"), new File(root, "core-inventory.properties"));
+                List<ArduinoCoreInventory.Entry> installedCores = coreInventory.list();
                 java.util.List<String> missing = new java.util.ArrayList<>();
                 for (java.util.Map.Entry<String, String> required : settings.getRequiredLibraries().entrySet()) {
                     boolean exactAvailable = false;
@@ -1338,7 +1341,35 @@ public final class MainActivity extends Activity {
                 text.append("Board: ").append(settings.getBoardId().isEmpty() ? "not pinned" : settings.getBoardId());
                 text.append("\nRequired core: ").append(settings.getCorePackageId().isEmpty()
                         ? "not pinned" : settings.getCorePackageId() + "@" + settings.getCoreVersion());
-                text.append("\nCore offline status: UNKNOWN — no durable installed-core inventory is integrated yet.");
+                if (settings.getCorePackageId().isEmpty() || settings.getCoreVersion().isEmpty()) {
+                    text.append("\nCore offline status: NOT CHECKED — pin an exact core package and version.");
+                } else {
+                    ArduinoCoreInventory.Entry matchingCore = null;
+                    for (ArduinoCoreInventory.Entry entry : installedCores) {
+                        if (entry.enabled && entry.packageId.equals(settings.getCorePackageId())
+                                && entry.version.equals(settings.getCoreVersion())) {
+                            matchingCore = entry;
+                            break;
+                        }
+                    }
+                    if (matchingCore == null) {
+                        text.append("\nCore offline status: MISSING — exact core version is not installed and enabled.");
+                        java.util.List<String> alternatives = new java.util.ArrayList<>();
+                        for (ArduinoCoreInventory.Entry entry : installedCores) {
+                            if (entry.enabled && entry.packageId.equals(settings.getCorePackageId())) {
+                                alternatives.add(entry.version);
+                            }
+                        }
+                        if (!alternatives.isEmpty()) text.append("\nOther enabled core version(s): ").append(String.join(", ", alternatives));
+                    } else if (!settings.getBoardId().isEmpty() && !matchingCore.boardIds.isEmpty()
+                            && !matchingCore.boardIds.contains(settings.getBoardId())) {
+                        text.append("\nCore offline status: PRESENT, but the pinned board is not listed as supported by this inventory entry.");
+                    } else {
+                        text.append("\nCore offline status: PRESENT — exact pinned version is enabled in the inventory.");
+                        text.append("\nCore architecture: ").append(matchingCore.architecture);
+                    }
+                }
+                text.append("\nInventoried core versions: ").append(installedCores.size());
                 text.append("\n\nLibrary requirements: ").append(settings.getRequiredLibraries().size());
                 text.append("\nEnabled inventoried library versions: ").append(enabledVersionCount);
                 if (missing.isEmpty()) {
