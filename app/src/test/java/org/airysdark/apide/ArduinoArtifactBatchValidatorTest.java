@@ -38,6 +38,32 @@ public class ArduinoArtifactBatchValidatorTest {
         assertEquals(CustomPackageInstallJournal.Stage.ROLLBACK_REQUIRED, journal.read().stage);
     }
 
+    @Test public void rejectsSameSizeArchiveMutationByDigest() throws Exception {
+        File root = Files.createTempDirectory("apide-validator-digest").toFile();
+        File archive = new File(root, "platform.zip");
+        try (ZipOutputStream zip = new ZipOutputStream(new FileOutputStream(archive))) {
+            zip.putNextEntry(new ZipEntry("platform/boards.txt"));
+            zip.write("test".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            zip.closeEntry();
+        }
+        ArduinoArtifactBatchStager.StagedArtifact artifact =
+                fakeStaged("platform", archive, archive.length());
+        try (java.io.RandomAccessFile file = new java.io.RandomAccessFile(archive, "rw")) {
+            file.seek(archive.length() - 1);
+            file.write(file.read() ^ 0x01);
+        }
+        CustomPackageInstallJournal journal = new CustomPackageInstallJournal(new File(root, "journal.properties"));
+        journal.begin("example", "1.0", new File(root, "staging"), new File(root, "installed"));
+        journal.advance(CustomPackageInstallJournal.Stage.STAGED);
+        try {
+            ArduinoArtifactBatchValidator.validate(fakeBatch(Collections.singletonList(artifact)), journal);
+            fail("Expected modified archive to be rejected");
+        } catch (java.io.IOException expected) {
+            assertTrue(expected.getMessage().contains("SHA-256"));
+        }
+        assertEquals(CustomPackageInstallJournal.Stage.ROLLBACK_REQUIRED, journal.read().stage);
+    }
+
     @Test public void acceptsSmallSafeZipAndAdvancesJournal() throws Exception {
         File root = Files.createTempDirectory("apide-validator-zip").toFile();
         File archive = new File(root, "platform.zip");
