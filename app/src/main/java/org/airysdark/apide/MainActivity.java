@@ -704,36 +704,36 @@ public final class MainActivity extends Activity {
                     if (which == 0) {
                         checkSketch();
                         showPlannedFeature("Dave · Basic check", status.getText().toString()
-                                + "\\n\\nThis is a lightweight source check, not an Arduino compilation.");
+                                + "\n\nThis is a lightweight source check, not an Arduino compilation.");
                     } else if (which == 1) {
                         String explanation = "Sketch: " + currentFileName
-                                + "\\nLines: " + source.split("\\n", -1).length
-                                + "\\nCharacters: " + source.length()
-                                + "\\n\\nsetup(): " + (source.contains("void setup(")
+                                + "\nLines: " + source.split("\n", -1).length
+                                + "\nCharacters: " + source.length()
+                                + "\n\nsetup(): " + (source.contains("void setup(")
                                     ? "present; normally runs once after startup." : "not found.")
-                                + "\\nloop(): " + (source.contains("void loop(")
+                                + "\nloop(): " + (source.contains("void loop(")
                                     ? "present; normally repeats while the board runs." : "not found.")
-                                + "\\n\\nDave currently provides offline structural guidance only. It does not understand library dependencies or compile this sketch.";
+                                + "\n\nDave currently provides offline structural guidance only. It does not understand library dependencies or compile this sketch.";
                         showPlannedFeature("Dave · Sketch overview", explanation);
                     } else {
                         java.util.regex.Matcher matcher = java.util.regex.Pattern
-                                .compile("(?i)\\\\b(TODO|FIXME)\\\\b[^\\\\r\\\\n]*")
+                                .compile("(?i)\\b(TODO|FIXME)\\b[^\\r\\n]*")
                                 .matcher(source);
                         StringBuilder matches = new StringBuilder();
                         int count = 0;
                         while (matcher.find() && count < 50) {
                             int line = 1;
                             for (int i = 0; i < matcher.start(); i++) {
-                                if (source.charAt(i) == '\\n') line++;
+                                if (source.charAt(i) == '\n') line++;
                             }
                             matches.append("Line ").append(line).append(": ")
-                                    .append(matcher.group()).append("\\n");
+                                    .append(matcher.group()).append("\n");
                             count++;
                         }
                         showPlannedFeature("Dave · TODO / FIXME",
                                 count == 0 ? "No TODO or FIXME notes found."
                                         : matches.toString().trim()
-                                            + (count == 50 ? "\\n\\nShowing the first 50 matches." : ""));
+                                            + (count == 50 ? "\n\nShowing the first 50 matches." : ""));
                     }
                 })
                 .setNegativeButton("Close", (dialog, which) -> { })
