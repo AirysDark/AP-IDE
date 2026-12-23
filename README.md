@@ -28,6 +28,12 @@ gradle assembleDebug
 
 Output: `app/build/outputs/apk/debug/app-debug.apk`.
 
+## Main-screen navigation and first-run setup
+
+- The top-right overflow menu contains **New sketch** and the editor actions that were previously displayed as buttons below the editor, including Open/Save, Match brace, Check sketch, execution mode, root authorization test, Board Manager URLs, and index refresh.
+- On first launch, AP-IDE displays a setup and permission explanation. Android permissions are requested when the relevant feature needs them; Android does not support granting every runtime permission in a single install prompt.
+- Sketch access currently uses Android's document picker. USB permissions will be requested when USB functionality is implemented. Root authorization remains explicit and opt-in.
+
 ## Development roadmap
 
 Every phase is divided into **four parts** so work can be tracked in smaller, reviewable milestones. Complete the parts in order unless a dependency requires otherwise. Checkboxes describe implementation status, not aspirations; do not mark a feature complete until it is implemented and verified.
