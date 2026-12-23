@@ -1924,9 +1924,9 @@ public final class MainActivity extends Activity {
             if (boardMatches.isEmpty()) {
                 showPlannedFeature("No matching core in catalogue",
                         "Selected board: " + selectedBoard
-                                + "\\nExpected core package: "
+                                + "\nExpected core package: "
                                 + BoardProfileCatalog.find(selectedBoard).corePackage
-                                + "\\n\\nNone of the currently loaded package indexes contains that exact package and architecture. Add the correct Boards Manager URL or choose another board profile, then refresh the catalogue.");
+                                + "\n\nNone of the currently loaded package indexes contains that exact package and architecture. Add the correct Boards Manager URL or choose another board profile, then refresh the catalogue.");
                 return;
             }
             availablePlatforms = boardMatches;
