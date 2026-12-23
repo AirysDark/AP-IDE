@@ -217,7 +217,8 @@ AP-IDE must remain usable on ordinary, non-rooted Android devices while offering
 - [x] Keep sketch source, filenames, URLs, and other untrusted input out of the shell command
 - [x] Keep the Android UI running as the normal app user; only the fixed identity probe is delegated to `su`
 - [x] Capture the exit status and bounded output, with a 12-second timeout and a clear failure result
-- [ ] Add a user-facing cancellation control and test denied, timed-out, and revoked root sessions on-device
+- [x] Add a Cancel root test control that terminates the tracked child process and cancel an active test when the activity is destroyed
+- [ ] Verify authorization denial, timeout, cancellation, and revoked-root behaviour on a physical device; root-manager prompt dismissal may vary by manager
 
 #### Part 3 — Root-assisted toolchain and filesystem options
 - [ ] Evaluate whether root mode can safely support executable/toolchain locations that non-root Android restrictions prevent
