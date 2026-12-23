@@ -50,7 +50,9 @@ public class ArduinoArtifactBatchValidatorTest {
                 fakeStaged("platform", archive, archive.length());
         try (java.io.RandomAccessFile file = new java.io.RandomAccessFile(archive, "rw")) {
             file.seek(archive.length() - 1);
-            file.write(file.read() ^ 0x01);
+            int lastByte = file.read();
+            file.seek(archive.length() - 1);
+            file.write(lastByte ^ 0x01);
         }
         CustomPackageInstallJournal journal = new CustomPackageInstallJournal(new File(root, "journal.properties"));
         journal.begin("example", "1.0", new File(root, "staging"), new File(root, "installed"));
