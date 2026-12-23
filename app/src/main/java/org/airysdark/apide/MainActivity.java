@@ -219,6 +219,11 @@ public final class MainActivity extends Activity {
         modeButton.setOnClickListener(v -> showExecutionModeDialog());
         root.addView(modeButton, new LinearLayout.LayoutParams(-1, -2));
 
+        Button rootTestButton = new Button(this);
+        rootTestButton.setText("Test root authorization");
+        rootTestButton.setOnClickListener(v -> testRootAuthorization(rootTestButton));
+        root.addView(rootTestButton, new LinearLayout.LayoutParams(-1, -2));
+
         Button boardManagerButton = new Button(this);
         boardManagerButton.setText("Board Manager URLs");
         boardManagerButton.setOnClickListener(v -> showBoardManagerUrls());
@@ -602,6 +607,26 @@ public final class MainActivity extends Activity {
                 ? "Root indicator detected; authorization not verified."
                 : "No common root indicator detected; root access not verified.";
         modeView.setText("Mode: " + mode + "\n" + rootState);
+    }
+
+    private void testRootAuthorization(Button testButton) {
+        if (!RootModeStore.isRootMode(this)) {
+            status.setText("Select Root (advanced) mode before testing root authorization.");
+            return;
+        }
+        testButton.setEnabled(false);
+        status.setText("Requesting root authorization for a fixed identity check...");
+        Thread worker = new Thread(() -> {
+            RootCommandRunner.Result result = RootCommandRunner.checkIdentity();
+            new Handler(Looper.getMainLooper()).post(() -> {
+                testButton.setEnabled(true);
+                status.setText(result.success
+                        ? "Root authorization confirmed: " + result.output
+                        : "Root authorization test failed: " + result.message);
+                updateModeLabel();
+            });
+        }, "AP-IDE-root-check");
+        worker.start();
     }
 
     private void showExecutionModeDialog() {
