@@ -37,6 +37,18 @@ public class ArduinoLibraryDependencyResolverTest {
         assertEquals("Wire@1.10.0", plan.installOrder.get(0).key());
     }
 
+    @Test public void rejectsCircularDependencyGraph() throws Exception {
+        List<ArduinoLibraryCatalog.LibraryVersion> catalogue = ArduinoLibraryCatalog.parse(Arrays.asList(
+                library("Alpha", "1.0.0", dep("Beta", "1.0.0")),
+                library("Beta", "1.0.0", dep("Alpha", "1.0.0"))));
+        try {
+            ArduinoLibraryDependencyResolver.resolve(catalogue, catalogue.get(0));
+            fail("Expected circular dependency to be rejected");
+        } catch (ArduinoLibraryDependencyResolver.ResolutionException expected) {
+            assertTrue(expected.getMessage().contains("Circular"));
+        }
+    }
+
     @Test public void rejectsMissingDependencyAndUnsafeArchiveMetadata() throws Exception {
         List<ArduinoLibraryCatalog.LibraryVersion> missing = ArduinoLibraryCatalog.parse(Arrays.asList(
                 library("Display", "1.0.0", dep("Wire", "1.0.0"))));

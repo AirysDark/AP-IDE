@@ -219,7 +219,7 @@ Every phase is divided into **four parts** so work can be tracked in smaller, re
 - [x] Add safe removal for inventoried libraries with directory staging and inventory recovery on registry-write failure
 - [x] Add a catalogue Install action for metadata-valid, dependency-free library versions; perform download, verification, extraction, installation, and inventory updates off the UI thread
 - [x] Add an installed-library screen backed by the durable inventory, with details, inventory enable/disable, and safe removal actions (enable/disable does not affect compilation until compiler integration exists)
-- [x] Add dependency-first library installation plans with exact-version reuse and reverse-order rollback when a package fails; archive metadata and size limits are checked before each download
+- [x] Add dependency-first library installation plans with exact-version reuse, circular-dependency rejection, and reverse-order rollback when a package fails; archive metadata and size limits are checked before each download
 - [ ] Add library version update/switch actions and connect enabled-library state to the future compiler
 - [x] Resolve dependency trees into dependency-first plans; honor exact declared versions, choose the highest dotted version when unspecified, and reject missing dependencies or unsafe archive metadata
 - [x] Record exact library version requirements in project-local settings

@@ -3,6 +3,8 @@ package org.airysdark.apide;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.List;
 import java.util.Map;
 
@@ -27,14 +29,14 @@ public final class ArduinoLibraryDependencyResolver {
         if (requested == null) throw new ResolutionException("A requested library version is required.");
         Map<String, ArduinoLibraryCatalog.LibraryVersion> chosen = new LinkedHashMap<>();
         List<ArduinoLibraryCatalog.LibraryVersion> order = new ArrayList<>();
-        visit(catalogue, requested, chosen, order);
+        visit(catalogue, requested, chosen, new HashSet<>(), order);
         return new Plan(order);
     }
 
     private static void visit(List<ArduinoLibraryCatalog.LibraryVersion> catalogue,
             ArduinoLibraryCatalog.LibraryVersion candidate,
             Map<String, ArduinoLibraryCatalog.LibraryVersion> chosen,
-            List<ArduinoLibraryCatalog.LibraryVersion> order) throws ResolutionException {
+            Set<String> visiting, List<ArduinoLibraryCatalog.LibraryVersion> order) throws ResolutionException {
         if (candidate.name == null || candidate.name.trim().isEmpty()
                 || candidate.version == null || candidate.version.trim().isEmpty())
             throw new ResolutionException("A library candidate has no name or version.");
@@ -45,16 +47,21 @@ public final class ArduinoLibraryDependencyResolver {
             if (!existing.version.equals(candidate.version))
                 throw new ResolutionException("Conflicting versions required for " + candidate.name + ": "
                         + existing.version + " and " + candidate.version + ".");
+            if (visiting.contains(candidate.name)) {
+                throw new ResolutionException("Circular library dependency detected at " + candidate.name + ".");
+            }
             return;
         }
         if (chosen.size() >= MAX_PLAN_SIZE)
             throw new ResolutionException("Dependency plan exceeds the " + MAX_PLAN_SIZE + " library safety limit.");
         chosen.put(candidate.name, candidate);
+        visiting.add(candidate.name);
         for (ArduinoLibraryCatalog.Dependency dependency : candidate.dependencies) {
             ArduinoLibraryCatalog.LibraryVersion selected = select(catalogue, dependency);
-            visit(catalogue, selected, chosen, order);
+            visit(catalogue, selected, chosen, visiting, order);
         }
         order.add(candidate);
+        visiting.remove(candidate.name);
     }
 
     private static ArduinoLibraryCatalog.LibraryVersion select(
