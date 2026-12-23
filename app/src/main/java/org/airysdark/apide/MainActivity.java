@@ -1,15 +1,20 @@
 package org.airysdark.apide;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.Intent;
 import android.graphics.Typeface;
 import android.net.Uri;
+import android.database.Cursor;
+import android.provider.OpenableColumns;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import android.text.Editable;
+import android.text.TextWatcher;
 
 import java.io.BufferedReader;
 import java.io.InputStream;
@@ -24,6 +29,10 @@ public final class MainActivity extends Activity {
 
     private EditText sketchEditor;
     private TextView status;
+    private TextView fileNameView;
+    private String currentFileName = "Untitled.ino";
+    private boolean dirty = false;
+    private boolean suppressDirtyTracking = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -49,6 +58,14 @@ public final class MainActivity extends Activity {
         subtitleParams.bottomMargin = dp(12);
         root.addView(subtitle, subtitleParams);
 
+        fileNameView = new TextView(this);
+        fileNameView.setTextColor(0xFF80CBC4);
+        fileNameView.setTextSize(13);
+        fileNameView.setText(currentFileName);
+        LinearLayout.LayoutParams fileNameParams = new LinearLayout.LayoutParams(-1, -2);
+        fileNameParams.bottomMargin = dp(6);
+        root.addView(fileNameView, fileNameParams);
+
         sketchEditor = new EditText(this);
         sketchEditor.setGravity(Gravity.TOP | Gravity.START);
         sketchEditor.setTypeface(Typeface.MONOSPACE);
@@ -69,12 +86,30 @@ public final class MainActivity extends Activity {
         sketchEditor.setBackgroundColor(0xFF1B2630);
         sketchEditor.setPadding(dp(12), dp(12), dp(12), dp(12));
         root.addView(sketchEditor, new LinearLayout.LayoutParams(-1, 0, 1));
+        if (savedInstanceState != null) {
+            currentFileName = savedInstanceState.getString("fileName", "Untitled.ino");
+            dirty = savedInstanceState.getBoolean("dirty", false);
+            suppressDirtyTracking = true;
+            sketchEditor.setText(savedInstanceState.getString("source", sketchEditor.getText().toString()));
+            suppressDirtyTracking = false;
+        }
+        updateFileName();
+        sketchEditor.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) { }
+            @Override public void onTextChanged(CharSequence s, int start, int before, int count) {
+                if (!suppressDirtyTracking) {
+                    dirty = true;
+                    updateFileName();
+                }
+            }
+            @Override public void afterTextChanged(Editable s) { }
+        });
 
         LinearLayout fileActions = new LinearLayout(this);
         fileActions.setOrientation(LinearLayout.HORIZONTAL);
         Button openButton = new Button(this);
         openButton.setText("Open .ino");
-        openButton.setOnClickListener(v -> openSketch());
+        openButton.setOnClickListener(v -> confirmDiscardIfNeeded(this::openSketchPicker));
         fileActions.addView(openButton, new LinearLayout.LayoutParams(0, -2, 1));
 
         Button saveButton = new Button(this);
@@ -99,7 +134,7 @@ public final class MainActivity extends Activity {
         setContentView(root);
     }
 
-    private void openSketch() {
+    @Override\n    protected void onSaveInstanceState(Bundle outState) {\n        outState.putString("source", sketchEditor.getText().toString());\n        outState.putString("fileName", currentFileName);\n        outState.putBoolean("dirty", dirty);\n        super.onSaveInstanceState(outState);\n    }\n\n    private void confirmDiscardIfNeeded(Runnable action) {\n        if (!dirty) { action.run(); return; }\n        new AlertDialog.Builder(this)\n                .setTitle("Unsaved changes")\n                .setMessage("This sketch has unsaved changes. Continue and discard them?")\n                .setNegativeButton("Cancel", (dialog, which) -> { })\n                .setPositiveButton("Discard", (dialog, which) -> action.run())\n                .show();\n    }\n\n    private void openSketchPicker() {
         Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
         intent.addCategory(Intent.CATEGORY_OPENABLE);
         intent.setType("*/*");
@@ -136,7 +171,7 @@ public final class MainActivity extends Activity {
                     out.write(sketchEditor.getText().toString().getBytes(StandardCharsets.UTF_8));
                     out.flush();
                 }
-                status.setText("Saved " + displayName(uri));
+                currentFileName = displayName(uri);\n                dirty = false;\n                updateFileName();\n                status.setText("Saved " + currentFileName);
             }
         } catch (Exception e) {
             status.setText("File error: " + e.getMessage());
