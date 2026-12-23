@@ -104,7 +104,7 @@ The main menu is hierarchical, with categories and nested submenus to keep the e
 
 **Implemented menu actions:** create/open/save sketches through Android's document picker; close or clear the current editor buffer without deleting saved files; rename the suggested filename; select/cut/copy/paste; search and replace; toggle line comments on selected lines; match braces; go to line; run the source sanity check; open the Boards Manager URL editor; change execution mode; run the explicit root authorization test; share/export source text; and revisit setup.
 
-**Planned or partially implemented actions:** built-in/library examples, cloud-storage shortcuts, undo/redo history, full C/C++ auto-formatting, actual Arduino compilation and cache management, USB OTG upload/programmer/bootloader operations, simulation, code completion, serial plotter, circuit editor, AI provider calls, board-type selection, SDK/core installation, editor/compiler settings, and library management. These entries currently show an explanatory message rather than pretending the feature works. The Circuit Editor entry is listed as a future board-context option; it is not yet conditionally hidden when a non-Uno board is selected.
+**Planned or partially implemented actions:** built-in/library examples, cloud-storage shortcuts, undo/redo history, full C/C++ auto-formatting, actual Arduino compilation and cache management, USB OTG upload/programmer/bootloader operations, simulation, code completion, serial plotter, circuit editor, AI provider calls, SDK/core installation, editor/compiler settings, and library management. A basic board-profile picker now persists the selected profile and only exposes the Circuit Editor menu item for Arduino Uno; it does not configure a compiler or uploader. These entries currently show an explanatory message rather than pretending the feature works. The Circuit Editor entry is shown only when the saved board profile is **Arduino Uno**. This is menu visibility only; the circuit editor itself is still a placeholder.
 
 The native Android popup-menu presentation supplies the category/submenu navigation. Saved-file deletion is deliberately not claimed: **Close/Delete/Remove** only clears the current editor buffer and recovery draft, and explicitly does not delete a file already saved on storage.
 - On first launch, AP-IDE presents a setup screen where users choose **Non-root (recommended)** or **Root (advanced)** before continuing. Root mode requires a separate confirmation and selecting it does not grant root authorization.
@@ -193,6 +193,7 @@ Every phase is divided into **four parts** so work can be tracked in smaller, re
 - [x] Merge successfully fetched package indexes and report duplicate package/platform entries; deduplicate catalogue metadata without modifying installed platform data
 - [ ] Show available, installed, and selected board/core versions
 - [ ] Provide a board selection screen with clear supported-target status
+- [x] Persist a basic board-profile preference and show the Circuit Editor menu item only for the Arduino Uno profile (profile selection does not enable compilation/upload)
 
 #### Part 2 — Install and update management
 - [ ] Download and install board cores/toolchains
