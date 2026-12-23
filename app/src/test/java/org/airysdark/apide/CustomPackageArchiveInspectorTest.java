@@ -61,6 +61,17 @@ public class CustomPackageArchiveInspectorTest {
     }
 
     @Test
+    public void rejectsCentralDirectoryEntryCountMismatch() throws Exception {
+        File zip = makeZip("library/src/library.cpp", "source");
+        try {
+            corruptEocdEntryCount(zip);
+            expectInvalid(zip);
+        } finally {
+            assertTrue(zip.delete());
+        }
+    }
+
+    @Test
     public void rejectsEmptyArchive() throws Exception {
         File zip = File.createTempFile("apide-empty-", ".zip");
         try (ZipOutputStream ignored = new ZipOutputStream(new FileOutputStream(zip))) {
@@ -91,6 +102,29 @@ public class CustomPackageArchiveInspectorTest {
             output.closeEntry();
         }
         return file;
+    }
+
+    private void corruptEocdEntryCount(File zip) throws IOException {
+        try (RandomAccessFile file = new RandomAccessFile(zip, "rw")) {
+            long length = file.length();
+            long eocd = -1;
+            for (long pos = Math.max(0, length - 65557); pos <= length - 22; pos++) {
+                file.seek(pos);
+                if (readU32(file) == 0x06054b50L) {
+                    long commentLengthPosition = pos + 20;
+                    file.seek(commentLengthPosition);
+                    int commentLength = file.read() | (file.read() << 8);
+                    if (pos + 22L + commentLength == length) {
+                        eocd = pos;
+                        break;
+                    }
+                }
+            }
+            if (eocd < 0) throw new IOException("ZIP EOCD not found in test archive.");
+            file.seek(eocd + 10);
+            file.write(2); // total entries, low byte
+            file.write(0); // total entries, high byte
+        }
     }
 
     private void markFirstEntryAsUnixSymlink(File zip) throws IOException {
