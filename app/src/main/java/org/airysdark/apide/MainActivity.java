@@ -360,11 +360,11 @@ public final class MainActivity extends Activity {
         String starter = "";
         if (name.endsWith(".h") || name.endsWith(".hpp")) {
             String guard = name.toUpperCase(java.util.Locale.ROOT).replaceAll("[^A-Z0-9]", "_");
-            starter = "#ifndef " + guard + "\\n#define " + guard + "\\n\\n\\n#endif // " + guard + "\\n";
+            starter = "#ifndef " + guard + "\n#define " + guard + "\n\n\n#endif // " + guard + "\n";
         } else if (name.endsWith(".cpp") || name.endsWith(".cc") || name.endsWith(".cxx")) {
-            starter = "// " + name + "\\n\\n";
+            starter = "// " + name + "\n\n";
         } else if (name.endsWith(".c")) {
-            starter = "/* " + name + " */\\n\\n";
+            starter = "/* " + name + " */\n\n";
         }
         try (OutputStream out = getContentResolver().openOutputStream(fileUri, "wt")) {
             if (out == null) throw new IllegalStateException("Could not open the new file for writing.");
@@ -458,19 +458,35 @@ public final class MainActivity extends Activity {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
-        if (requestCode != REQUEST_OPEN_SKETCH && requestCode != REQUEST_SAVE_SKETCH\n                && requestCode != REQUEST_NEW_FILE_FOLDER) return;
+        if (requestCode != REQUEST_OPEN_SKETCH && requestCode != REQUEST_SAVE_SKETCH
+                && requestCode != REQUEST_NEW_FILE_FOLDER) return;
         if (resultCode != RESULT_OK) {
-            status.setText(requestCode == REQUEST_OPEN_SKETCH ? "Open cancelled." : "Save cancelled.");
+            status.setText(requestCode == REQUEST_OPEN_SKETCH ? "Open cancelled."
+                    : requestCode == REQUEST_NEW_FILE_FOLDER ? "New file cancelled." : "Save cancelled.");
             return;
         }
         if (data == null || data.getData() == null) {
+            if (requestCode == REQUEST_NEW_FILE_FOLDER) {
+                status.setText("No sketch folder was selected.");
+                return;
+            }
             reportFileError(requestCode, "The document picker returned no file.");
             return;
         }
 
         Uri uri = data.getData();
         try {
-            if (requestCode == REQUEST_OPEN_SKETCH) {
+            if (requestCode == REQUEST_NEW_FILE_FOLDER) {
+                int flags = data.getFlags() & (Intent.FLAG_GRANT_READ_URI_PERMISSION
+                        | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+                try { getContentResolver().takePersistableUriPermission(uri, flags); }
+                catch (SecurityException ignored) { }
+                getSharedPreferences(FILE_PREFS, MODE_PRIVATE).edit()
+                        .putString(SKETCH_FOLDER_URI, uri.toString()).apply();
+                String name = getSharedPreferences(FILE_PREFS, MODE_PRIVATE)
+                        .getString(PENDING_NEW_FILE_NAME, "test.h");
+                createCompanionFile(uri, name);
+            } else if (requestCode == REQUEST_OPEN_SKETCH) {
                 // Read the complete document before changing editor state. A read failure
                 // therefore leaves the current sketch and its recovery draft untouched.
                 StringBuilder text = new StringBuilder();
@@ -880,8 +896,10 @@ public final class MainActivity extends Activity {
         menu.setOnMenuItemClickListener(item -> {
             switch (item.getItemId()) {
                 case 101:
-                case 111:
                     confirmDiscardIfNeeded(this::promptNewSketch);
+                    return true;
+                case 111:
+                    promptNewCompanionFile();
                     return true;
                 case 102:
                 case 103:
