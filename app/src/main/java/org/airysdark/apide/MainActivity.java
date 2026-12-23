@@ -211,6 +211,10 @@ public final class MainActivity extends Activity {
         root.addView(status, statusParams);
 
         setContentView(root);
+        if (!getSharedPreferences("ap_ide_setup", MODE_PRIVATE)
+                .getBoolean("setup_reviewed", false)) {
+            root.post(this::showFirstRunSetup);
+        }
     }
 
     @Override
