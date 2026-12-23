@@ -43,11 +43,15 @@ Every phase is divided into **four parts** so work can be tracked in smaller, re
 
 #### Part 2 — File handling and recovery
 - [x] Open and save `.ino` files through Android's document picker
+- [x] Report cancelled picker actions and missing document URIs
+- [x] Keep unsaved editor content recoverable when a document read/write fails
 - [x] Warn before discarding edits when opening another sketch or exiting
 - [x] Preserve editor text, filename, and dirty state during activity recreation
 - [x] Persist dirty drafts locally and restore them after process death
 - [x] Clear the recovery draft when the user confirms discarding edits on exit
-- [ ] Harden file-error handling and recovery edge cases
+- [x] Improve document-picker cancellation and missing-URI feedback
+- [x] Preserve and re-persist the unsaved draft after open/save errors, with a fallback message when Android provides no exception detail
+- [ ] Test provider-specific failures and recovery edge cases on-device
 
 #### Part 3 — Code editing experience
 - [x] Add basic newline auto-indentation (inherit leading whitespace and indent four spaces after an opening brace)
