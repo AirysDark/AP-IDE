@@ -17,7 +17,7 @@ public class ArduinoBuildPlanSequenceTest {
         assertEquals(-1, sequence.failedStepIndex);
         assertEquals(2, sequence.steps.size());
         assertEquals("/tools/gcc", sequence.steps.get(0).arguments.get(0));
-        assertEquals("firmware.elf", sequence.steps.get(1).arguments.get(4));
+        assertEquals("firmware.elf", sequence.steps.get(1).arguments.get(3));
         assertTrue(sequence.message.contains("none were executed"));
     }
 
