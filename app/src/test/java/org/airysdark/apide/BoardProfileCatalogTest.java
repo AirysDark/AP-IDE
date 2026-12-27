@@ -64,6 +64,35 @@ public class BoardProfileCatalogTest {
     }
 
     @Test
+    public void customBoardIsResolvedFromPublishedPackageIndexMetadata() throws Exception {
+        String index = "{\"packages\":[{\"name\":\"vendor\",\"platforms\":["
+                + "{\"name\":\"Vendor Boards\",\"version\":\"2.4.0\",\"architecture\":\"vendor-mcu\","
+                + "\"boards\":[{\"name\":\"Example Custom Board X\"}]},"
+                + "{\"name\":\"Other Boards\",\"version\":\"1.0.0\",\"architecture\":\"other\","
+                + "\"boards\":[{\"name\":\"Unrelated Board\"}]}]}]}";
+        java.util.List<ArduinoPlatformCatalog.PlatformVersion> platforms =
+                ArduinoPlatformCatalog.parse(java.util.Collections.singletonList(index));
+
+        java.util.List<ArduinoPlatformCatalog.PlatformVersion> matching =
+                BoardProfileCatalog.filterPlatforms(platforms, "Example Custom Board X");
+        assertEquals(1, matching.size());
+        assertEquals("vendor-mcu", matching.get(0).architecture);
+        assertEquals("2.4.0", matching.get(0).version);
+    }
+
+    @Test
+    public void dynamicBoardLookupIsCaseInsensitiveAndKeepsAllWhenIndexHasNoBoardMetadata() throws Exception {
+        String index = "{\"packages\":[{\"name\":\"vendor\",\"platforms\":["
+                + "{\"name\":\"Vendor Boards\",\"version\":\"2.4.0\",\"architecture\":\"vendor-mcu\","
+                + "\"boards\":[{\"name\":\"Example Custom Board X\"}]},"
+                + "{\"name\":\"Generic Core\",\"version\":\"1.0.0\",\"architecture\":\"generic\"}]}]}";
+        java.util.List<ArduinoPlatformCatalog.PlatformVersion> platforms =
+                ArduinoPlatformCatalog.parse(java.util.Collections.singletonList(index));
+        assertEquals(1, BoardProfileCatalog.filterPlatforms(platforms, "example custom board x").size());
+        assertEquals(platforms.size(), BoardProfileCatalog.filterPlatforms(platforms, "Unlisted Board").size());
+    }
+
+    @Test
     public void persistedCoreMustMatchNewBoardPackageAndArchitecture() {
         BoardProfileCatalog.Profile uno = BoardProfileCatalog.find("Arduino Uno");
         assertTrue(BoardProfileCatalog.matchesSelectedCore(uno, "arduino", "avr"));
