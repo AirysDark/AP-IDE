@@ -476,7 +476,7 @@ The SDK Manager now includes **Validate selected core metadata**. It checks that
 The SDK core picker now filters the refreshed package indexes by the selected board's exact `packager:architecture` mapping when that mapping is known. It reports a clear no-match message instead of accidentally offering an unrelated core. `Not selected` continues to show the full catalogue. This is still selection/filtering only; installation and compilation remain disabled.
 
 
-**Latest verified CI:** GitHub Actions run [52075655121](https://github.com/AirysDark/AP-IDE/actions/runs/52075655121) completed successfully on 2026-12-27, including JVM unit tests, the debug APK build, and APK artifact upload. This verifies that commit `3e4d388` builds; it does not mean Arduino compilation or USB flashing is implemented.
+**Latest verified CI:** GitHub Actions run [52080541960](https://github.com/AirysDark/AP-IDE/actions/runs/52080541960) completed successfully on 2026-12-27 for commit `1e0f219` (save-to-file manifest export). The run passed JVM unit tests, debug APK build, and APK artifact upload. This verifies that commit builds; it does not mean Arduino sketch compilation or USB flashing is implemented.
 
 ### Android tool dependency preflight
 
