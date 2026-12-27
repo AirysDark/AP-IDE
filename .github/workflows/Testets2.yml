@@ -37,7 +37,6 @@ jobs:
       AVR_LIBC_SOURCE_VER: "2.2.1"
       NDK_HOST: "aarch64-linux-android"
       API_LEVEL: "24"
-      FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
 
     steps:
       - name: Checkout repository
@@ -116,7 +115,6 @@ jobs:
           set -euxo pipefail
           cd "work/src/gcc-${GCC_SOURCE_VER}"
           ./contrib/download_prerequisites
-          rm -rf isl*
 
       - name: Cross-compile AVR binutils, GCC, and avr-libc
         shell: bash
@@ -125,40 +123,36 @@ jobs:
           mkdir -p work/src work/build-binutils work/build-gcc work/build-libc work/avr-gcc-root dist
           PREFIX="$PWD/work/avr-gcc-root"
 
-          # Build Android-hosted AVR binutils; keep build helpers native to Ubuntu.
-          test -n "${BINUTILS_VER}"
-          test -n "${GCC_SOURCE_VER}"
-          test -n "${NDK_HOST}"
-          test -f "work/src/binutils-${BINUTILS_VER}/configure"
-          test -f "work/src/gcc-${GCC_SOURCE_VER}/configure"
+          # Build the Android-hosted AVR binutils. Keep host build helpers on
+          # Ubuntu's native compiler; only the target tools use the NDK compiler.
           (
             cd work/build-binutils
-            ../src/binutils-\${BINUTILS_VER}/configure \
-              --build=x86_64-pc-linux-gnu \
-              --host="\${NDK_HOST}" --target=avr --prefix="$PREFIX" \
-              --disable-nls --disable-werror --disable-shared \
-              --with-static-standard-libraries \
-              CC="$NDK_CC" CXX="$NDK_CXX" AR="$NDK_AR" RANLIB="$NDK_RANLIB" STRIP="$NDK_STRIP" \
-              CC_FOR_BUILD=gcc CXX_FOR_BUILD=g++
-            make -j"$(nproc)" || make -j1
+            CC="$NDK_CC" CXX="$NDK_CXX" AR="$NDK_AR" RANLIB="$NDK_RANLIB" STRIP="$NDK_STRIP" \
+            CC_FOR_BUILD=gcc CXX_FOR_BUILD=g++ \
+              ../src/binutils-${BINUTILS_VER}/configure \
+                --build=x86_64-pc-linux-gnu \
+                --host="${NDK_HOST}" --target=avr --prefix="$PREFIX" \
+                --disable-nls --disable-werror --disable-shared \
+                --with-static-standard-libraries
+            make -j"$(nproc)"
             make install-strip
           )
 
-          # GCC build-time generators run natively; NDK builds Android-hosted tools.
+          # GCC build-time generators run natively; compiler binaries being
+          # produced for AP-IDE are built with the Android NDK.
           (
             cd work/build-gcc
-            ../src/gcc-\${GCC_SOURCE_VER}/configure \
-              --build=x86_64-pc-linux-gnu \
-              --host="\${NDK_HOST}" --target=avr --prefix="$PREFIX" \
-              --enable-languages=c,c++ --disable-nls --disable-libssp \
-              --disable-shared --disable-threads --disable-libstdcxx-pch \
-              --without-isl --with-dwarf2 \
-              --with-as="$PREFIX/bin/avr-as" --with-ld="$PREFIX/bin/avr-ld" \
-              CC="$NDK_CC" CXX="$NDK_CXX" AR="$NDK_AR" RANLIB="$NDK_RANLIB" STRIP="$NDK_STRIP" \
-              CC_FOR_BUILD=gcc CXX_FOR_BUILD=g++ AR_FOR_BUILD=ar RANLIB_FOR_BUILD=ranlib \
-              --with-stage1-ldflags="-static-libstdc++ -static-libgcc" \
-              --with-boot-ldflags="-static-libstdc++ -static-libgcc"
-            make -j"$(nproc)" all-gcc || make -j1 all-gcc
+            CC="$NDK_CC" CXX="$NDK_CXX" AR="$NDK_AR" RANLIB="$NDK_RANLIB" STRIP="$NDK_STRIP" \
+            CC_FOR_BUILD=gcc CXX_FOR_BUILD=g++ \
+              ../src/gcc-${GCC_SOURCE_VER}/configure \
+                --build=x86_64-pc-linux-gnu \
+                --host="${NDK_HOST}" --target=avr --prefix="$PREFIX" \
+                --enable-languages=c,c++ --disable-nls --disable-libssp \
+                --disable-shared --disable-threads --disable-libstdcxx-pch \
+                --with-dwarf2 --with-as="$PREFIX/bin/avr-as" --with-ld="$PREFIX/bin/avr-ld" \
+                --with-stage1-ldflags="-static-libstdc++ -static-libgcc" \
+                --with-boot-ldflags="-static-libstdc++ -static-libgcc"
+            make -j"$(nproc)" all-gcc
             make install-strip-gcc
           )
 
@@ -207,35 +201,6 @@ jobs:
           )
           test -x work/ota-root/bin/arduinoOTA
           tar -czf "dist/arduinoOTA-${ARDUINO_OTA_VER}-android-arm64-v8a.tar.gz" -C work/ota-root .
-
-      - name: Stage jniLibs/arm64-v8a bundle (W^X compliant ELF executables)
-        run: |
-          set -euo pipefail
-          mkdir -p work/jnilibs/arm64-v8a
-          DEST="$PWD/work/jnilibs/arm64-v8a"
-
-          for bin_path in \
-            work/avr-gcc-root/bin/avr-gcc \
-            work/avr-gcc-root/bin/avr-g++ \
-            work/avr-gcc-root/bin/avr-ar \
-            work/avr-gcc-root/bin/avr-objcopy \
-            work/avr-gcc-root/bin/avr-size \
-            work/avr-gcc-root/avr/bin/as \
-            work/avr-gcc-root/avr/bin/ld \
-            work/avrdude-root/bin/avrdude \
-            work/ota-root/bin/arduinoOTA; do
-            if [ -f "$bin_path" ]; then
-              cp -L "$bin_path" "$DEST/lib$(basename "$bin_path").so"
-            fi
-          done
-
-          find work/avr-gcc-root/libexec/gcc/avr -maxdepth 2 -type f 2>/dev/null | while read -r internal_bin; do
-            if file "$internal_bin" | grep -q "ELF"; then
-              cp -L "$internal_bin" "$DEST/lib$(basename "$internal_bin").so"
-            fi
-          done
-
-          (cd work/jnilibs && zip -r "$PWD/../../dist/jniLibs-arm64-v8a.zip" arm64-v8a)
 
       - name: Validate tool artifacts
         run: |
