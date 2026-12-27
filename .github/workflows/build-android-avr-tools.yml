@@ -19,7 +19,8 @@ jobs:
     runs-on: ubuntu-latest
     env:
       RELEASE_TAG: ${{ github.event.inputs.release_tag || github.ref_name }}
-      TERMUX_REPO: https://termux.dev
+      TERMUX_REPO: https://packages.termux.dev/apt/termux-main
+      TERMUX_MIRROR: https://grimler.se/termux/termux-main
       AVR_GCC_VER: "7.3.0-atmel3.6.1-arduino7"
       AVRDUDE_VER: "8.0.0-arduino1"
       ARDUINO_OTA_VER: "1.3.0"
@@ -27,7 +28,7 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Install build dependencies
         run: |
@@ -35,7 +36,7 @@ jobs:
           sudo apt-get install -y binutils xz-utils patchelf curl jq python3
 
       - name: Set up Go for arduinoOTA
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@v6
         with:
           go-version: '1.22'
 
@@ -44,7 +45,12 @@ jobs:
           mkdir -p work/debs work/avr-gcc-root work/avrdude-root dist
 
           # Download Termux aarch64 Packages index
-          curl -fsSL "$TERMUX_REPO/dists/stable/main/binary-aarch64/Packages" -o work/Packages
+          # Use the canonical Termux APT endpoint, then retry via a mirror if needed.
+          if ! curl --retry 2 --retry-delay 2 -fsSL "$TERMUX_REPO/dists/stable/main/binary-aarch64/Packages" -o work/Packages; then
+            echo "::warning::Primary Termux endpoint failed; trying mirror $TERMUX_MIRROR"
+            TERMUX_REPO="$TERMUX_MIRROR"
+            curl --retry 2 --retry-delay 2 -fsSL "$TERMUX_REPO/dists/stable/main/binary-aarch64/Packages" -o work/Packages
+          fi
 
           download_and_extract() {
             local pkg="$1"
@@ -104,7 +110,7 @@ jobs:
       - name: Cross-compile arduinoOTA for android-arm64-v8a
         run: |
           mkdir -p work/ota-src work/ota-root/bin
-          curl -fsSL "https://github.com{ARDUINO_OTA_VER}.tar.gz" -o work/ota.tar.gz
+          curl --retry 2 --retry-delay 2 -fsSL "https://github.com/arduino/arduinoOTA/archive/refs/tags/${ARDUINO_OTA_VER}.tar.gz" -o work/ota.tar.gz
           tar -xzf work/ota.tar.gz -C work/ota-src --strip-components=1
           (
             cd work/ota-src
@@ -124,7 +130,7 @@ jobs:
 
           repo = os.environ["GITHUB_REPOSITORY"]
           tag = os.environ["RELEASE_TAG"]
-          base_url = f"https://github.com{repo}/releases/download/{tag}"
+          base_url = f"https://github.com/{repo}/releases/download/{tag}"
 
           avr_gcc_ver = os.environ["AVR_GCC_VER"]
           avrdude_ver = os.environ["AVRDUDE_VER"]
@@ -154,7 +160,7 @@ jobs:
                   {
                       "name": "arduino",
                       "maintainer": "Arduino (Android ARM64 Port)",
-                      "websiteURL": f"https://github.com{repo}",
+                      "websiteURL": f"https://github.com/{repo}",
                       "email": "",
                       "platforms": [
                           {
