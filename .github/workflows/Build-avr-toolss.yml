@@ -1,4 +1,4 @@
-name: Build Android AVR Tools
+name: Build Andro arv
 
 on:
   workflow_dispatch:
