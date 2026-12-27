@@ -95,7 +95,7 @@ public class ArduinoBuildManifestTest {
         ArduinoBuildManifest manifest = create(libs);
         assertTrue(manifest.valid);
         String json = manifest.toJson();
-        assertTrue(json.contains("Wire"));
+        assertTrue(json.contains("Wire\\\"Compat"));
         assertTrue(json.contains("1.0\\\\test"));
     }
 }
