@@ -138,12 +138,18 @@ jobs:
             make -j"$(nproc)" all-gcc
             make install-strip-gcc
           )
-          # Reuse target libraries built by the native AVR compiler; GCC itself is
-          # built for Android and is not executed on the Linux runner.
+          # Copy target libgcc built by the native build compiler, then build
+          # avr-libc from its official source archive into the Android tool prefix.
           mkdir -p "$PREFIX/lib/gcc/avr"
           cp -a work/host-avr-prefix/lib/gcc/avr/. "$PREFIX/lib/gcc/avr/"
-          mkdir -p "$PREFIX/avr"
-          cp -a /usr/lib/avr/. "$PREFIX/avr/"
+          AVR_LIBC_SRC="$(find work/src -maxdepth 1 -type d -name 'avr-libc-*' -print -quit)"
+          test -n "$AVR_LIBC_SRC"
+          (
+            cd "$AVR_LIBC_SRC"
+            ./configure --host=avr --prefix="$PREFIX"
+            make -j"$(nproc)"
+            make install
+          )
           tar -czf "dist/avr-gcc-${AVR_GCC_VER}-android-arm64-v8a.tar.gz" -C "$PREFIX" .
 
       - name: Cross-compile avrdude for Android ARM64
@@ -188,9 +194,9 @@ jobs:
           python3 - <<'PY'
           import os, tarfile
           checks = {
-              "dist/avr-gcc-${{ env.AVR_GCC_VER }}-android-arm64-v8a.tar.gz": ["bin/avr-gcc", "bin/avr-g++", "bin/avr-ar", "bin/avr-objcopy", "bin/avr-size"],
-              "dist/avrdude-${{ env.AVRDUDE_VER }}-android-arm64-v8a.tar.gz": ["bin/avrdude"],
-              "dist/arduinoOTA-${{ env.ARDUINO_OTA_VER }}-android-arm64-v8a.tar.gz": ["bin/arduinoOTA"],
+              f"dist/avr-gcc-{os.environ['AVR_GCC_VER']}-android-arm64-v8a.tar.gz": ["bin/avr-gcc", "bin/avr-g++", "bin/avr-ar", "bin/avr-objcopy", "bin/avr-size"],
+              f"dist/avrdude-{os.environ['AVRDUDE_VER']}-android-arm64-v8a.tar.gz": ["bin/avrdude"],
+              f"dist/arduinoOTA-{os.environ['ARDUINO_OTA_VER']}-android-arm64-v8a.tar.gz": ["bin/arduinoOTA"],
           }
           for archive, required in checks.items():
               with tarfile.open(archive, "r:gz") as tf:
