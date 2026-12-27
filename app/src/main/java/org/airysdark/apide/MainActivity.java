@@ -982,7 +982,7 @@ public final class MainActivity extends Activity {
         ArduinoBuildManifest manifest = ArduinoBuildManifest.create(
                 projectSettingsError == null && snapshot.valid ? snapshot.fingerprint : "",
                 boardId, manifestPackage, manifestVersion, manifestArchitecture,
-                projectSettings.getRequiredLibraries());
+                projectSettings.getRequiredLibraries(), snapshot.valid ? snapshot.fileNames : java.util.Collections.<String>emptyList());
         report.append("\nBuild manifest: ").append(manifest.valid && projectSettingsError == null
                 ? "identity ready" : "incomplete").append("\n");
         if (projectSettingsError != null) {
