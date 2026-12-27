@@ -3,9 +3,50 @@
 AP-IDE is a native Android Arduino IDE project, designed to run on Android phones such as the Samsung Galaxy Note20. Its decision logic is now isolated in the JVM-testable `ArduinoBuildReadiness` evaluator, with tests covering no selection, exact-version mismatch, disabled cores, enabled cores that still lack a toolchain, and unreadable inventory. The evaluator deliberately never reports compilation as available until a real Android-compatible compiler is integrated. The goal is to develop, compile, and eventually upload Arduino sketches directly from Android, with support planned for classic Arduino boards and ESP32 devices.
 
 
+## End-to-end Android IDE architecture
+
+This section records the target architecture AP-IDE is working toward and labels the current implementation honestly. ArduinoDroid is a reference for the general design pattern, not a source-code dependency; AP-IDE must use its own implementation and reviewed, appropriately licensed upstream components.
+
+### 1. Android UI, storage and toolchain layer
+
+- **Android/Java application layer:** editor and tabs, sketch/file management, board and core selection, Boards Manager URLs, library/core inventory, USB permissions, diagnostics and orchestration.
+- **Managed toolchain layer (planned):** install versioned, checksum-validated compiler and uploader packages into app-managed storage. A downloaded archive or registered core metadata is not proof that executable tools are installed.
+- **Native execution constraint:** Android app storage, SELinux and executable-memory policies mean desktop Linux binaries cannot simply be copied into a writable directory and assumed runnable. AP-IDE must verify ARM64 ABI, Android/Bionic linkage, dynamic dependencies, executable layout and process-launch behaviour. Packaging native tools in `jniLibs/arm64-v8a` or using JNI is a candidate design, not a universal workaround or an implementation claim. Any extraction/install strategy must be tested on supported Android versions without bypassing platform security controls.
+- **Root and non-root:** ordinary editing, document access and supported Android USB host operations should work without root. Root mode is an optional, separately authorized capability; a root status probe does not itself implement privileged USB access or custom driver installation.
+
+### 2. Sketch preprocessing and build pipeline
+
+The intended build pipeline is a sequence of platform-defined stages, not a single hard-coded AVR command:
+
+1. **Snapshot source and settings:** capture open sketch tabs, selected FQBN/board, exact core and library pins, and stable source identity.
+2. **Preprocess `.ino` tabs:** join tabs in deterministic order, normalize line endings/BOM, include `Arduino.h` when needed, and generate safe forward declarations for supported function forms. The current prototype scanner is deliberately limited and is not a complete C++ parser.
+3. **Compile core, sketch and libraries:** invoke the selected platform's compiler with resolved board properties, variant headers, include paths and flags. AVR examples use `avr-gcc`/`avr-g++`; ESP32 and other architectures use their own toolchains.
+4. **Archive and link where required:** run the platform's declared archive/link recipes (for AVR, this commonly includes `avr-ar` and `avr-gcc`) and produce the platform's expected executable output.
+5. **Convert firmware where required:** for AVR, `avr-objcopy` commonly converts ELF output to Intel HEX. Other platforms may produce different artifact formats.
+6. **Validate outputs and report diagnostics:** require successful stage exit codes and expected non-empty artifacts; preserve bounded logs and actionable errors.
+
+**Current boundary:** AP-IDE has source snapshot/preprocessing groundwork, platform recipe planning, toolchain preflight and a bounded process-runner foundation. The complete BuildExecutor is not yet wired into Compile, and a validated Android-native AVR compiler/toolchain has not yet passed an on-device end-to-end acceptance test. Desktop CI builds are reference builds only.
+
+### 3. USB OTG and serial transport
+
+Android apps generally use the Android USB Host API rather than expecting desktop device nodes such as `/dev/ttyUSB0` or `/dev/ttyACM0`. AP-IDE uses the open-source `usb-serial-for-android` library for bridge drivers it recognizes, requests per-device USB permission, and exposes serial-monitor groundwork. Common bridge families include FTDI, CH340/CH341, CP210x and CDC/ACM, but actual support depends on the library's driver table and the device's USB descriptors; the list is not a promise that every board or clone works.
+
+DTR/RTS reset behaviour is board/adapter dependent. It must be tested rather than assumed from a generic description. USB host permission is not root permission, and AP-IDE does not treat USB devices as ordinary Linux serial device files.
+
+### 4. Firmware upload engines
+
+- **AVR STK500v1 path (current limited implementation):** Flash accepts a user-selected Intel HEX file, validates it, then uses a supported USB serial port and STK500v1 protocol for compatible ATmega328P-class bootloaders. It uses 128-byte pages and reports progress. Physical hardware success is not yet verified.
+- **Other AVR protocols (planned):** STK500v2/Wiring and other programmer paths require their own explicit protocol implementation or a validated compatible uploader.
+- **ESP8266/ESP32 and other platforms (planned):** require platform-specific upload tools/protocols, such as an appropriately validated esptool path. The current STK500v1 uploader must never be used for these targets.
+- **Build-to-Flash connection (planned):** Flash should offer the artifact from the last successful build and check that the artifact, selected board and upload protocol agree. Manual HEX selection remains an advanced path, not evidence that Compile is integrated.
+
+### 5. Serial monitor and Bluetooth
+
+The USB serial monitor is a separate transport feature from flashing. It should support a selected device/port, baud rate, receive/transmit, bounded output and clean disconnect/error handling; hardware-specific behaviour still needs device testing. Bluetooth serial is **not implemented**: future Bluetooth Classic SPP or BLE support must be a separate transport adapter with the appropriate Android permissions, pairing/connection handling and protocol-specific read/write tests.
+
 ### USB serial transport groundwork
 
-The Android app declares the optional USB host feature and includes the open-source `usb-serial-for-android` library (Mik3y). AP-IDE now enumerates devices recognized by the library's default driver table, displays VID/PID and port counts, requests Android USB permission, and opens a basic interactive serial monitor for the first port. The monitor supports configurable baud rate, 8-N-1 framing, UTF-8 receive display, text transmit, optional CR/LF, and bounded output buffering. It does not yet implement board-specific upload protocols, automatic reconnect, or custom VID/PID driver tables. Devices without USB host support can still install the app because the feature is optional. USB OTG adapters, cable wiring, device permissions, baud rates, and physical board compatibility still require hardware testing; CI cannot validate those behaviours.
+The Android app declares the optional USB host feature and includes the open-source `usb-serial-for-android` library (Mik3y). AP-IDE enumerates devices recognized by the library's default driver table, displays VID/PID and port counts, requests Android USB permission, and provides a basic serial monitor for a selected supported port. The monitor supports configurable baud rate, 8-N-1 framing, UTF-8 receive display, text transmit, optional CR/LF, and bounded output buffering. Automatic reconnect and custom VID/PID driver tables are not implemented. Devices without USB host support can still install the app because the feature is optional. USB OTG adapters, cable wiring, device permissions, baud rates, and physical board compatibility still require hardware testing; CI cannot validate those behaviours.
 
 
 
