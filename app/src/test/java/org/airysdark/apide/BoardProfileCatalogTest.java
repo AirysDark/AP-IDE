@@ -5,6 +5,14 @@ import static org.junit.Assert.*;
 
 public class BoardProfileCatalogTest {
     @Test
+    public void newestCoreVersionComparisonUsesNumericSegmentsAndPrefersStableRelease() {
+        assertTrue(MainActivity.compareCoreVersions("3.10.0", "3.9.9") > 0);
+        assertTrue(MainActivity.compareCoreVersions("1.2.3", "1.2.3-rc1") > 0);
+        assertTrue(MainActivity.compareCoreVersions("2.0.0-rc2", "2.0.0-rc1") > 0);
+        assertEquals(0, MainActivity.compareCoreVersions("1.02.0", "1.2.0"));
+    }
+
+    @Test
     public void mapsClassicUnoToAvrCore() {
         BoardProfileCatalog.Profile profile = BoardProfileCatalog.find("Arduino Uno");
         assertEquals("avr", profile.architecture);
