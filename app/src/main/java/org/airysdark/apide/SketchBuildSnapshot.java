@@ -46,7 +46,7 @@ final class SketchBuildSnapshot {
                 return new Result(false, "", Collections.<String>emptyList(), "A source tab has no filename.");
             String name = source.name.trim();
             if (name.length() > 255 || name.equals(".") || name.equals("..")
-                    || name.contains("/") || name.contains("\\\\"))
+                    || name.contains("/") || name.contains("\\"))
                 return new Result(false, "", Collections.<String>emptyList(),
                         "Source filename must be a leaf filename of at most 255 characters: " + name);
             for (int i = 0; i < name.length(); i++) {
