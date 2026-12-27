@@ -55,7 +55,7 @@ public final class ArduinoBuildManifest {
         Map<String, String> namesIgnoringCase = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
         if (libraryVersions != null) {
             if (libraryVersions.size() > 256) {
-                return invalid("Library requirements exceed the limit of 256.", source, board, pkg, version, arch, libs, Collections.<String>emptyList());
+                return invalid("Library requirements exceed the limit of 256.", source, board, pkg, version, arch, libs);
             }
             for (Map.Entry<String, String> e : libraryVersions.entrySet()) {
                 String name = clean(e.getKey());
