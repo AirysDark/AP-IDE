@@ -172,7 +172,7 @@ jobs:
             RANLIB="$NDK_RANLIB" \
             NM="$NDK_BIN/llvm-nm" \
             STRIP="$NDK_STRIP" \
-            LDFLAGS="-Wl,--no-relax" \
+            LDFLAGS="-Wl,--no-relax -pie" \
             CC_FOR_BUILD=gcc \
             CXX_FOR_BUILD=g++ \
             AR_FOR_BUILD=ar \
@@ -191,12 +191,13 @@ jobs:
                 --disable-libstdcxx-pch \
                 --disable-lto \
                 --disable-plugin \
+                --enable-host-pie \
                 --without-isl \
                 --with-dwarf2 \
                 --with-as="$PREFIX/bin/avr-as" \
                 --with-ld="$PREFIX/bin/avr-ld" \
-                --with-stage1-ldflags="-static-libstdc++ -static-libgcc -Wl,--no-relax" \
-                --with-boot-ldflags="-static-libstdc++ -static-libgcc -Wl,--no-relax"
+                --with-stage1-ldflags="-static-libstdc++ -static-libgcc -Wl,--no-relax -pie" \
+                --with-boot-ldflags="-static-libstdc++ -static-libgcc -Wl,--no-relax -pie"
             # Serial compilation avoids reusing partially generated objects if
             # a cross-compiled host utility fails; it also makes failures reproducible.
             make -j1 all-gcc
