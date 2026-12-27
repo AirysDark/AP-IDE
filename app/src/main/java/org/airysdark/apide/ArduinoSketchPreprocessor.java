@@ -136,7 +136,7 @@ public final class ArduinoSketchPreprocessor {
                 i++;
             } else if (c == '/' && next == '/') {
                 while (i < source.length() && source.charAt(i) != 10) i++;
-                if (i < source.length()) visible.append('\n');
+                if (i < source.length()) i--;
             } else if (c == 34) {
                 stringLiteral = true;
                 visible.append(' ');
