@@ -78,6 +78,27 @@ public class ArduinoBuildManifestTest {
         assertEquals(json, create(libs).toJson());
     }
 
+
+    @Test public void sourceFilesAreExportedAndAffectManifestFingerprint() {
+        String source = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+        ArduinoBuildManifest one = ArduinoBuildManifest.create(source, "arduino:avr:uno",
+                "arduino", "1.8.6", "avr", null, java.util.Arrays.asList("Main.ino", "Pins.h"));
+        ArduinoBuildManifest two = ArduinoBuildManifest.create(source, "arduino:avr:uno",
+                "arduino", "1.8.6", "avr", null, java.util.Arrays.asList("Main.ino"));
+        assertTrue(one.valid);
+        assertTrue(one.toJson().contains("sourceFiles"));
+        assertTrue(one.toJson().contains("Pins.h"));
+        assertNotEquals(one.fingerprint, two.fingerprint);
+    }
+
+    @Test public void sourceFilesRejectTraversalAndCaseInsensitiveDuplicates() {
+        String source = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+        assertFalse(ArduinoBuildManifest.create(source, "arduino:avr:uno",
+                "arduino", "1.8.6", "avr", null, java.util.Arrays.asList("../Main.ino")).valid);
+        assertFalse(ArduinoBuildManifest.create(source, "arduino:avr:uno",
+                "arduino", "1.8.6", "avr", null, java.util.Arrays.asList("Main.ino", "main.ino")).valid);
+    }
+
     @Test public void invalidManifestCannotBeExported() {
         ArduinoBuildManifest invalid = ArduinoBuildManifest.create(
                 "bad", "arduino:avr:uno", "arduino", "1.8.6", "avr", null);
