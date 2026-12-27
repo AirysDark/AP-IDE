@@ -34,7 +34,7 @@ public class ArduinoSketchPreprocessorTest {
         ArduinoSketchPreprocessor.Result lineComment = ArduinoSketchPreprocessor.preprocess(Arrays.asList(
                 new ArduinoSketchPreprocessor.SourceTab("Main.ino",
                         "// #include <Arduino.h>\nvoid setup() {}")));
-        assertTrue(lineComment.generatedSource.startsWith("#include <Arduino.h>\\n"));
+        assertTrue(lineComment.generatedSource.startsWith("#include <Arduino.h>\n"));
 
         ArduinoSketchPreprocessor.Result blockComment = ArduinoSketchPreprocessor.preprocess(Arrays.asList(
                 new ArduinoSketchPreprocessor.SourceTab("Main.ino",
