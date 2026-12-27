@@ -114,6 +114,18 @@ public class ArduinoBuildManifestTest {
         assertEquals(java.util.Arrays.asList("Main.ino", "Pins.cpp", "Zed.h"), first.sourceFiles);
     }
 
+    @Test public void sourceFilesRejectUnsupportedExtensionsAndExtensionlessNames() {
+        String source = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+        assertFalse(ArduinoBuildManifest.create(source, "arduino:avr:uno",
+                "arduino", "1.8.6", "avr", null, java.util.Arrays.asList("notes.txt")).valid);
+        assertFalse(ArduinoBuildManifest.create(source, "arduino:avr:uno",
+                "arduino", "1.8.6", "avr", null, java.util.Arrays.asList("Main")).valid);
+        assertTrue(ArduinoBuildManifest.create(source, "arduino:avr:uno",
+                "arduino", "1.8.6", "avr", null,
+                java.util.Arrays.asList("Main.ino", "Pins.h", "Driver.cpp", "Types.hpp",
+                        "legacy.c", "compat.cc", "module.cxx")).valid);
+    }
+
     @Test public void sourceFilenameListMustNotBeEmpty() {
         String source = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
         ArduinoBuildManifest result = ArduinoBuildManifest.create(source, "arduino:avr:uno",
