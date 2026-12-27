@@ -46,6 +46,27 @@ public class ArduinoBuildReadinessTest {
         assertTrue(report.format().contains("Android-native compiler/toolchain"));
     }
 
+    @Test public void projectBoardMustBeSelectedAndSupportedByInstalledCore() throws Exception {
+        File base = Files.createTempDirectory("apide-board-readiness").toFile();
+        ArduinoCoreInventory inventory = inventory(base);
+
+        ArduinoBuildReadiness.Report missingBoard = ArduinoBuildReadiness.evaluate(
+                "", "arduino:avr", "1.8.6", "avr", inventory.list(), null);
+        assertEquals(ArduinoBuildReadiness.State.BOARD_NOT_SELECTED, missingBoard.state);
+        assertTrue(missingBoard.format().contains("board ID"));
+
+        ArduinoBuildReadiness.Report matchingBoard = ArduinoBuildReadiness.evaluate(
+                "arduino:avr:uno", "arduino:avr", "1.8.6", "avr", inventory.list(), null);
+        assertEquals(ArduinoBuildReadiness.State.TOOLCHAIN_MISSING, matchingBoard.state);
+        assertTrue(matchingBoard.format().contains("Android-native compiler/toolchain"));
+
+        ArduinoBuildReadiness.Report mismatchedBoard = ArduinoBuildReadiness.evaluate(
+                "arduino:avr:mega", "arduino:avr", "1.8.6", "avr", inventory.list(), null);
+        assertEquals(ArduinoBuildReadiness.State.CORE_BOARD_MISMATCH, mismatchedBoard.state);
+        assertTrue(mismatchedBoard.format().contains("not listed as supported"));
+        assertFalse(mismatchedBoard.canCompile());
+    }
+
     @Test public void reportsUnreadableInventoryWithoutPretendingReady() {
         ArduinoBuildReadiness.Report report = ArduinoBuildReadiness.evaluate(
                 "arduino:avr", "1.8.6", "avr", null, "registry checksum mismatch");
