@@ -7,7 +7,14 @@ public class SketchSourceAnalyzerTest {
         assertTrue(SketchSourceAnalyzer.analyze("void setup() { }\nvoid loop() { }\n").passed);
     }
     @Test public void ignoresBracesInStringsAndComments() {
-        assertTrue(SketchSourceAnalyzer.analyze("void setup(){ const char* s = \"}\"; // {\n}\n/* } */ void loop(){}").passed);
+        assertTrue(SketchSourceAnalyzer.analyze("void setup(){ const char* s = \"}\"; // {
+    @Test public void detectsUnterminatedBlockComment() {
+        SketchSourceAnalyzer.Result r = SketchSourceAnalyzer.analyze(
+                "void setup() {} void loop() {} /* comment never closes");
+        assertFalse(r.passed);
+        assertTrue(r.message.contains("block comment"));
+    }
+\n}\n/* } */ void loop(){}").passed);
     }
     @Test public void ignoresFakeFunctionsInComments() {
         SketchSourceAnalyzer.Result r = SketchSourceAnalyzer.analyze("// void setup() {}\n/* void loop() {} */");
