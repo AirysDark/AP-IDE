@@ -17,8 +17,18 @@ public class ArduinoToolchainHostSupportTest {
     public void identifiesExplicitAndroidHostAsCandidateNotGuaranteedSupport() {
         assertEquals(ArduinoToolchainHostSupport.HostKind.ANDROID_CANDIDATE,
                 ArduinoToolchainHostSupport.classify("aarch64-linux-android"));
+        assertEquals(ArduinoToolchainHostSupport.HostKind.ANDROID_CANDIDATE,
+                ArduinoToolchainHostSupport.classify("android-arm64"));
         assertTrue(ArduinoToolchainHostSupport.compatibilityMessage(
                 "aarch64-linux-android", "arm64-v8a").contains("not proof of compatibility"));
+    }
+
+    @Test
+    public void androidMustBeACompleteHostToken() {
+        assertEquals(ArduinoToolchainHostSupport.HostKind.OTHER,
+                ArduinoToolchainHostSupport.classify("notandroid"));
+        assertEquals(ArduinoToolchainHostSupport.HostKind.OTHER,
+                ArduinoToolchainHostSupport.classify("androidish-aarch64"));
     }
 
     @Test

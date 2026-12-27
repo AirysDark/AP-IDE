@@ -22,8 +22,11 @@ public final class ArduinoToolchainHostSupport {
         String value = host.trim().toLowerCase(java.util.Locale.ROOT);
         if (value.isEmpty()) return HostKind.OTHER;
 
-        // Deliberately require an explicit Android marker; Linux ARM is not sufficient.
-        if (value.contains("android")) return HostKind.ANDROID_CANDIDATE;
+        // Require "android" as a complete host token. A substring such as "notandroid"
+        // must not accidentally qualify an archive as an Android candidate.
+        if (value.matches(".*(^|[-_.])android($|[-_.]).*")) {
+            return HostKind.ANDROID_CANDIDATE;
+        }
         if (value.contains("windows") || value.contains("mingw") || value.contains("msys")) {
             return HostKind.WINDOWS;
         }
