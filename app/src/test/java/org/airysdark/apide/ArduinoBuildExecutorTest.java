@@ -53,6 +53,17 @@ public class ArduinoBuildExecutorTest {
         assertTrue(invalidResult.message.contains("complete, valid ordered build plan"));
     }
 
+    @Test public void combinedOutputLimitIncludesTruncationMarker() {
+        StringBuilder output = new StringBuilder();
+        char[] large = new char[ArduinoBuildExecutor.MAX_TOTAL_OUTPUT_CHARS + 100];
+        java.util.Arrays.fill(large, 'x');
+
+        ArduinoBuildExecutor.appendOutput(output, new String(large));
+
+        assertEquals(ArduinoBuildExecutor.MAX_TOTAL_OUTPUT_CHARS, output.length());
+        assertTrue(output.toString().endsWith("[combined build output reached its limit]"));
+    }
+
     @Test public void failsClosedForInvalidTimeoutWithoutRuntimeProof() {
         ArduinoBuildExecutor.Result result = ArduinoBuildExecutor.execute(validSequence(),
                 new File("/tools"), new File("."), null, 0);
