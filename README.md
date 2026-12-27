@@ -540,3 +540,10 @@ Added `ArduinoAndroidCompilerPreflight`, which composes the existing managed-too
 ### Android AVR toolchain feasibility investigation
 
 A focused feasibility spike now tracks an Android-native Clang/LLVM AVR candidate, its missing-linker/runtime risks, and the proof required before enabling Compile. See [Android AVR compiler feasibility spike](docs/ANDROID_AVR_TOOLCHAIN_SPIKE.md). Termux provides evidence that native Android Clang can target AVR, but this does not by itself supply a complete Arduino AVR toolchain or establish that Termux binaries can be bundled into AP-IDE.
+
+
+### UNO R3 compiler acceptance fixture
+
+Added a minimal Blink sketch and a repeatable acceptance checklist for the first end-to-end AVR build target. The fixture defines the expected UNO R3 target, a pinned desktop Arduino CLI reference build, and explicit on-device gates for AVR linking, runtime/header availability, Arduino preprocessing, output comparison, error handling, and repeatability. The fixture is not proof of compilation: Android-native AVR compilation and firmware upload remain unavailable until those gates are passed.
+
+See [UNO R3 toolchain smoke test](toolchain-tests/uno-r3-smoke/README.md).
