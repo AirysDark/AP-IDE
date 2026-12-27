@@ -2,7 +2,14 @@ package org.airysdark.apide;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.app.PendingIntent;
+import android.content.BroadcastReceiver;
+import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
+import android.hardware.usb.UsbDevice;
+import android.hardware.usb.UsbManager;
+import android.os.Build;
 import android.database.Cursor;
 import android.graphics.Typeface;
 import android.net.Uri;
@@ -40,6 +47,18 @@ public final class MainActivity extends Activity {
     private static final int REQUEST_SAVE_SKETCH = 102;
     private static final int REQUEST_NEW_FILE_FOLDER = 103;
     private static final int REQUEST_EXPORT_MANIFEST = 104;
+    private static final String ACTION_USB_PERMISSION = "org.airysdark.apide.USB_PERMISSION";
+    private boolean usbPermissionReceiverRegistered;
+    private final BroadcastReceiver usbPermissionReceiver = new BroadcastReceiver() {
+        @Override public void onReceive(Context context, Intent intent) {
+            if (!ACTION_USB_PERMISSION.equals(intent.getAction())) return;
+            boolean granted = intent.getBooleanExtra(UsbManager.EXTRA_PERMISSION_GRANTED, false);
+            status.setText(granted
+                    ? "USB permission granted. Select the device again to continue."
+                    : "USB permission denied by Android.");
+            if (granted) showUsbSerialDevices();
+        }
+    };
 
     private EditText sketchEditor;
     private TextView status;
@@ -76,12 +95,23 @@ public final class MainActivity extends Activity {
         RootCommandRunner.Session session = activeRootCheck;
         if (session != null) session.cancel();
         activeRootCheck = null;
+        if (usbPermissionReceiverRegistered) {
+            unregisterReceiver(usbPermissionReceiver);
+            usbPermissionReceiverRegistered = false;
+        }
         super.onDestroy();
     }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        IntentFilter usbPermissionFilter = new IntentFilter(ACTION_USB_PERMISSION);
+        if (Build.VERSION.SDK_INT >= 33) {
+            registerReceiver(usbPermissionReceiver, usbPermissionFilter, Context.RECEIVER_NOT_EXPORTED);
+        } else {
+            registerReceiver(usbPermissionReceiver, usbPermissionFilter);
+        }
+        usbPermissionReceiverRegistered = true;
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
@@ -1051,12 +1081,52 @@ public final class MainActivity extends Activity {
     }
 
     private void onSerialMonitorButton() {
+        showUsbSerialDevices();
+    }
+
+    private void showUsbSerialDevices() {
+        UsbManager manager = (UsbManager) getSystemService(Context.USB_SERVICE);
+        List<UsbSerialDeviceCatalog.DeviceEntry> devices = UsbSerialDeviceCatalog.discover(manager);
+        if (devices.isEmpty()) {
+            new AlertDialog.Builder(this)
+                    .setTitle("USB serial devices")
+                    .setMessage("No supported USB-to-serial device was detected. Connect a board using a USB OTG adapter and check its cable and power. This list includes devices recognized by the library's default driver table only.")
+                    .setPositiveButton("Rescan", (d, w) -> showUsbSerialDevices())
+                    .setNegativeButton("Close", null)
+                    .show();
+            status.setText("USB scan complete: no supported serial devices found.");
+            return;
+        }
+        String[] labels = new String[devices.size()];
+        for (int i = 0; i < devices.size(); i++) {
+            UsbSerialDeviceCatalog.DeviceEntry entry = devices.get(i);
+            labels[i] = entry.displayName + (manager.hasPermission(entry.device)
+                    ? " — permission granted" : " — permission required");
+        }
         new AlertDialog.Builder(this)
-                .setTitle("Serial monitor")
-                .setMessage("The serial monitor interface is reserved here, but USB serial connection, baud-rate selection, receive display, and transmit controls are not implemented yet.")
-                .setPositiveButton("Close", (d, w) -> { })
+                .setTitle("USB serial devices")
+                .setItems(labels, (dialog, which) -> {
+                    UsbSerialDeviceCatalog.DeviceEntry entry = devices.get(which);
+                    if (manager.hasPermission(entry.device)) {
+                        status.setText("USB serial device selected: " + entry.displayName
+                                + ". Permission is granted; serial port opening, receive/transmit, and baud-rate controls are the next integration step.");
+                        new AlertDialog.Builder(this)
+                                .setTitle("USB permission ready")
+                                .setMessage(entry.displayName + "\\n\\nAndroid permission is granted. The serial monitor still needs port opening and read/write controls; no data has been sent or received.")
+                                .setPositiveButton("Close", null)
+                                .show();
+                    } else {
+                        Intent permissionIntent = new Intent(ACTION_USB_PERMISSION).setPackage(getPackageName());
+                        int flags = PendingIntent.FLAG_UPDATE_CURRENT;
+                        if (Build.VERSION.SDK_INT >= 31) flags |= PendingIntent.FLAG_MUTABLE;
+                        PendingIntent pendingIntent = PendingIntent.getBroadcast(this, entry.device.getDeviceId(), permissionIntent, flags);
+                        manager.requestPermission(entry.device, pendingIntent);
+                        status.setText("Requested Android USB permission for " + entry.displayName + ".");
+                    }
+                })
+                .setNegativeButton("Close", null)
                 .show();
-        status.setText("Serial monitor unavailable: USB serial support is pending.");
+        status.setText("USB scan complete: " + devices.size() + " supported serial device(s) found.");
     }
 
     private void showOverflowMenu(Button anchor) {
