@@ -14,10 +14,6 @@ This section records the target architecture AP-IDE is working toward and labels
 - **Native execution constraint:** Android app storage, SELinux and executable-memory policies mean desktop Linux binaries cannot simply be copied into a writable directory and assumed runnable. AP-IDE must verify ARM64 ABI, Android/Bionic linkage, dynamic dependencies, executable layout and process-launch behaviour. Packaging native tools in `jniLibs/arm64-v8a` or using JNI is a candidate design, not a universal workaround or an implementation claim. Any extraction/install strategy must be tested on supported Android versions without bypassing platform security controls.
 - **Root and non-root:** ordinary editing, document access and supported Android USB host operations should work without root. Root mode is an optional, separately authorized capability; a root status probe does not itself implement privileged USB access or custom driver installation.
 
-### Bundled repository hardware sources
-
-The Android build packages the checked-in `ArduinoHardware/` tree—including `ArduinoHardware/ArduinoHardware/tools/`—as a single compressed APK asset rather than thousands of loose assets. In Manage SDKs / Cores, **Install bundled Arduino hardware and tools** extracts the archive into app-private storage at `files/arduino/hardware-source/`. The installer uses path-traversal checks, staging, an idempotent version marker, a 1,024 MiB total expanded-data limit and a 512 MiB per-file limit so the vendored tools tree is not rejected by the former 64 MiB cap. This makes the repository's files available in app-private storage; it does not prove that every executable file is populated, runnable on Android, or compatible with the current device ABI. CI and device checks must verify packaging, extraction, executable presence and runtime compatibility before the tools can be considered usable.
-
 ### 2. Sketch preprocessing and build pipeline
 
 The intended build pipeline is a sequence of platform-defined stages, not a single hard-coded AVR command:
