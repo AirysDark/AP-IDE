@@ -18,6 +18,8 @@ import java.util.TreeMap;
  */
 public final class ArduinoBuildManifest {
     public final boolean valid;
+    /** JSON schema version: 1 for base manifests, 2 when source filenames are included. */
+    public final int formatVersion;
     public final String fingerprint;
     public final String message;
     public final String sourceFingerprint;
@@ -32,6 +34,7 @@ public final class ArduinoBuildManifest {
             String board, String packageId, String version, String architecture,
             Map<String, String> libraries, List<String> files) {
         valid = ok;
+        formatVersion = files.isEmpty() ? 1 : 2;
         fingerprint = hash;
         message = text;
         sourceFingerprint = sourceHash;
@@ -145,7 +148,7 @@ public final class ArduinoBuildManifest {
         if (!valid) throw new IllegalStateException("Cannot export an invalid build manifest.");
         StringBuilder out = new StringBuilder();
         out.append("{\n");
-        jsonField(out, "formatVersion", "1", true);
+        jsonField(out, "formatVersion", Integer.toString(formatVersion), true);
         jsonField(out, "fingerprint", fingerprint, true);
         jsonField(out, "sourceFingerprint", sourceFingerprint, true);
         jsonField(out, "boardId", boardId, true);
