@@ -2594,7 +2594,7 @@ public final class MainActivity extends Activity {
                 ArduinoCoreInventory inventory = new ArduinoCoreInventory(coreRoot, inventoryFile);
                 ArduinoCoreInstallPipeline.Result result = ArduinoCoreInstallPipeline.install(
                         selected, staged, prepared, journal, inventory, coreRoot);
-                journal.advance(CustomPackageInstallJournal.Stage.COMMITTED);
+                // The install pipeline commits the journal after the inventory is durable.
                 journal.clear();
                 installed = true;
                 report = "Platform directory installed and registered.\nPackage: " + result.packageId
