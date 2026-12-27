@@ -29,7 +29,7 @@ public final class BoardProfileCatalog {
             // ArduinoDroid-style board-family categories appear first in Board Type.
             // Family entries with a known package map to that package; "Arduino" is a
             // category label and intentionally does not claim one specific core.
-            new Profile("Arduino", "family", "", "select a specific Arduino board/core"),
+            new Profile("Arduino", "avr", "arduino:avr", "select an AVR board variant before compiling"),
             new Profile("Arduino Uno", "avr", "arduino:avr", "serial bootloader"),
             new Profile("Arduino Mega 2560", "avr", "arduino:avr", "serial bootloader"),
             new Profile("Arduino Nano", "avr", "arduino:avr", "serial bootloader"),
