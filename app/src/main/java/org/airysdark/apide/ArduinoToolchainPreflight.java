@@ -80,9 +80,9 @@ public final class ArduinoToolchainPreflight {
     }
 
     private static boolean isAbsoluteCleanPath(String path) {
-        if (path == null || !path.startsWith("/") || path.indexOf('\\0') >= 0
-                || path.indexOf('\\n') >= 0 || path.indexOf('\\r') >= 0
-                || path.contains("\\\\") || path.contains("//")) return false;
+        if (path == null || !path.startsWith("/") || path.indexOf('\0') >= 0
+                || path.indexOf('\n') >= 0 || path.indexOf('\r') >= 0
+                || path.contains("\\") || path.contains("//")) return false;
         String[] segments = path.split("/");
         for (String segment : segments) {
             if (".".equals(segment) || "..".equals(segment)) return false;
