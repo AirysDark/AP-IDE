@@ -8,7 +8,7 @@ import static org.junit.Assert.*;
 
 public class ArduinoElfBinaryValidatorTest {
     private byte[] header(int elfClass, int data, int version, int type, int machine) {
-        byte[] bytes = new byte[20];
+        byte[] bytes = new byte[24];
         bytes[0] = 0x7f;
         bytes[1] = 'E';
         bytes[2] = 'L';
@@ -20,6 +20,7 @@ public class ArduinoElfBinaryValidatorTest {
         bytes[17] = (byte) ((type >> 8) & 0xff);
         bytes[18] = (byte) (machine & 0xff);
         bytes[19] = (byte) ((machine >> 8) & 0xff);
+        bytes[20] = 1; // ELF header e_version = EV_CURRENT (little-endian)
         return bytes;
     }
 
@@ -48,6 +49,10 @@ public class ArduinoElfBinaryValidatorTest {
         assertFalse(validate(header(1, 1, 1, 2, 183)).valid);
         assertFalse(validate(header(2, 2, 1, 2, 183)).valid);
         assertFalse(validate(header(2, 1, 0, 2, 183)).valid);
+        byte[] badHeaderVersion = header(2, 1, 1, 2, 183);
+        badHeaderVersion[20] = 2;
+        assertFalse(validate(badHeaderVersion).valid);
+        assertFalse(validate(new byte[20]).valid);
         assertFalse(validate(header(2, 1, 1, 1, 183)).valid);
         assertFalse(validate(header(2, 1, 1, 2, 62)).valid);
     }
