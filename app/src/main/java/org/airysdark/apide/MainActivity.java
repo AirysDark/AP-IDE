@@ -890,12 +890,62 @@ public final class MainActivity extends Activity {
     }
 
     private void onCompileButton() {
+        android.content.SharedPreferences prefs =
+                getSharedPreferences("ap_ide_sdk_selection", MODE_PRIVATE);
+        String packageId = prefs.getString("package_id", "");
+        String platformName = prefs.getString("platform_name", "");
+        String version = prefs.getString("platform_version", "");
+        String architecture = prefs.getString("platform_architecture", "");
+        StringBuilder report = new StringBuilder();
+        report.append("Build readiness\n");
+        report.append("Sketch: ").append(currentFileName).append("\n");
+        report.append("Selected core: ");
+        if (packageId.isEmpty() || version.isEmpty() || architecture.isEmpty()) {
+            report.append("none\n\n");
+            report.append("Blocker: select a board core version in SDK Manager.");
+        } else {
+            report.append(platformName).append(" ").append(version)
+                    .append(" (").append(packageId).append(" / ").append(architecture).append(")\n");
+            File arduinoRoot = new File(getFilesDir(), "arduino");
+            try {
+                List<ArduinoCoreInventory.Entry> entries = new ArduinoCoreInventory(
+                        new File(arduinoRoot, "cores"),
+                        new File(arduinoRoot, "core-inventory.properties")).list();
+                ArduinoCoreInventory.Entry matched = null;
+                for (ArduinoCoreInventory.Entry entry : entries) {
+                    if (entry.packageId.equals(packageId) && entry.version.equals(version)
+                            && entry.architecture.equals(architecture)) {
+                        matched = entry;
+                        break;
+                    }
+                }
+                if (matched == null) {
+                    report.append("Installed core: not found\n\n");
+                    report.append("Blocker: install the selected platform core before building.");
+                } else {
+                    report.append("Installed core: ").append(matched.enabled ? "registered/enabled" : "registered/disabled")
+                            .append("\n\n");
+                    if (!matched.enabled) {
+                        report.append("Blocker: enable this core in Installed Core Versions.\n");
+                    }
+                    report.append("Blocker: compiler toolchain activation and Arduino build orchestration are not implemented.\n");
+                    report.append("Blocker: compiler compatibility for this Android ABI has not been established.\n");
+                    report.append("Next: implement and verify an Android-native compiler/toolchain before enabling builds.");
+                }
+            } catch (Exception e) {
+                report.append("Installed core: inventory unavailable\n\n");
+                report.append("Blocker: core inventory could not be safely read (")
+                        .append(e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage())
+                        .append("). Inspect SDK Manager and the interrupted-install diagnostic.");
+            }
+        }
+        report.append("\n\nThis check is diagnostic only; it does not compile or execute downloaded tools.");
         new AlertDialog.Builder(this)
-                .setTitle("Compile sketch")
-                .setMessage("The Compile button is in place, but the Arduino compiler and selected board core are not integrated yet. Use Check sketch in the menu for a basic source sanity check; it is not a compilation.")
+                .setTitle("Compile — build readiness")
+                .setMessage(report.toString())
                 .setPositiveButton("Close", (d, w) -> { })
                 .show();
-        status.setText("Compile unavailable: compiler and board core integration are pending.");
+        status.setText("Build readiness checked; compilation remains blocked until an Android-compatible toolchain is integrated.");
     }
 
     private void onFlashButton() {
