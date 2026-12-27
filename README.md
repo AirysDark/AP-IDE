@@ -557,3 +557,8 @@ The UNO R3 smoke-test fixture now includes `reference-build.sh`. It requires an 
 ### Automated UNO R3 desktop reference build
 
 The APK workflow also runs the UNO R3 smoke sketch through Arduino CLI using the pinned `arduino:avr@1.8.6` core. The generated HEX and version/hash report are retained as the `AP-IDE-UNO-R3-reference-build` workflow artifact. This checks the reference fixture and desktop harness; it does **not** validate an Android-native compiler or enable the app's Compile/Flash actions. See [the smoke-test guide](toolchain-tests/uno-r3-smoke/README.md).
+
+
+### Android compiler research
+
+Research into existing Android Arduino IDEs and ARM64 toolchains is documented in [`docs/ANDROID_COMPILER_RESEARCH.md`](docs/ANDROID_COMPILER_RESEARCH.md). It identifies a Termux + Debian/proot workflow as a useful on-device reference, while explaining why a standard Linux ARM64 Arduino CLI binary cannot be assumed to run directly inside AP-IDE. The first target remains a pinned UNO R3 compile; the in-app Compile action stays blocked until the Android runtime/toolchain acceptance test passes.
