@@ -1,6 +1,5 @@
 package org.airysdark.apide;
 
-import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.Set;
 
@@ -80,7 +79,7 @@ public final class ArduinoToolchainPreflight {
     }
 
     private static boolean isAbsoluteCleanPath(String path) {
-        if (path == null || !path.startsWith("/") || path.indexOf('\0') >= 0
+        if (path == null || !path.startsWith("/") || path.endsWith("/") || path.indexOf('\0') >= 0
                 || path.indexOf('\n') >= 0 || path.indexOf('\r') >= 0
                 || path.contains("\\") || path.contains("//")) return false;
         String[] segments = path.split("/");
@@ -91,7 +90,7 @@ public final class ArduinoToolchainPreflight {
     }
 
     private static boolean isInsideRoot(String root, String path) {
-        if (root == null || path == null) return false;
+        if (root == null || path == null || root.endsWith("/")) return false;
         String prefix = root.endsWith("/") ? root : root + "/";
         return path.startsWith(prefix) && !path.equals(root);
     }
