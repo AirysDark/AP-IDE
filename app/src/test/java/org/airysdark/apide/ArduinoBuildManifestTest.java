@@ -64,4 +64,38 @@ public class ArduinoBuildManifestTest {
         assertFalse(result.valid);
     }
 
+
+    @Test public void jsonExportIsStableAndIncludesPinnedInputs() {
+        Map<String, String> libs = new LinkedHashMap<>();
+        libs.put("Wire", "1.0.2");
+        ArduinoBuildManifest manifest = create(libs);
+        assertTrue(manifest.valid);
+        String json = manifest.toJson();
+        assertTrue(json.contains("\\"formatVersion\\": \\"1\\""));
+        assertTrue(json.contains("\\"boardId\\": \\"arduino:avr:uno\\""));
+        assertTrue(json.contains("\\"Wire\\": \\"1.0.2\\""));
+        assertTrue(json.contains(manifest.fingerprint));
+        assertEquals(json, create(libs).toJson());
+    }
+
+    @Test public void invalidManifestCannotBeExported() {
+        ArduinoBuildManifest invalid = ArduinoBuildManifest.create(
+                "bad", "arduino:avr:uno", "arduino", "1.8.6", "avr", null);
+        try {
+            invalid.toJson();
+            fail("Expected invalid manifest export to fail");
+        } catch (IllegalStateException expected) {
+            assertTrue(expected.getMessage().contains("invalid"));
+        }
+    }
+
+    @Test public void jsonExportEscapesQuotesAndBackslashesInLibraryNames() {
+        Map<String, String> libs = new LinkedHashMap<>();
+        libs.put("Wire\\\"Compat", "1.0\\\\test");
+        ArduinoBuildManifest manifest = create(libs);
+        assertTrue(manifest.valid);
+        String json = manifest.toJson();
+        assertTrue(json.contains("Wire\\\\\\\"Compat"));
+        assertTrue(json.contains("1.0\\\\\\\\test"));
+    }
 }
