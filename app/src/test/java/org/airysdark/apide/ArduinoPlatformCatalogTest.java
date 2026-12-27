@@ -64,4 +64,16 @@ public class ArduinoPlatformCatalogTest {
     public void rejectsEmptyPlatformCatalogue() throws Exception {
         ArduinoPlatformCatalog.parse(Collections.singletonList("{\"packages\":[{\"name\":\"empty\",\"platforms\":[]}]}"));
     }
+    @Test
+    public void listsUniquePublishedBoardNamesAcrossIndexesCaseInsensitively() throws Exception {
+        String secondIndex = "{\\"packages\\":[{\\"name\\":\\"vendor\\",\\"platforms\\":["
+                + "{\\"name\\":\\"Vendor Boards\\",\\"version\\":\\"2.0.0\\",\\"architecture\\":\\"vendor\\","
+                + "\\"boards\\":[{\\"name\\":\\"Custom Board\\"},{\\"name\\":\\"arduino uno\\"}]}]}]}";
+        List<String> names = ArduinoPlatformCatalog.publishedBoardNames(
+                java.util.Arrays.asList(INDEX, secondIndex));
+        assertEquals(2, names.size());
+        assertTrue(names.contains("Arduino Uno"));
+        assertTrue(names.contains("Custom Board"));
+    }
+
 }
