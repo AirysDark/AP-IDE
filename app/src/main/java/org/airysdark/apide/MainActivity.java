@@ -942,8 +942,6 @@ public final class MainActivity extends Activity {
         } catch (Exception e) {
             inventoryError = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
         }
-        ArduinoBuildReadiness.Report readiness = ArduinoBuildReadiness.evaluate(
-                packageId, version, architecture, entries, inventoryError);
         syncActiveTab();
         List<SketchBuildSnapshot.Source> snapshotSources = new ArrayList<>();
         for (FileTab tab : openTabs) {
@@ -973,6 +971,8 @@ public final class MainActivity extends Activity {
         }
         String boardId = projectSettings.getBoardId().isEmpty()
                 ? prefs.getString("board_id", "") : projectSettings.getBoardId();
+        ArduinoBuildReadiness.Report readiness = ArduinoBuildReadiness.evaluate(
+                boardId, packageId, version, architecture, entries, inventoryError);
         String manifestPackage = projectSettings.getCorePackageId().isEmpty()
                 ? packageId : projectSettings.getCorePackageId();
         String manifestVersion = projectSettings.getCoreVersion().isEmpty()
