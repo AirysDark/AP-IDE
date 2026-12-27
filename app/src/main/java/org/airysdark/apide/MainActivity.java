@@ -2673,6 +2673,7 @@ public final class MainActivity extends Activity {
                     if (!profile.displayName.equals(chosen)) {
                         saveDynamicBoardSelection(chosen);
                         dialog.dismiss();
+                        autoSelectAndInstallLatestCore(chosen);
                         return;
                     }
                     android.content.SharedPreferences.Editor editor =
@@ -2697,8 +2698,9 @@ public final class MainActivity extends Activity {
                                 ? "not mapped" : profile.corePackage)
                             + (coreCleared
                                 ? ". The previous incompatible core selection was cleared."
-                                : ". Select a compatible core version in Manage SDKs / Cores."));
+                                : ". Resolving the newest compatible core…"));
                     dialog.dismiss();
+                    autoSelectAndInstallLatestCore(profile.displayName);
                 })
                 .setNegativeButton("Cancel", (dialog, which) -> { })
                 .show();
@@ -2715,6 +2717,125 @@ public final class MainActivity extends Activity {
         status.setText("Board selected: " + boardName
                 + ". Refresh the package catalogue and select a matching core version. "
                 + "Selection does not install or compile the toolchain.");
+    }
+
+    /**
+     * On board selection, resolve the newest compatible platform from configured package indexes,
+     * persist its exact identity, and start the guarded installer. Dynamic board names require
+     * an exact board-name match; never auto-install an unrelated fallback platform.
+     */
+    private void autoSelectAndInstallLatestCore(String boardName) {
+        List<String> urls = BoardManagerUrlStore.load(this);
+        if (urls.isEmpty()) {
+            status.setText("Board selected, but no package indexes are configured. Add a Boards Manager URL first.");
+            return;
+        }
+        status.setText("Finding the newest SDK/core for " + boardName + "…");
+        Thread worker = new Thread(() -> {
+            String problem = null;
+            ArduinoPlatformCatalog.PlatformVersion newest = null;
+            try {
+                List<String> documents = new java.util.ArrayList<>();
+                StringBuilder failures = new StringBuilder();
+                for (String url : urls) {
+                    try {
+                        documents.add(ArduinoPackageIndexClient.fetchIndexJson(url));
+                    } catch (Exception e) {
+                        if (failures.length() > 0) failures.append("\n");
+                        failures.append(url).append(": ")
+                                .append(e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage());
+                    }
+                }
+                if (documents.isEmpty()) {
+                    throw new java.io.IOException("No configured package index could be loaded. " + failures);
+                }
+                List<ArduinoPlatformCatalog.PlatformVersion> platforms =
+                        ArduinoPlatformCatalog.parse(documents);
+                BoardProfileCatalog.Profile profile = BoardProfileCatalog.find(boardName);
+                List<ArduinoPlatformCatalog.PlatformVersion> candidates;
+                if (profile.displayName.equals(boardName) && BoardProfileCatalog.hasMappedCore(profile)) {
+                    candidates = BoardProfileCatalog.filterPlatforms(platforms, boardName);
+                } else {
+                    candidates = new java.util.ArrayList<>();
+                    for (ArduinoPlatformCatalog.PlatformVersion platform : platforms) {
+                        for (String publishedName : platform.boards) {
+                            if (publishedName.equalsIgnoreCase(boardName)) {
+                                candidates.add(platform);
+                                break;
+                            }
+                        }
+                    }
+                }
+                if (candidates.isEmpty()) {
+                    throw new java.io.IOException("No exact compatible core was published for " + boardName
+                            + ". Choose a specific board or verify the configured package-index URL.");
+                }
+                for (ArduinoPlatformCatalog.PlatformVersion candidate : candidates) {
+                    if (newest == null || compareCoreVersions(candidate.version, newest.version) > 0) {
+                        newest = candidate;
+                    }
+                }
+                if (newest == null || !ArduinoPlatformCatalog.isInstallMetadataComplete(newest)) {
+                    throw new java.io.IOException("The newest matching core has missing or unsafe archive metadata; automatic installation was blocked.");
+                }
+                android.content.SharedPreferences.Editor prefs =
+                        getSharedPreferences("ap_ide_sdk_selection", MODE_PRIVATE).edit();
+                prefs.putString("package_name", newest.packageName)
+                        .putString("package_id", newest.packageId)
+                        .putString("platform_name", newest.name)
+                        .putString("platform_version", newest.version)
+                        .putString("platform_architecture", newest.architecture)
+                        .putString("platform_url", newest.url)
+                        .putString("platform_checksum", newest.checksum)
+                        .putLong("platform_size_bytes", newest.sizeBytes)
+                        .putBoolean("install_metadata_complete", true)
+                        .putString("install_state", "SELECTED_NOT_INSTALLED")
+                        .apply();
+            } catch (Exception e) {
+                problem = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
+            }
+            final String failure = problem;
+            final ArduinoPlatformCatalog.PlatformVersion selected = newest;
+            new Handler(Looper.getMainLooper()).post(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                if (failure != null) {
+                    status.setText("Board selected; automatic core download stopped: " + failure);
+                    return;
+                }
+                status.setText("Newest core selected: " + selected.packageId + " "
+                        + selected.version + ". Downloading and validating SDK/core dependencies…");
+                // Selecting a board is the user's explicit request to fetch its latest core.
+                // The existing installer still blocks unsupported Android-host tool dependencies.
+                installSelectedCore();
+            });
+        }, "ap-ide-auto-latest-core");
+        worker.setDaemon(true);
+        worker.start();
+    }
+
+    /** Compare dotted numeric versions, with deterministic lexical handling for suffixes. */
+    static int compareCoreVersions(String left, String right) {
+        String[] a = (left == null ? "" : left).split("[.-]", -1);
+        String[] b = (right == null ? "" : right).split("[.-]", -1);
+        int count = Math.max(a.length, b.length);
+        for (int i = 0; i < count; i++) {
+            String av = i < a.length ? a[i] : "0";
+            String bv = i < b.length ? b[i] : "0";
+            boolean an = av.matches("\\d+");
+            boolean bn = bv.matches("\\d+");
+            int comparison;
+            if (an && bn) {
+                try {
+                    comparison = new java.math.BigInteger(av).compareTo(new java.math.BigInteger(bv));
+                } catch (NumberFormatException e) {
+                    comparison = av.compareTo(bv);
+                }
+            } else {
+                comparison = av.compareToIgnoreCase(bv);
+            }
+            if (comparison != 0) return comparison;
+        }
+        return 0;
     }
 
     private void clearSelectedCoreMetadata(android.content.SharedPreferences.Editor editor) {
