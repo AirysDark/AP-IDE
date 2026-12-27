@@ -148,7 +148,7 @@ public final class ArduinoBuildManifest {
         if (!valid) throw new IllegalStateException("Cannot export an invalid build manifest.");
         StringBuilder out = new StringBuilder();
         out.append("{\n");
-        jsonField(out, "formatVersion", Integer.toString(formatVersion), true);
+        jsonNumberField(out, "formatVersion", formatVersion, true);
         jsonField(out, "fingerprint", fingerprint, true);
         jsonField(out, "sourceFingerprint", sourceFingerprint, true);
         jsonField(out, "boardId", boardId, true);
@@ -175,6 +175,12 @@ public final class ArduinoBuildManifest {
         out.append(libraryVersions.isEmpty() ? "}\n" : "  }\n");
         out.append("}\n");
         return out.toString();
+    }
+
+    private static void jsonNumberField(StringBuilder out, String key, int value, boolean comma) {
+        out.append("  ").append(jsonString(key)).append(": ").append(value);
+        if (comma) out.append(',');
+        out.append("\n");
     }
 
     private static void jsonField(StringBuilder out, String key, String value, boolean comma) {
