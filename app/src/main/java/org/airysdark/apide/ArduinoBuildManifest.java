@@ -155,14 +155,15 @@ public final class ArduinoBuildManifest {
         jsonField(out, "corePackageId", corePackageId, true);
         jsonField(out, "coreVersion", coreVersion, true);
         jsonField(out, "coreArchitecture", coreArchitecture, true);
-        out.append("  \"sourceFiles\": [");
-        if (!sourceFiles.isEmpty()) out.append("\n");
-        for (int i = 0; i < sourceFiles.size(); i++) {
-            out.append("    ").append(jsonString(sourceFiles.get(i)));
-            if (i + 1 < sourceFiles.size()) out.append(',');
-            out.append("\n");
+        if (formatVersion >= 2) {
+            out.append("  \"sourceFiles\": [\n");
+            for (int i = 0; i < sourceFiles.size(); i++) {
+                out.append("    ").append(jsonString(sourceFiles.get(i)));
+                if (i + 1 < sourceFiles.size()) out.append(',');
+                out.append("\n");
+            }
+            out.append("  ],\n");
         }
-        out.append(sourceFiles.isEmpty() ? "],\n" : "  ],\n");
         out.append("  \"libraries\": {");
         if (!libraryVersions.isEmpty()) out.append("\n");
         int index = 0;
