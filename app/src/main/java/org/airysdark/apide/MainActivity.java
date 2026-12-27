@@ -938,20 +938,45 @@ public final class MainActivity extends Activity {
         } else {
             report.append(snapshot.message).append("\n");
         }
-        String boardId = prefs.getString("board_id", "");
+        FileTab activeForManifest = getActiveTab();
+        String projectIdentity = activeForManifest != null && activeForManifest.uri != null
+                && !activeForManifest.uri.trim().isEmpty()
+                ? activeForManifest.uri
+                : "untitled:" + (activeForManifest == null ? currentFileName : activeForManifest.name);
+        ArduinoProjectSettings projectSettings = new ArduinoProjectSettings();
+        String projectSettingsError = null;
+        try {
+            projectSettings = ArduinoProjectSettings.load(projectSettingsDirectory(projectIdentity));
+        } catch (Exception failure) {
+            projectSettingsError = failure.getMessage() == null
+                    ? failure.getClass().getSimpleName() : failure.getMessage();
+        }
+        String boardId = projectSettings.getBoardId().isEmpty()
+                ? prefs.getString("board_id", "") : projectSettings.getBoardId();
+        String manifestPackage = projectSettings.getCorePackageId().isEmpty()
+                ? packageId : projectSettings.getCorePackageId();
+        String manifestVersion = projectSettings.getCoreVersion().isEmpty()
+                ? version : projectSettings.getCoreVersion();
+        String manifestArchitecture = packageId.equals(manifestPackage) && version.equals(manifestVersion)
+                ? architecture : "";
         ArduinoBuildManifest manifest = ArduinoBuildManifest.create(
-                snapshot.valid ? snapshot.fingerprint : "",
-                boardId, packageId, version, architecture, java.util.Collections.<String, String>emptyMap());
-        report.append("\nBuild manifest: ").append(manifest.valid ? "identity ready" : "incomplete").append("\n");
-        if (manifest.valid) {
+                projectSettingsError == null && snapshot.valid ? snapshot.fingerprint : "",
+                boardId, manifestPackage, manifestVersion, manifestArchitecture,
+                projectSettings.getRequiredLibraries());
+        report.append("\nBuild manifest: ").append(manifest.valid && projectSettingsError == null
+                ? "identity ready" : "incomplete").append("\n");
+        if (projectSettingsError != null) {
+            report.append("Project settings blocker: ").append(projectSettingsError).append("\n");
+        } else if (manifest.valid) {
             report.append("Manifest SHA-256: ").append(manifest.fingerprint).append("\n");
             report.append("Pinned board/core identity: ").append(manifest.boardId).append(" / ")
                     .append(manifest.corePackageId).append("@").append(manifest.coreVersion)
                     .append(" (").append(manifest.coreArchitecture).append(")\n");
+            report.append("Pinned library requirements: ").append(manifest.libraryVersions.size()).append("\n");
         } else {
             report.append("Manifest blocker: ").append(manifest.message).append("\n");
         }
-        report.append("Manifest scope: source snapshot + selected board/core identity; project library pins are not yet connected.\n");
+        report.append("Manifest scope: source snapshot + board/core identity + saved exact library pins.\n");
         report.append("\n").append(readiness.format());
         new AlertDialog.Builder(this)
                 .setTitle("Compile — build readiness")
