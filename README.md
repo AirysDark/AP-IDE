@@ -505,3 +505,8 @@ The JVM tests now explicitly cover ambiguous exact-host tool entries and reject 
 ### Android-native compiler executable layout preflight
 
 Added a read-only JVM-testable validator for the future compiler integration. It rejects absolute and traversal paths, symlinked path components, missing/non-regular files, and files without executable permission, and requires the resolved candidate to remain under the managed toolchain directory. It does not chmod files, launch binaries, or claim ABI/runtime compatibility: an executable flag alone is not proof that an ARM64 Android compiler can run. The build remains disabled until an actual compatible compiler and orchestration are implemented and tested.
+
+
+### Bounded compiler-process runner foundation
+
+Added a reusable process runner for future native tool integration. It passes each argument directly to `ProcessBuilder` without constructing a shell command, validates executable and working-directory paths, applies a timeout, terminates timed-out processes, and caps retained combined stdout/stderr output. Tests cover argument preservation, invalid arguments, output limits, and non-executable candidates. This is infrastructure only: AP-IDE does not yet call it from Compile, verify compiler ABI compatibility, or produce firmware.
