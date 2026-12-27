@@ -52,24 +52,23 @@ jobs:
         with:
           go-version: '1.22'
 
-      - name: Set up JDK 17 for sdkmanager
-        uses: actions/setup-java@v4
-        with:
-          distribution: 'temurin'
-          java-version: '17'
-
-      - name: Set up Android SDK / NDK
-        uses: android-actions/setup-android@v3
-
-      - name: Install Android NDK
+      - name: Configure preinstalled Android NDK toolchain
+        shell: bash
         run: |
-          sdkmanager "ndk;27.2.12479018"
-          echo "ANDROID_NDK_HOME=$ANDROID_SDK_ROOT/ndk/27.2.12479018" >> "$GITHUB_ENV"
-
-      - name: Configure Android NDK toolchain
-        run: |
-          NDK_BIN="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          set -euo pipefail
+          NDK_ROOT="${ANDROID_NDK_LATEST_HOME:-}"
+          if [ -z "$NDK_ROOT" ] || [ ! -d "$NDK_ROOT" ]; then
+            NDK_ROOT="$(find /usr/local/lib/android/sdk/ndk -mindepth 1 -maxdepth 1 -type d 2>/dev/null | sort -V | tail -n 1)"
+          fi
+          if [ -z "$NDK_ROOT" ] || [ ! -d "$NDK_ROOT" ]; then
+            echo "ERROR: Preinstalled Android NDK not found"
+            exit 1
+          fi
+          echo "Using preinstalled NDK at: $NDK_ROOT"
+          NDK_BIN="${NDK_ROOT}/toolchains/llvm/prebuilt/linux-x86_64/bin"
           test -x "$NDK_BIN/${NDK_HOST}${API_LEVEL}-clang"
+          test -x "$NDK_BIN/${NDK_HOST}${API_LEVEL}-clang++"
+          echo "ANDROID_NDK_ROOT=$NDK_ROOT" >> "$GITHUB_ENV"
           echo "NDK_BIN=$NDK_BIN" >> "$GITHUB_ENV"
           echo "CC=$NDK_BIN/${NDK_HOST}${API_LEVEL}-clang" >> "$GITHUB_ENV"
           echo "CXX=$NDK_BIN/${NDK_HOST}${API_LEVEL}-clang++" >> "$GITHUB_ENV"
@@ -165,7 +164,7 @@ jobs:
           test -n "$SRC"
           mkdir -p work/avrdude-build work/avrdude-root
           cmake -S "$SRC" -B work/avrdude-build -G Ninja \
-            -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake" \
+            -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_ROOT/build/cmake/android.toolchain.cmake" \
             -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-24 \
             -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$PWD/work/avrdude-root" \
             -DBUILD_SHARED_LIBS=OFF -DHAVE_LIBUSB=OFF -DHAVE_LIBUSB_1_0=OFF \
