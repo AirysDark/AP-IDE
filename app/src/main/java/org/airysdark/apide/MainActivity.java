@@ -2520,29 +2520,82 @@ public final class MainActivity extends Activity {
     /** Store a board profile for menu context and future build configuration only. */
     /** Store a board profile and its core/package hints for the future build pipeline. */
     private void showBoardTypeDialog() {
-        String[] knownBoards = BoardProfileCatalog.displayNames();
-        String[] boards = java.util.Arrays.copyOf(knownBoards, knownBoards.length + 1);
-        boards[knownBoards.length] = "Custom board name…";
+        List<String> urls = BoardManagerUrlStore.load(this);
+        android.app.ProgressDialog progress = new android.app.ProgressDialog(this);
+        progress.setTitle("Loading board catalogue");
+        progress.setMessage("Reading board names from configured package indexes…");
+        progress.setCancelable(true);
+        progress.show();
+        Thread worker = new Thread(() -> {
+            List<String> documents = new java.util.ArrayList<>();
+            StringBuilder failures = new StringBuilder();
+            for (String url : urls) {
+                if (Thread.currentThread().isInterrupted()) return;
+                try {
+                    documents.add(ArduinoPackageIndexClient.fetchIndexJson(url));
+                } catch (Exception e) {
+                    if (failures.length() > 0) failures.append("\n");
+                    failures.append(url).append(": ")
+                            .append(e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage());
+                }
+            }
+            List<String> publishedBoards = new java.util.ArrayList<>();
+            String parseFailure = null;
+            if (!documents.isEmpty()) {
+                try {
+                    publishedBoards.addAll(ArduinoPlatformCatalog.publishedBoardNames(documents));
+                } catch (org.json.JSONException e) {
+                    parseFailure = e.getMessage();
+                }
+            }
+            final List<String> boardNames = publishedBoards;
+            final String networkFailures = failures.toString();
+            final String catalogueFailure = parseFailure;
+            new Handler(Looper.getMainLooper()).post(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                progress.dismiss();
+                showBoardTypeChoices(boardNames, networkFailures, catalogueFailure);
+            });
+        }, "AP-IDE-board-catalogue");
+        worker.start();
+    }
+
+    private void showBoardTypeChoices(List<String> publishedBoards, String networkFailures,
+            String catalogueFailure) {
+        List<String> choices = new java.util.ArrayList<>();
+        choices.addAll(java.util.Arrays.asList(BoardProfileCatalog.displayNames()));
+        for (String board : publishedBoards) {
+            boolean duplicate = false;
+            for (String existing : choices) {
+                if (existing.equalsIgnoreCase(board)) { duplicate = true; break; }
+            }
+            if (!duplicate && !board.trim().isEmpty()) choices.add(board);
+        }
+        choices.add("Custom board name…");
+        String[] boards = choices.toArray(new String[0]);
         String current = getSelectedBoardType();
         int selected = 0;
         for (int i = 0; i < boards.length; i++) {
-            if (boards[i].equals(current)) {
-                selected = i;
-                break;
-            }
+            if (boards[i].equalsIgnoreCase(current)) { selected = i; break; }
+        }
+        String message = "Boards from configured package indexes are listed alongside common profiles.";
+        if (publishedBoards.isEmpty()) {
+            message += "\n\nNo published board names were loaded; common profiles and Custom board name remain available.";
+            if (catalogueFailure != null) message += "\nCatalogue: " + catalogueFailure;
+            if (networkFailures != null && !networkFailures.isEmpty()) message += "\nIndex errors: " + networkFailures;
         }
         new AlertDialog.Builder(this)
                 .setTitle("Board Type — select an option")
-                // Keep the choice list visible across Android themes; a long message combined
-                // with single-choice items can consume the dialog content area on some devices.
+                .setMessage(message)
                 .setSingleChoiceItems(boards, selected, (dialog, which) -> {
-                    if (which == boards.length - 1) {
+                    String chosen = boards[which];
+                    if ("Custom board name…".equals(chosen)) {
                         android.widget.EditText input = new android.widget.EditText(MainActivity.this);
                         input.setSingleLine(true);
                         input.setHint("Board name as shown in Boards Manager");
                         new AlertDialog.Builder(MainActivity.this)
                                 .setTitle("Custom board")
-                                .setMessage("Enter the exact board name published by a configured package index. AP-IDE will use that metadata to narrow the platform catalogue when possible.")
+                                .setMessage("Enter a board name not listed in the configured package indexes.")
                                 .setView(input)
                                 .setPositiveButton("Use board", (customDialog, customWhich) -> {
                                     String customName = input.getText().toString().trim();
@@ -2550,33 +2603,19 @@ public final class MainActivity extends Activity {
                                         status.setText("Custom board name must contain 1–120 characters.");
                                         return;
                                     }
-                                    getSharedPreferences(BOARD_PREFS, MODE_PRIVATE).edit()
-                                            .putString(BOARD_KEY, customName)
-                                            .putString("selected_board_architecture", "")
-                                            .putString("selected_board_core_package", "")
-                                            .putString("selected_board_upload_hint", "")
-                                            .apply();
-                                    getSharedPreferences("ap_ide_sdk_selection", MODE_PRIVATE).edit()
-                                            .remove("package_name")
-                                            .remove("package_id")
-                                            .remove("platform_name")
-                                            .remove("platform_version")
-                                            .remove("platform_architecture")
-                                            .remove("platform_url")
-                                            .remove("platform_checksum")
-                                            .remove("platform_size_bytes")
-                                            .remove("install_metadata_complete")
-                                            .putString("install_state", "NOT_INSTALLED")
-                                            .apply();
-                                    status.setText("Custom board selected: " + customName
-                                            + ". Refresh the package catalogue to find matching published board metadata, then select a compatible core version.");
+                                    saveDynamicBoardSelection(customName);
                                 })
                                 .setNegativeButton("Cancel", (customDialog, customWhich) -> { })
                                 .show();
                         dialog.dismiss();
                         return;
                     }
-                    BoardProfileCatalog.Profile profile = BoardProfileCatalog.find(boards[which]);
+                    BoardProfileCatalog.Profile profile = BoardProfileCatalog.find(chosen);
+                    if (!profile.displayName.equals(chosen)) {
+                        saveDynamicBoardSelection(chosen);
+                        dialog.dismiss();
+                        return;
+                    }
                     android.content.SharedPreferences.Editor editor =
                             getSharedPreferences(BOARD_PREFS, MODE_PRIVATE).edit();
                     android.content.SharedPreferences sdkPrefs =
@@ -2592,31 +2631,45 @@ public final class MainActivity extends Activity {
                             .putString("selected_board_core_package", profile.corePackage)
                             .putString("selected_board_upload_hint", profile.uploadHint)
                             .apply();
-                    if (coreCleared) {
-                        sdkPrefs.edit()
-                                .remove("package_name")
-                                .remove("package_id")
-                                .remove("platform_name")
-                                .remove("platform_version")
-                                .remove("platform_architecture")
-                                .remove("platform_url")
-                                .remove("platform_checksum")
-                                .remove("platform_size_bytes")
-                                .remove("install_metadata_complete")
-                                .putString("install_state", "NOT_INSTALLED")
-                                .apply();
-                    }
-                    status.setText("Board profile selected: " + profile.displayName
+                    if (coreCleared) clearSelectedCoreMetadata(sdkPrefs);
+                    status.setText("Board selected: " + profile.displayName
                             + " | architecture: " + profile.architecture
                             + " | core package: " + (profile.corePackage.isEmpty()
-                                ? "custom / not mapped" : profile.corePackage)
+                                ? "not mapped" : profile.corePackage)
                             + (coreCleared
-                                ? ". The previously selected core did not match this board and was cleared; select a compatible core version."
-                                : ". Core installation, compilation and uploading are still pending."));
+                                ? ". The previous incompatible core selection was cleared."
+                                : ". Select a compatible core version in Manage SDKs / Cores."));
                     dialog.dismiss();
                 })
                 .setNegativeButton("Cancel", (dialog, which) -> { })
                 .show();
+    }
+
+    private void saveDynamicBoardSelection(String boardName) {
+        getSharedPreferences(BOARD_PREFS, MODE_PRIVATE).edit()
+                .putString(BOARD_KEY, boardName)
+                .putString("selected_board_architecture", "")
+                .putString("selected_board_core_package", "")
+                .putString("selected_board_upload_hint", "")
+                .apply();
+        clearSelectedCoreMetadata(getSharedPreferences("ap_ide_sdk_selection", MODE_PRIVATE).edit());
+        status.setText("Board selected: " + boardName
+                + ". Refresh the package catalogue and select a matching core version. "
+                + "Selection does not install or compile the toolchain.");
+    }
+
+    private void clearSelectedCoreMetadata(android.content.SharedPreferences.Editor editor) {
+        editor.remove("package_name")
+                .remove("package_id")
+                .remove("platform_name")
+                .remove("platform_version")
+                .remove("platform_architecture")
+                .remove("platform_url")
+                .remove("platform_checksum")
+                .remove("platform_size_bytes")
+                .remove("install_metadata_complete")
+                .putString("install_state", "NOT_INSTALLED")
+                .apply();
     }
 
     private void showExecutionModeDialog() {
