@@ -111,10 +111,10 @@ public final class ArduinoBuildExecutor {
 
     static void appendOutput(StringBuilder output, String next) {
         if (output == null || next == null || output.length() >= MAX_TOTAL_OUTPUT_CHARS) return;
-        final String marker = "\\n[combined build output reached its limit]";
+        final String marker = "\n[combined build output reached its limit]";
         int remaining = MAX_TOTAL_OUTPUT_CHARS - output.length();
         if (next.length() + 1 <= remaining) {
-            output.append(next).append('\\n');
+            output.append(next).append('\n');
             return;
         }
         if (remaining <= marker.length()) {
