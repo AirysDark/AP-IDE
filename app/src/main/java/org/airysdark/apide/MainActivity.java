@@ -799,11 +799,20 @@ public final class MainActivity extends Activity {
         return code;
     }
 
-    /** Lightweight source sanity check, not a C++ compiler. */
+    /** Checks all open sketch tabs together; this is not a C/C++ compiler. */
     private void checkSketch() {
-        SketchSourceAnalyzer.Result result = SketchSourceAnalyzer.analyze(
-                sketchEditor.getText().toString());
+        syncActiveTab();
+        List<SketchProjectAnalyzer.SourceFile> files = new ArrayList<>();
+        for (FileTab tab : openTabs) {
+            files.add(new SketchProjectAnalyzer.SourceFile(tab.name, tab.source));
+        }
+        SketchProjectAnalyzer.Result result = SketchProjectAnalyzer.analyze(files);
         status.setText(result.message);
+        new AlertDialog.Builder(this)
+                .setTitle("Check sketch structure")
+                .setMessage(result.message)
+                .setPositiveButton("Close", (d, w) -> { })
+                .show();
     }
 
     /** Edit and persist one additional Arduino package-index URL per line. */
