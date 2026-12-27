@@ -1,15 +1,15 @@
-PUPII DEVELOPMENT SESSION LEDGER
-================================
+PUPII AP-IDE DEVELOPMENT SESSION LEDGER
+=======================================
 
-Last updated: 2026-12-27
-Repository: AirysDark/AP-IDE-Plugin
+Last updated: 2026-12-28
+Repository: AirysDark/AP-IDE
 Branch: main
 
 Purpose
 -------
-Resume agent/plugin development without relying on chat history. This ledger is a
-short operational snapshot; topic-specific notes remain the source for detailed
-technical findings.
+Resume AP-IDE application development without relying on chat history. This is
+Pupii's canonical operational snapshot; topic-specific notes in AP-IDE/Notes
+hold detailed technical findings. Agent-package maintenance is tracked separately.
 
 Current state
 -------------
