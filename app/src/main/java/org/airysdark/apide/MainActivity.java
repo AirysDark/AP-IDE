@@ -39,6 +39,7 @@ public final class MainActivity extends Activity {
     private static final int REQUEST_OPEN_SKETCH = 101;
     private static final int REQUEST_SAVE_SKETCH = 102;
     private static final int REQUEST_NEW_FILE_FOLDER = 103;
+    private static final int REQUEST_EXPORT_MANIFEST = 104;
 
     private EditText sketchEditor;
     private TextView status;
@@ -47,6 +48,7 @@ public final class MainActivity extends Activity {
     private TextView modeView;
     private RootCommandRunner.Session activeRootCheck;
     private String currentFileName = "Untitled.ino";
+    private String pendingManifestExportJson;
     private LinearLayout tabStrip;
     private final java.util.List<FileTab> openTabs = new java.util.ArrayList<>();
     private int activeTabIndex = -1;
@@ -565,15 +567,21 @@ public final class MainActivity extends Activity {
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
         if (requestCode != REQUEST_OPEN_SKETCH && requestCode != REQUEST_SAVE_SKETCH
-                && requestCode != REQUEST_NEW_FILE_FOLDER) return;
+                && requestCode != REQUEST_NEW_FILE_FOLDER && requestCode != REQUEST_EXPORT_MANIFEST) return;
         if (resultCode != RESULT_OK) {
             status.setText(requestCode == REQUEST_OPEN_SKETCH ? "Open cancelled."
-                    : requestCode == REQUEST_NEW_FILE_FOLDER ? "New file cancelled." : "Save cancelled.");
+                    : requestCode == REQUEST_NEW_FILE_FOLDER ? "New file cancelled."
+                    : requestCode == REQUEST_EXPORT_MANIFEST ? "Manifest export cancelled." : "Save cancelled.");
             return;
         }
         if (data == null || data.getData() == null) {
             if (requestCode == REQUEST_NEW_FILE_FOLDER) {
                 status.setText("No sketch folder was selected.");
+                return;
+            }
+            if (requestCode == REQUEST_EXPORT_MANIFEST) {
+                status.setText("No destination was selected for the build manifest.");
+                pendingManifestExportJson = null;
                 return;
             }
             reportFileError(requestCode, "The document picker returned no file.");
@@ -582,7 +590,18 @@ public final class MainActivity extends Activity {
 
         Uri uri = data.getData();
         try {
-            if (requestCode == REQUEST_NEW_FILE_FOLDER) {
+            if (requestCode == REQUEST_EXPORT_MANIFEST) {
+                String json = pendingManifestExportJson;
+                if (json == null) throw new IllegalStateException("No pending build manifest export.");
+                try (OutputStream out = getContentResolver().openOutputStream(uri, "wt")) {
+                    if (out == null) throw new IllegalStateException("Could not open destination for writing.");
+                    out.write(json.getBytes(StandardCharsets.UTF_8));
+                    out.flush();
+                } finally {
+                    pendingManifestExportJson = null;
+                }
+                status.setText("Build manifest JSON exported.");
+            } else if (requestCode == REQUEST_NEW_FILE_FOLDER) {
                 int flags = data.getFlags() & (Intent.FLAG_GRANT_READ_URI_PERMISSION
                         | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
                 try { getContentResolver().takePersistableUriPermission(uri, flags); }
@@ -996,7 +1015,7 @@ public final class MainActivity extends Activity {
                 .setMessage(report.toString())
                 .setPositiveButton("Close", (d, w) -> { });
         if (manifest.valid && projectSettingsError == null) {
-            readinessDialog.setNeutralButton("Copy manifest JSON", (dialog, which) -> {
+            readinessDialog.setPositiveButton("Copy JSON", (dialog, which) -> {
                 android.content.ClipboardManager clipboard =
                         (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
                 if (clipboard != null) {
@@ -1006,6 +1025,14 @@ public final class MainActivity extends Activity {
                 } else {
                     status.setText("Cannot access clipboard to export the build manifest.");
                 }
+            });
+            readinessDialog.setNeutralButton("Save JSON", (dialog, which) -> {
+                pendingManifestExportJson = manifest.toJson();
+                Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+                intent.addCategory(Intent.CATEGORY_OPENABLE);
+                intent.setType("application/json");
+                intent.putExtra(Intent.EXTRA_TITLE, "AP-IDE-build-manifest.json");
+                startActivityForResult(intent, REQUEST_EXPORT_MANIFEST);
             });
         }
         readinessDialog.show();
