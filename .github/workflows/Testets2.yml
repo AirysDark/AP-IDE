@@ -126,6 +126,11 @@ jobs:
           PREFIX="$PWD/work/avr-gcc-root"
 
           # Build Android-hosted AVR binutils; keep build helpers native to Ubuntu.
+          test -n "${BINUTILS_VER}"
+          test -n "${GCC_SOURCE_VER}"
+          test -n "${NDK_HOST}"
+          test -f "work/src/binutils-${BINUTILS_VER}/configure"
+          test -f "work/src/gcc-${GCC_SOURCE_VER}/configure"
           (
             cd work/build-binutils
             ../src/binutils-\${BINUTILS_VER}/configure \
