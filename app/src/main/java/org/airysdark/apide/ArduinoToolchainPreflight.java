@@ -1,5 +1,6 @@
 package org.airysdark.apide;
 
+import java.io.File;
 import java.util.LinkedHashSet;
 import java.util.Set;
 
@@ -76,6 +77,39 @@ public final class ArduinoToolchainPreflight {
         }
         return new Report(true, false,
                 "Metadata checks passed, but runtime execution compatibility is not proven; compilation remains blocked.");
+    }
+
+    /**
+     * Runs metadata checks and then verifies the declared inventory against the actual filesystem.
+     * A successful result still does not establish binary-format or Android runtime compatibility.
+     */
+    public static Report inspectFiles(ArduinoBuildPlanSequence sequence, File toolRoot,
+            Set<String> declaredExecutables, String expectedHost, String deviceHost,
+            boolean installVerified) {
+        if (toolRoot == null) {
+            return blocked("A toolchain root is required for filesystem verification.");
+        }
+        String rootPath;
+        try {
+            rootPath = toolRoot.getCanonicalPath();
+        } catch (java.io.IOException | SecurityException ex) {
+            return blocked("Could not resolve toolchain root safely.");
+        }
+        Report metadata = inspect(sequence, rootPath, declaredExecutables, expectedHost,
+                deviceHost, installVerified);
+        if (!metadata.metadataValid) {
+            return metadata;
+        }
+        ArduinoToolchainFileVerifier.Report files =
+                ArduinoToolchainFileVerifier.verify(toolRoot, declaredExecutables);
+        if (!files.valid) {
+            return blocked("Filesystem verification failed: " + files.message);
+        }
+        if (!files.verifiedExecutables.equals(declaredExecutables)) {
+            return blocked("Filesystem-verified executable inventory does not match declared inventory.");
+        }
+        return new Report(true, false,
+                "Metadata and filesystem checks passed, but Android runtime execution compatibility is not proven; compilation remains blocked.");
     }
 
     private static boolean isAbsoluteCleanPath(String path) {
