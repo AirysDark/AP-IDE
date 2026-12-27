@@ -14,6 +14,10 @@ This section records the target architecture AP-IDE is working toward and labels
 - **Native execution constraint:** Android app storage, SELinux and executable-memory policies mean desktop Linux binaries cannot simply be copied into a writable directory and assumed runnable. AP-IDE must verify ARM64 ABI, Android/Bionic linkage, dynamic dependencies, executable layout and process-launch behaviour. Packaging native tools in `jniLibs/arm64-v8a` or using JNI is a candidate design, not a universal workaround or an implementation claim. Any extraction/install strategy must be tested on supported Android versions without bypassing platform security controls.
 - **Root and non-root:** ordinary editing, document access and supported Android USB host operations should work without root. Root mode is an optional, separately authorized capability; a root status probe does not itself implement privileged USB access or custom driver installation.
 
+### Bundled repository hardware sources
+
+The Android build now packages the checked-in `ArduinoHardware/` tree as a single compressed APK asset instead of adding 1,297 loose assets. In Manage SDKs / Cores, **Install bundled Arduino hardware sources** extracts that archive into app-private storage at `files/arduino/hardware-source/`, with bounded entry/expanded-size limits, path-traversal checks, staging and an idempotent version marker. This is a source-data integration step: it does not make the contained platforms installable by itself, does not run platform recipes, and does not supply the missing Android ARM64 compiler/linker/uploader tools. CI must verify APK packaging and the new extraction tests before the feature is considered validated.
+
 ### 2. Sketch preprocessing and build pipeline
 
 The intended build pipeline is a sequence of platform-defined stages, not a single hard-coded AVR command:
