@@ -2308,7 +2308,9 @@ public final class MainActivity extends Activity {
     /** Store a board profile for menu context and future build configuration only. */
     /** Store a board profile and its core/package hints for the future build pipeline. */
     private void showBoardTypeDialog() {
-        String[] boards = BoardProfileCatalog.displayNames();
+        String[] knownBoards = BoardProfileCatalog.displayNames();
+        String[] boards = java.util.Arrays.copyOf(knownBoards, knownBoards.length + 1);
+        boards[knownBoards.length] = "Custom board name…";
         String current = getSelectedBoardType();
         int selected = 0;
         for (int i = 0; i < boards.length; i++) {
@@ -2321,6 +2323,46 @@ public final class MainActivity extends Activity {
                 .setTitle("Board Type")
                 .setMessage("Select the board connected to your project. AP-IDE records the board's architecture and likely core package to guide SDK selection. This does not install a core, compile, or upload.")
                 .setSingleChoiceItems(boards, selected, (dialog, which) -> {
+                    if (which == boards.length - 1) {
+                        android.widget.EditText input = new android.widget.EditText(MainActivity.this);
+                        input.setSingleLine(true);
+                        input.setHint("Board name as shown in Boards Manager");
+                        new AlertDialog.Builder(MainActivity.this)
+                                .setTitle("Custom board")
+                                .setMessage("Enter the exact board name published by a configured package index. AP-IDE will use that metadata to narrow the platform catalogue when possible.")
+                                .setView(input)
+                                .setPositiveButton("Use board", (customDialog, customWhich) -> {
+                                    String customName = input.getText().toString().trim();
+                                    if (customName.isEmpty() || customName.length() > 120) {
+                                        status.setText("Custom board name must contain 1–120 characters.");
+                                        return;
+                                    }
+                                    getSharedPreferences(BOARD_PREFS, MODE_PRIVATE).edit()
+                                            .putString(BOARD_KEY, customName)
+                                            .putString("selected_board_architecture", "")
+                                            .putString("selected_board_core_package", "")
+                                            .putString("selected_board_upload_hint", "")
+                                            .apply();
+                                    getSharedPreferences("ap_ide_sdk_selection", MODE_PRIVATE).edit()
+                                            .remove("package_name")
+                                            .remove("package_id")
+                                            .remove("platform_name")
+                                            .remove("platform_version")
+                                            .remove("platform_architecture")
+                                            .remove("platform_url")
+                                            .remove("platform_checksum")
+                                            .remove("platform_size_bytes")
+                                            .remove("install_metadata_complete")
+                                            .putString("install_state", "NOT_INSTALLED")
+                                            .apply();
+                                    status.setText("Custom board selected: " + customName
+                                            + ". Refresh the package catalogue to find matching published board metadata, then select a compatible core version.");
+                                })
+                                .setNegativeButton("Cancel", (customDialog, customWhich) -> { })
+                                .show();
+                        dialog.dismiss();
+                        return;
+                    }
                     BoardProfileCatalog.Profile profile = BoardProfileCatalog.find(boards[which]);
                     android.content.SharedPreferences.Editor editor =
                             getSharedPreferences(BOARD_PREFS, MODE_PRIVATE).edit();
