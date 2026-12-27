@@ -10,10 +10,14 @@ import java.util.Set;
  */
 public final class ArduinoToolchainPreflight {
     public static final class Report {
+        /** True only when all metadata checks pass; this is not execution readiness. */
+        public final boolean metadataValid;
+        /** Always false until Android-native execution has been independently validated. */
         public final boolean ready;
         public final String message;
 
-        private Report(boolean ready, String message) {
+        private Report(boolean metadataValid, boolean ready, String message) {
+            this.metadataValid = metadataValid;
             this.ready = ready;
             this.message = message;
         }
@@ -71,7 +75,7 @@ public final class ArduinoToolchainPreflight {
                 return blocked("Build step " + (i + 1) + " executable is not in the verified tool inventory.");
             }
         }
-        return new Report(false,
+        return new Report(true, false,
                 "Metadata checks passed, but runtime execution compatibility is not proven; compilation remains blocked.");
     }
 
@@ -93,6 +97,6 @@ public final class ArduinoToolchainPreflight {
     }
 
     private static Report blocked(String message) {
-        return new Report(false, message);
+        return new Report(false, false, message);
     }
 }
