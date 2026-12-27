@@ -3,6 +3,10 @@
 AP-IDE is a native Android Arduino IDE project, designed to run on Android phones such as the Samsung Galaxy Note20. Its decision logic is now isolated in the JVM-testable `ArduinoBuildReadiness` evaluator, with tests covering no selection, exact-version mismatch, disabled cores, enabled cores that still lack a toolchain, and unreadable inventory. The evaluator deliberately never reports compilation as available until a real Android-compatible compiler is integrated. The goal is to develop, compile, and eventually upload Arduino sketches directly from Android, with support planned for classic Arduino boards and ESP32 devices.
 
 
+### Project-pinned core readiness
+
+The Compile readiness evaluator now checks the project's exact pinned core package and version (when configured), rather than treating the SDK Manager's current selection as proof that the project core is installed. If the project pin differs from the selected core and cannot be matched to the selected architecture, readiness remains blocked instead of silently building against another version. A regression test verifies that a missing pinned version is reported as missing even when a different version is installed. This is still a readiness diagnostic, not a compiler.
+
 ### Project-board compatibility preflight
 
 The Compile readiness diagnostic now uses the active project's pinned board ID (falling back to the saved board selection) when checking the exact installed core. It reports a missing board selection and blocks the readiness path when a non-empty core board list does not include the requested board; fully qualified IDs such as `arduino:avr:uno` can match the short inventory ID `uno`. If an older core inventory entry has no stable board IDs, AP-IDE explicitly reports that compatibility is unknown rather than claiming it was verified. These are conservative metadata checks only: even a matching board remains blocked until an Android-compatible compiler/toolchain is integrated. JVM tests cover missing, matching, and mismatched board IDs.
