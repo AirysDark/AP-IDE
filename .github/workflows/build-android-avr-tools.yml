@@ -1,0 +1,126 @@
+name: Build Android AVR Tools
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Release tag to publish validated Android ARM64 tool archives"
+        required: true
+        default: "android-avr-tools-v1"
+  push:
+    tags:
+      - "android-avr-tools-*"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-avr-tools-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-and-publish:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      RELEASE_TAG: ${{ github.event.inputs.release_tag || github.ref_name }}
+      TERMUX_REPO: https://packages.termux.dev/apt/termux-main
+      ARDUINO_OTA_TAG: 1.3.0
+      AVR_CORE_TAG: 1.8.6
+    steps:
+      - name: Checkout AP-IDE
+        uses: actions/checkout@v4
+
+      - name: Install packaging and inspection tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y curl jq xz-utils binutils file python3
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.22.x"
+
+      - name: Inspect Termux package availability
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p work dist
+          curl --fail --location --silent --show-error "$TERMUX_REPO/dists/stable/main/binary-aarch64/Packages" -o work/termux-Packages
+          python3 - <<'PY'
+          import sys
+          text = open("work/termux-Packages", encoding="utf-8", errors="replace").read()
+          stanzas = [s for s in text.split("\n\n") if s.strip()]
+          by_name = {}
+          for stanza in stanzas:
+              fields = {}
+              for line in stanza.splitlines():
+                  if line and not line[0].isspace() and ": " in line:
+                      k, v = line.split(": ", 1)
+                      fields[k] = v
+              if fields.get("Package"): by_name[fields["Package"]] = fields
+          wanted = ["avr-gcc", "avr-binutils", "avr-libc", "avrdude", "libgmp", "libmpfr", "libmpc", "zlib", "libisl"]
+          for name in wanted:
+              item = by_name.get(name)
+              print(f"{name}: {item.get('Version', 'NOT FOUND')} ({item.get('Filename', 'no archive')})" if item else f"{name}: NOT FOUND")
+          required = ["avr-gcc", "avr-binutils", "avr-libc", "avrdude"]
+          absent = [name for name in required if name not in by_name]
+          if absent:
+              print("Required Termux packages are absent: " + ", ".join(absent), file=sys.stderr)
+              sys.exit(2)
+          with open("work/termux-package-versions.txt", "w") as f:
+              for name in wanted:
+                  if name in by_name: f.write(f"{name}={by_name[name].get('Version', '')}\n")
+          PY
+
+      - name: Fetch and build official arduinoOTA source for Android ARM64
+        run: |
+          set -euo pipefail
+          mkdir -p work/ota-src dist
+          curl --fail --location --silent --show-error "https://github.com/arduino/arduinoOTA/archive/refs/tags/${ARDUINO_OTA_TAG}.tar.gz" -o work/arduinoOTA.tar.gz
+          tar -xzf work/arduinoOTA.tar.gz -C work/ota-src --strip-components=1
+          test -f work/ota-src/go.mod
+          (cd work/ota-src && GOOS=android GOARCH=arm64 CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o "$GITHUB_WORKSPACE/dist/arduinoOTA-${ARDUINO_OTA_TAG}-android-arm64-v8a" .)
+          file "dist/arduinoOTA-${ARDUINO_OTA_TAG}-android-arm64-v8a"
+          tar -czf "dist/arduinoOTA-${ARDUINO_OTA_TAG}-android-arm64-v8a.tar.gz" -C dist "arduinoOTA-${ARDUINO_OTA_TAG}-android-arm64-v8a"
+          rm "dist/arduinoOTA-${ARDUINO_OTA_TAG}-android-arm64-v8a"
+
+      - name: Fetch official AVR core source archive
+        run: |
+          set -euo pipefail
+          curl --fail --location --silent --show-error "https://github.com/arduino/ArduinoCore-avr/archive/refs/tags/${AVR_CORE_TAG}.tar.gz" -o "dist/avr-${AVR_CORE_TAG}.tar.gz"
+          tar -tzf "dist/avr-${AVR_CORE_TAG}.tar.gz" >/dev/null
+
+      - name: Gate release on validated AVR compiler and uploader
+        run: |
+          {
+            echo "## Android AVR toolchain publication blocked"
+            echo
+            echo "arduinoOTA and AVR core source were fetched/built, but the AVR compiler and USB uploader have not been proven compatible with AP-IDE. No package index or release is published."
+            echo
+            echo "Termux package inventory:"
+            echo
+            cat work/termux-package-versions.txt
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "::error::Release is gated until exact Android ARM64 compiler/uploader builds pass ABI, runtime dependency, compile smoke-test, and upload transport checks."
+          exit 1
+
+      - name: Generate archive sizes and SHA-256 manifest
+        if: success()
+        run: |
+          python3 - <<'PY'
+          import hashlib, json
+          from pathlib import Path
+          dist = Path("dist")
+          rows = []
+          for path in sorted(p for p in dist.iterdir() if p.is_file()):
+              rows.append({"file": path.name, "size": path.stat().st_size, "sha256": hashlib.sha256(path.read_bytes()).hexdigest()})
+          (dist / "SHA256SUMS.json").write_text(json.dumps(rows, indent=2) + "\n")
+          PY
+
+      - name: Publish validated release assets
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$RELEASE_TAG" dist/* --title "Android ARM64 AVR tools $RELEASE_TAG" --notes "Android ARM64 AVR toolchain assets; use only after ABI/runtime validation."
