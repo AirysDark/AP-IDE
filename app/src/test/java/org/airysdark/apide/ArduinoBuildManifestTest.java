@@ -71,7 +71,7 @@ public class ArduinoBuildManifestTest {
         ArduinoBuildManifest manifest = create(libs);
         assertTrue(manifest.valid);
         String json = manifest.toJson();
-        assertTrue(json.contains("formatVersion"));
+        assertTrue(json.contains("\"formatVersion\": \"1\""));
         assertTrue(json.contains("arduino:avr:uno"));
         assertTrue(json.contains("Wire"));
         assertTrue(json.contains(manifest.fingerprint));
@@ -86,6 +86,7 @@ public class ArduinoBuildManifestTest {
         ArduinoBuildManifest two = ArduinoBuildManifest.create(source, "arduino:avr:uno",
                 "arduino", "1.8.6", "avr", null, java.util.Arrays.asList("Main.ino"));
         assertTrue(one.valid);
+        assertTrue(one.toJson().contains("\"formatVersion\": \"2\""));
         assertTrue(one.toJson().contains("sourceFiles"));
         assertTrue(one.toJson().contains("Pins.h"));
         assertNotEquals(one.fingerprint, two.fingerprint);
