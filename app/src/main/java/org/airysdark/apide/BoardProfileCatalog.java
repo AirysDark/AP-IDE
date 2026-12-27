@@ -3,8 +3,12 @@ package org.airysdark.apide;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 
-/** Board metadata used to connect a selected board profile to a future core/build pipeline. */
+/**
+ * Optional board hints for common boards. The package index remains the source of truth:
+ * unknown/custom boards are resolved from each platform's published board metadata.
+ */
 public final class BoardProfileCatalog {
     public static final class Profile {
         public final String displayName;
@@ -35,9 +39,7 @@ public final class BoardProfileCatalog {
 
     private BoardProfileCatalog() { }
 
-    public static List<Profile> all() {
-        return PROFILES;
-    }
+    public static List<Profile> all() { return PROFILES; }
 
     public static String[] displayNames() {
         String[] names = new String[PROFILES.size()];
@@ -45,19 +47,18 @@ public final class BoardProfileCatalog {
         return names;
     }
 
-    /** True when the profile has an explicit package mapping. */
+    /** True when a common-board hint has an explicit package mapping. */
     public static boolean hasMappedCore(Profile profile) {
         return profile != null && profile.corePackage != null && !profile.corePackage.isEmpty();
     }
 
-    /** Check a persisted SDK selection against the selected board's package and architecture. */
     public static boolean matchesSelectedCore(Profile profile, String packageId, String architecture) {
         return matchesCorePackage(profile, packageId, architecture);
     }
 
-    /** Match an index platform to the package:architecture hint stored by a board profile. */
+    /** Match a common-board hint to a package-index package and architecture. */
     public static boolean matchesCorePackage(Profile profile, String packageId, String architecture) {
-        if (profile == null || profile.corePackage == null || profile.corePackage.isEmpty()) return false;
+        if (!hasMappedCore(profile)) return false;
         int separator = profile.corePackage.indexOf(':');
         if (separator <= 0 || separator == profile.corePackage.length() - 1) return false;
         String expectedPackage = profile.corePackage.substring(0, separator);
@@ -66,18 +67,47 @@ public final class BoardProfileCatalog {
                 && expectedArchitecture.equalsIgnoreCase(architecture == null ? "" : architecture.trim());
     }
 
-    /** Filter to exact core-package matches; an empty result means no matching index entry exists. */
+    /**
+     * Resolve platforms for any board name. Known profiles use strict package+architecture
+     * matching. Custom boards use the board names supplied by the package index; when an index
+     * omits board metadata, retain the catalogue instead of hiding potentially valid cores.
+     */
     public static List<ArduinoPlatformCatalog.PlatformVersion> filterPlatforms(
             List<ArduinoPlatformCatalog.PlatformVersion> platforms, String boardName) {
         Profile profile = find(boardName);
-        if (profile.corePackage.isEmpty()) return platforms;
+        if (hasMappedCore(profile)) {
+            List<ArduinoPlatformCatalog.PlatformVersion> matching = new java.util.ArrayList<>();
+            for (ArduinoPlatformCatalog.PlatformVersion platform : platforms) {
+                if (matchesCorePackage(profile, platform.packageId, platform.architecture)) {
+                    matching.add(platform);
+                }
+            }
+            return Collections.unmodifiableList(matching);
+        }
+        return filterPlatformsByPublishedBoardName(platforms, boardName);
+    }
+
+    /** Dynamic board lookup that does not require a hard-coded profile entry. */
+    public static List<ArduinoPlatformCatalog.PlatformVersion> filterPlatformsByPublishedBoardName(
+            List<ArduinoPlatformCatalog.PlatformVersion> platforms, String boardName) {
+        if (platforms == null || boardName == null || boardName.trim().isEmpty()) {
+            return platforms == null ? Collections.<ArduinoPlatformCatalog.PlatformVersion>emptyList() : platforms;
+        }
+        String wanted = normalize(boardName);
         List<ArduinoPlatformCatalog.PlatformVersion> matching = new java.util.ArrayList<>();
         for (ArduinoPlatformCatalog.PlatformVersion platform : platforms) {
-            if (matchesCorePackage(profile, platform.packageId, platform.architecture)) {
-                matching.add(platform);
+            for (String publishedBoard : platform.boards) {
+                if (wanted.equals(normalize(publishedBoard))) {
+                    matching.add(platform);
+                    break;
+                }
             }
         }
-        return Collections.unmodifiableList(matching);
+        return Collections.unmodifiableList(matching.isEmpty() ? platforms : matching);
+    }
+
+    private static String normalize(String value) {
+        return value == null ? "" : value.trim().toLowerCase(Locale.ROOT);
     }
 
     public static Profile find(String displayName) {
