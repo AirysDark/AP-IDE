@@ -13,6 +13,18 @@ public class BoardProfileCatalogTest {
     }
 
     @Test
+    public void esp32FamilyModelsAreSeparatedByChipVariant() {
+        assertTrue(MainActivity.isBoardModelInCategory("ESP32", "Adafruit ESP32 Feather"));
+        assertFalse(MainActivity.isBoardModelInCategory("ESP32", "XIAO ESP32-C3"));
+        assertFalse(MainActivity.isBoardModelInCategory("ESP32", "ESP32-S3 DevKit"));
+        assertTrue(MainActivity.isBoardModelInCategory("ESP32C3", "XIAO ESP32-C3"));
+        assertTrue(MainActivity.isBoardModelInCategory("ESP32C6", "ESP32-C6 DevKit"));
+        assertTrue(MainActivity.isBoardModelInCategory("ESP32S2", "ESP32-S2 Saola"));
+        assertTrue(MainActivity.isBoardModelInCategory("ESP32S3", "ESP32-S3 DevKit"));
+        assertFalse(MainActivity.isBoardModelInCategory("ESP32C3", "Adafruit ESP32 Feather"));
+    }
+
+    @Test
     public void mapsClassicUnoToAvrCore() {
         BoardProfileCatalog.Profile profile = BoardProfileCatalog.find("Arduino Uno");
         assertEquals("avr", profile.architecture);
