@@ -56,4 +56,25 @@ public class ArduinoElfBinaryValidatorTest {
         assertFalse(ArduinoElfBinaryValidator.validateArm64(null).valid);
         assertFalse(ArduinoElfBinaryValidator.validateArm64(new File("missing-apide-compiler")).valid);
     }
+    @Test public void rejectsDirectoriesAndSymbolicLinks() throws Exception {
+        Path directory = Files.createTempDirectory("apide-elf-directory");
+        assertFalse(ArduinoElfBinaryValidator.validateArm64(directory.toFile()).valid);
+
+        Path target = Files.createTempFile("apide-elf-target", ".bin");
+        Files.write(target, header(2, 1, 1, 2, 183));
+        Path link = target.resolveSibling(target.getFileName().toString() + ".link");
+        try {
+            Files.createSymbolicLink(link, target);
+            ArduinoElfBinaryValidator.Report report =
+                    ArduinoElfBinaryValidator.validateArm64(link.toFile());
+            assertFalse("Symbolic-link candidates must be rejected", report.valid);
+            assertTrue(report.message.contains("symbolic link"));
+        } catch (UnsupportedOperationException | SecurityException e) {
+            // Some CI hosts do not permit creating symbolic links.
+        } catch (java.io.IOException e) {
+            // A host may have symlink support disabled; the regular-file checks still run.
+        }
+    }
+
 }
+
