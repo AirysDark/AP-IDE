@@ -10,7 +10,7 @@ The Compile readiness report now derives a deterministic manifest fingerprint fr
 
 ### Versioned build-manifest JSON
 
-Build-manifest JSON now emits `formatVersion` as a JSON number: version 1 for the legacy base representation and version 2 when the validated source filename list is included. Consumers can use this numeric field to distinguish the optional source-file field and avoid silently misreading schema changes. Tests verify the base and extended schema versions alongside stable filename ordering. This remains descriptive metadata and is not compiler input.
+Build-manifest JSON now emits `formatVersion` as a JSON number: version 1 for the legacy base representation and version 2 when the validated source filename list is included. Version 1 omits `sourceFiles`; version 2 includes that array. Consumers can use this numeric field to distinguish the schema shapes and avoid silently misreading schema changes. Tests verify the base and extended schema versions alongside stable filename ordering. This remains descriptive metadata and is not compiler input.
 
 ### Exact installed dependency readiness
 
