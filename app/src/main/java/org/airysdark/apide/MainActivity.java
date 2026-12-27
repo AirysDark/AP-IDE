@@ -24,6 +24,9 @@ import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.HorizontalScrollView;
 import android.widget.TextView;
+import com.hoho.android.usbserial.driver.UsbSerialDriver;
+import com.hoho.android.usbserial.driver.UsbSerialPort;
+import com.hoho.android.usbserial.driver.UsbSerialProber;
 import android.text.Editable;
 import android.text.TextWatcher;
 import android.text.Spannable;
@@ -47,6 +50,7 @@ public final class MainActivity extends Activity {
     private static final int REQUEST_SAVE_SKETCH = 102;
     private static final int REQUEST_NEW_FILE_FOLDER = 103;
     private static final int REQUEST_EXPORT_MANIFEST = 104;
+    private static final int REQUEST_OPEN_HEX = 105;
     private static final String ACTION_USB_PERMISSION = "org.airysdark.apide.USB_PERMISSION";
     private boolean usbPermissionReceiverRegistered;
     private final BroadcastReceiver usbPermissionReceiver = new BroadcastReceiver() {
@@ -56,7 +60,13 @@ public final class MainActivity extends Activity {
             status.setText(granted
                     ? "USB permission granted. Select the device again to continue."
                     : "USB permission denied by Android.");
-            if (granted) showUsbSerialDevices();
+            if (granted) {
+                if (pendingUploadImage != null && pendingUploadDevice != null) {
+                    startUploadToDevice(pendingUploadDevice);
+                } else {
+                    showUsbSerialDevices();
+                }
+            }
         }
     };
 
@@ -68,6 +78,8 @@ public final class MainActivity extends Activity {
     private RootCommandRunner.Session activeRootCheck;
     private String currentFileName = "Untitled.ino";
     private String pendingManifestExportJson;
+    private IntelHexParser.Image pendingUploadImage;
+    private UsbDevice pendingUploadDevice;
     private LinearLayout tabStrip;
     private final java.util.List<FileTab> openTabs = new java.util.ArrayList<>();
     private int activeTabIndex = -1;
@@ -597,12 +609,15 @@ public final class MainActivity extends Activity {
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
         if (requestCode != REQUEST_OPEN_SKETCH && requestCode != REQUEST_SAVE_SKETCH
-                && requestCode != REQUEST_NEW_FILE_FOLDER && requestCode != REQUEST_EXPORT_MANIFEST) return;
+                && requestCode != REQUEST_NEW_FILE_FOLDER && requestCode != REQUEST_EXPORT_MANIFEST
+                && requestCode != REQUEST_OPEN_HEX) return;
         if (resultCode != RESULT_OK) {
             if (requestCode == REQUEST_EXPORT_MANIFEST) pendingManifestExportJson = null;
+            if (requestCode == REQUEST_OPEN_HEX) pendingUploadImage = null;
             status.setText(requestCode == REQUEST_OPEN_SKETCH ? "Open cancelled."
                     : requestCode == REQUEST_NEW_FILE_FOLDER ? "New file cancelled."
-                    : requestCode == REQUEST_EXPORT_MANIFEST ? "Manifest export cancelled." : "Save cancelled.");
+                    : requestCode == REQUEST_EXPORT_MANIFEST ? "Manifest export cancelled."
+                    : requestCode == REQUEST_OPEN_HEX ? "HEX selection cancelled." : "Save cancelled.");
             return;
         }
         if (data == null || data.getData() == null) {
@@ -615,13 +630,31 @@ public final class MainActivity extends Activity {
                 pendingManifestExportJson = null;
                 return;
             }
+            if (requestCode == REQUEST_OPEN_HEX) {
+                status.setText("No Intel HEX file was selected.");
+                return;
+            }
             reportFileError(requestCode, "The document picker returned no file.");
             return;
         }
 
         Uri uri = data.getData();
         try {
-            if (requestCode == REQUEST_EXPORT_MANIFEST) {
+            if (requestCode == REQUEST_OPEN_HEX) {
+                StringBuilder text = new StringBuilder();
+                try (InputStream in = getContentResolver().openInputStream(uri)) {
+                    if (in == null) throw new IllegalStateException("Could not open selected HEX file.");
+                    try (BufferedReader reader = new BufferedReader(new InputStreamReader(in, StandardCharsets.US_ASCII))) {
+                        char[] buffer = new char[4096];
+                        int count;
+                        while ((count = reader.read(buffer)) != -1) text.append(buffer, 0, count);
+                    }
+                }
+                pendingUploadImage = IntelHexParser.parse(text.toString(), 128);
+                status.setText("Validated HEX image (" + pendingUploadImage.pages.size()
+                        + " pages). Select the connected AVR board.");
+                showUsbDevicesForUpload();
+            } else if (requestCode == REQUEST_EXPORT_MANIFEST) {
                 String json = pendingManifestExportJson;
                 if (json == null) throw new IllegalStateException("No pending build manifest export.");
                 try (OutputStream out = getContentResolver().openOutputStream(uri, "wt")) {
@@ -696,6 +729,11 @@ public final class MainActivity extends Activity {
         }
         updateFileName();
         persistRecoveryDraft();
+        if (requestCode == REQUEST_OPEN_HEX) {
+            pendingUploadImage = null;
+            status.setText("Could not load firmware HEX: " + detail);
+            return;
+        }
         String action = requestCode == REQUEST_OPEN_SKETCH ? "open" : "save";
         status.setText("Could not " + action + " file: " + detail
                 + (dirty ? " Unsaved changes are still in the editor." : ""));
@@ -1072,12 +1110,104 @@ public final class MainActivity extends Activity {
     }
 
     private void onFlashButton() {
-        new AlertDialog.Builder(this)
-                .setTitle("Flash board")
-                .setMessage("Firmware upload is not implemented yet. AP-IDE still needs a supported board/core, a compiled firmware artifact, USB/OTG device discovery, and the board-specific upload protocol.")
-                .setPositiveButton("Close", (d, w) -> { })
-                .show();
-        status.setText("Flash unavailable: board upload and USB/OTG support are pending.");
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("*/*");
+        intent.putExtra(Intent.EXTRA_TITLE, "Select AVR Intel HEX firmware");
+        startActivityForResult(intent, REQUEST_OPEN_HEX);
+        status.setText("Select a compiled Intel HEX file for an ATmega328P-compatible AVR bootloader.");
+    }
+
+    private void showUsbDevicesForUpload() {
+        if (pendingUploadImage == null) {
+            status.setText("Select a valid Intel HEX file before flashing.");
+            return;
+        }
+        UsbManager manager = (UsbManager) getSystemService(Context.USB_SERVICE);
+        List<UsbSerialDeviceCatalog.DeviceEntry> devices = UsbSerialDeviceCatalog.discover(manager);
+        if (devices.isEmpty()) {
+            new AlertDialog.Builder(this).setTitle("Flash AVR")
+                    .setMessage("No supported USB serial device found. Connect the AVR board through USB OTG.")
+                    .setPositiveButton("Rescan", (d, w) -> showUsbDevicesForUpload())
+                    .setNegativeButton("Cancel", null).show();
+            return;
+        }
+        String[] labels = new String[devices.size()];
+        for (int i = 0; i < devices.size(); i++) labels[i] = devices.get(i).displayName;
+        new AlertDialog.Builder(this).setTitle("Select AVR serial device")
+                .setItems(labels, (dialog, which) -> {
+                    UsbDevice device = devices.get(which).device;
+                    if (manager.hasPermission(device)) {
+                        startUploadToDevice(device);
+                    } else {
+                        pendingUploadDevice = device;
+                        Intent permissionIntent = new Intent(ACTION_USB_PERMISSION).setPackage(getPackageName());
+                        int flags = PendingIntent.FLAG_UPDATE_CURRENT;
+                        if (Build.VERSION.SDK_INT >= 31) flags |= PendingIntent.FLAG_MUTABLE;
+                        PendingIntent pendingIntent = PendingIntent.getBroadcast(
+                                this, device.getDeviceId(), permissionIntent, flags);
+                        manager.requestPermission(device, pendingIntent);
+                        status.setText("Requesting USB permission before flashing.");
+                    }
+                }).setNegativeButton("Cancel", null).show();
+    }
+
+    private void startUploadToDevice(UsbDevice device) {
+        if (pendingUploadImage == null) return;
+        String[] rates = {"Uno / new Nano — 115200 baud", "Old Nano — 57600 baud"};
+        final int[] selectedRate = {0};
+        new AlertDialog.Builder(this).setTitle("AVR bootloader baud rate")
+                .setSingleChoiceItems(rates, 0, (dialog, which) -> selectedRate[0] = which)
+                .setPositiveButton("Flash", (dialog, which) -> {
+                    int baud = selectedRate[0] == 1
+                            ? Stk500v1Uploader.BAUD_OLD_NANO : Stk500v1Uploader.BAUD_UNO;
+                    runAvrUpload(device, baud);
+                }).setNegativeButton("Cancel", null).show();
+    }
+
+    private void runAvrUpload(UsbDevice device, int baudRate) {
+        final IntelHexParser.Image image = pendingUploadImage;
+        if (image == null) return;
+        pendingUploadImage = null;
+        pendingUploadDevice = null;
+        status.setText("Opening AVR bootloader at " + baudRate + " baud…");
+        new Thread(() -> {
+            UsbManager manager = (UsbManager) getSystemService(Context.USB_SERVICE);
+            android.hardware.usb.UsbDeviceConnection connection = null;
+            UsbSerialPort port = null;
+            String failure = null;
+            try {
+                UsbSerialDriver driver = UsbSerialProber.getDefaultProber().probeDevice(device);
+                if (driver == null || driver.getPorts().isEmpty()) {
+                    throw new java.io.IOException("No supported serial port was found for this USB device.");
+                }
+                connection = manager.openDevice(device);
+                if (connection == null) throw new java.io.IOException("Android could not open the USB device.");
+                port = driver.getPorts().get(0);
+                port.open(connection);
+                Stk500v1Uploader.upload(port, image, baudRate,
+                        (done, total) -> runOnUiThread(() ->
+                                status.setText("Flashing AVR: page " + done + " / " + total)));
+            } catch (Exception e) {
+                failure = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
+            } finally {
+                if (port != null) try { port.close(); } catch (Exception ignored) { }
+                if (connection != null) connection.close();
+            }
+            final String error = failure;
+            runOnUiThread(() -> {
+                if (error == null) {
+                    status.setText("AVR flash complete. Verify the board restarts and runs the sketch.");
+                    new AlertDialog.Builder(this).setTitle("Flash complete")
+                            .setMessage("The bootloader acknowledged all pages. Physical board behaviour has not been independently verified.")
+                            .setPositiveButton("OK", null).show();
+                } else {
+                    status.setText("AVR flash failed: " + error);
+                    new AlertDialog.Builder(this).setTitle("Flash failed").setMessage(error)
+                            .setPositiveButton("OK", null).show();
+                }
+            });
+        }, "ap-ide-avr-upload").start();
     }
 
     private void onSerialMonitorButton() {

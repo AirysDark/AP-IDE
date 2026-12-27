@@ -610,3 +610,8 @@ This is discovery and permission handling only. AP-IDE does not yet open a UsbSe
 ### AVR Intel HEX and STK500v1 upload foundation
 
 AP-IDE now includes a strict Intel HEX parser that checks record lengths and checksums, validates EOF and address records, rejects overlaps and oversized images, and emits contiguous 128-byte flash pages padded with `0xFF`. A separate STK500v1 uploader communicates through the existing `UsbSerialPort` abstraction, applies the selected 115200/57600 baud rate and reset-line pulse, synchronizes with the bootloader, writes flash pages, checks each protocol response, and exits programming mode. Unit tests cover HEX parsing and malformed input. These are protocol components only: the Flash toolbar is not yet wired to them, no USB board has been tested physically, and the target must have a compatible STK500v1 bootloader. Do not use this uploader for ESP32 or other non-STK500 targets.
+
+
+### Flash toolbar integration
+
+The Flash toolbar now accepts a user-selected Intel HEX file, validates it before USB access, asks for a supported serial device and bootloader speed, requests Android USB permission when needed, then runs the STK500v1 uploader off the UI thread with page progress and explicit success/failure reporting. The initial path is deliberately limited to ATmega328P-class 32 KiB AVR targets with a compatible STK500v1/Optiboot bootloader and supported USB-serial bridge. It does not yet compile the current sketch, auto-detect the target board or baud rate, or support ESP32 and other upload protocols. A protocol acknowledgement is not a substitute for testing on physical hardware.
