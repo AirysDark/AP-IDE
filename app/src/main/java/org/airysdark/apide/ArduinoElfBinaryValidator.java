@@ -3,6 +3,8 @@ package org.airysdark.apide;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.LinkOption;
 
 /**
  * Read-only ELF header check for a future Android ARM64 toolchain.
@@ -33,7 +35,16 @@ public final class ArduinoElfBinaryValidator {
 
     public static Report validateArm64(File candidate) {
         if (candidate == null) return fail("Compiler binary is required.");
-        if (!candidate.isFile()) return fail("Compiler binary must be an existing regular file.");
+        try {
+            if (Files.isSymbolicLink(candidate.toPath())) {
+                return fail("Compiler binary must not be a symbolic link.");
+            }
+            if (!Files.isRegularFile(candidate.toPath(), LinkOption.NOFOLLOW_LINKS)) {
+                return fail("Compiler binary must be an existing regular file.");
+            }
+        } catch (SecurityException e) {
+            return fail("Could not safely inspect compiler binary path: " + e.getMessage());
+        }
         try (FileInputStream input = new FileInputStream(candidate)) {
             byte[] header = new byte[ELF_HEADER_PREFIX_BYTES];
             int offset = 0;
