@@ -3113,7 +3113,9 @@ public final class MainActivity extends Activity {
             }
             availablePlatforms = boardMatches;
         } else {
-            availablePlatforms = platforms;
+            // For custom boards, filter against board names published by the indexes.
+            // filterPlatforms falls back to the full catalogue when an index has no board metadata.
+            availablePlatforms = boardMatches;
         }
         String[] labels = new String[availablePlatforms.size()];
         for (int i = 0; i < availablePlatforms.size(); i++) labels[i] = availablePlatforms.get(i).label();
