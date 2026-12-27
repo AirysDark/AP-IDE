@@ -10,7 +10,7 @@ import static org.junit.Assert.*;
 public class ArduinoBuildPlanTest {
     @Test public void expandsRecipeAndBoardOverridesPlatformDefaults() {
         ArduinoPlatformRecipe.Result platform = ArduinoPlatformRecipe.parse(
-                "compiler.path=/tools/gcc\nboard.flags=-DDEFAULT\nrecipe.cpp.o.pattern=\"${compiler.path}\" -c ${source} ${board.flags}");
+                "compiler.path=/tools/gcc\nboard.flags=-DDEFAULT\nrecipe.cpp.o.pattern=\"${compiler.path}\" -c "${source}" ${board.flags}");
         Map<String, String> board = new LinkedHashMap<>();
         board.put("source", "/work/My Sketch.cpp");
         board.put("board.flags", "-DSELECTED_BOARD");
