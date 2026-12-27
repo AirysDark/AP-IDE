@@ -26,14 +26,25 @@ public final class BoardProfileCatalog {
 
     private static final List<Profile> PROFILES = Collections.unmodifiableList(Arrays.asList(
             new Profile("Not selected", "unknown", "", ""),
+            // ArduinoDroid-style board-family categories appear first in Board Type.
+            // Family entries with a known package map to that package; "Arduino" is a
+            // category label and intentionally does not claim one specific core.
+            new Profile("Arduino", "family", "", "select a specific Arduino board/core"),
             new Profile("Arduino Uno", "avr", "arduino:avr", "serial bootloader"),
             new Profile("Arduino Mega 2560", "avr", "arduino:avr", "serial bootloader"),
             new Profile("Arduino Nano", "avr", "arduino:avr", "serial bootloader"),
             new Profile("Arduino Leonardo", "avr", "arduino:avr", "USB bootloader"),
-            new Profile("Arduino Uno R4", "renesas_uno", "arduino:renesas_uno", "USB / serial; board variant dependent"),
             new Profile("Arduino Due", "sam", "arduino:sam", "serial programming port"),
-            new Profile("ESP8266", "xtensa-lx106", "esp8266:esp8266", "serial bootloader"),
-            new Profile("ESP32", "xtensa / riscv", "esp32:esp32", "serial bootloader"),
+            new Profile("Arduino R4", "renesas_uno", "arduino:renesas_uno", "USB / serial; board variant dependent"),
+            new Profile("Arduino Uno R4", "renesas_uno", "arduino:renesas_uno", "USB / serial; board variant dependent"),
+            new Profile("Digistump", "avr", "digistump:avr", "board and bootloader dependent"),
+            new Profile("ESP32", "esp32", "esp32:esp32", "serial bootloader"),
+            new Profile("ESP32C3", "esp32", "esp32:esp32", "serial bootloader; board variant dependent"),
+            new Profile("ESP32C6", "esp32", "esp32:esp32", "serial bootloader; board variant dependent"),
+            new Profile("ESP32S2", "esp32", "esp32:esp32", "serial bootloader; board variant dependent"),
+            new Profile("ESP32S3", "esp32", "esp32:esp32", "serial bootloader; board variant dependent"),
+            new Profile("ESP8266", "esp8266", "esp8266:esp8266", "serial bootloader"),
+            new Profile("MiniCore", "avr", "MiniCore:avr", "board and bootloader dependent"),
             new Profile("STM32", "arm", "STMicroelectronics:stm32", "board and bootloader dependent")
     ));
 
