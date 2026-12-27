@@ -91,8 +91,12 @@ public class ArduinoToolchainPreflightTest {
         assertTrue(linker.toFile().setExecutable(true));
         Set<String> tools = new LinkedHashSet<>(Arrays.asList(compiler.toString(), linker.toString()));
 
+        ArduinoPlatformRecipe.Result platform = ArduinoPlatformRecipe.parse(
+                "recipe.compile=" + compiler + " -c source.cpp\\nrecipe.link=" + linker + " source.o -o firmware.elf");
+        ArduinoBuildPlanSequence sequence = ArduinoBuildPlanSequence.create(platform,
+                Collections.<String, String>emptyMap(), Arrays.asList("recipe.compile", "recipe.link"));
         ArduinoToolchainPreflight.Report valid = ArduinoToolchainPreflight.inspectFiles(
-                validSequence(), root.toFile(), tools, "android-arm64", "android-arm64", true);
+                sequence, root.toFile(), tools, "android-arm64", "android-arm64", true);
         assertTrue(valid.message, valid.metadataValid);
         assertFalse("Filesystem checks must not independently enable compilation", valid.ready);
         assertTrue(valid.message.contains("runtime execution compatibility is not proven"));
@@ -100,7 +104,7 @@ public class ArduinoToolchainPreflightTest {
         Set<String> missing = new LinkedHashSet<>(Arrays.asList(compiler.toString(),
                 root.resolve("missing-linker").toString()));
         ArduinoToolchainPreflight.Report invalid = ArduinoToolchainPreflight.inspectFiles(
-                validSequence(), root.toFile(), missing, "android-arm64", "android-arm64", true);
+                sequence, root.toFile(), missing, "android-arm64", "android-arm64", true);
         assertFalse(invalid.metadataValid);
         assertTrue(invalid.message.contains("Filesystem verification failed"));
     }
