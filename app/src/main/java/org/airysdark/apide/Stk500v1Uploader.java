@@ -27,6 +27,9 @@ public final class Stk500v1Uploader {
         if (baudRate != BAUD_UNO && baudRate != BAUD_OLD_NANO) {
             throw new IllegalArgumentException("Select a supported AVR bootloader baud rate (115200 or 57600).");
         }
+        if (image.lowestAddress < 0 || image.highestAddressExclusive > 32768) {
+            throw new IllegalArgumentException("HEX image exceeds the 32 KiB ATmega328P flash address range.");
+        }
         port.setParameters(baudRate, 8, UsbSerialPort.STOPBITS_1, UsbSerialPort.PARITY_NONE);
         port.setDTR(false);
         port.setRTS(false);
@@ -82,11 +85,16 @@ public final class Stk500v1Uploader {
 
     private static void expectSuccess(UsbSerialPort port, String command) throws IOException {
         byte[] response = new byte[2];
+        byte[] chunk = new byte[2];
         int received = 0;
         long deadline = System.nanoTime() + TIMEOUT_MS * 1_000_000L;
         while (received < response.length && System.nanoTime() < deadline) {
-            int count = port.read(response, TIMEOUT_MS);
-            if (count > 0) received += count;
+            int count = port.read(chunk, TIMEOUT_MS);
+            if (count > 0) {
+                int copied = Math.min(count, response.length - received);
+                System.arraycopy(chunk, 0, response, received, copied);
+                received += copied;
+            }
         }
         if (received != 2 || (response[0] & 255) != INSYNC || (response[1] & 255) != OK) {
             throw new IOException(command + " failed: expected STK_INSYNC/STK_OK response.");
