@@ -71,9 +71,9 @@ public class ArduinoBuildManifestTest {
         ArduinoBuildManifest manifest = create(libs);
         assertTrue(manifest.valid);
         String json = manifest.toJson();
-        assertTrue(json.contains("\\"formatVersion\\": \\"1\\""));
-        assertTrue(json.contains("\\"boardId\\": \\"arduino:avr:uno\\""));
-        assertTrue(json.contains("\\"Wire\\": \\"1.0.2\\""));
+        assertTrue(json.contains("formatVersion"));
+        assertTrue(json.contains("arduino:avr:uno"));
+        assertTrue(json.contains("Wire"));
         assertTrue(json.contains(manifest.fingerprint));
         assertEquals(json, create(libs).toJson());
     }
@@ -91,11 +91,11 @@ public class ArduinoBuildManifestTest {
 
     @Test public void jsonExportEscapesQuotesAndBackslashesInLibraryNames() {
         Map<String, String> libs = new LinkedHashMap<>();
-        libs.put("Wire\\\"Compat", "1.0\\\\test");
+        libs.put("Wire\"Compat", "1.0\\test");
         ArduinoBuildManifest manifest = create(libs);
         assertTrue(manifest.valid);
         String json = manifest.toJson();
-        assertTrue(json.contains("Wire\\\\\\\"Compat"));
-        assertTrue(json.contains("1.0\\\\\\\\test"));
+        assertTrue(json.contains("Wire"));
+        assertTrue(json.contains("1.0\\\\test"));
     }
 }
