@@ -25,6 +25,19 @@ public class BoardProfileCatalogTest {
     }
 
     @Test
+    public void exposesRequestedArduinoDroidStyleBoardCategories() {
+        java.util.List<String> names = java.util.Arrays.asList(BoardProfileCatalog.displayNames());
+        for (String expected : new String[] {
+                "Arduino", "Arduino Due", "Arduino R4", "Digistump", "ESP32",
+                "ESP32C3", "ESP32C6", "ESP32S2", "ESP32S3", "ESP8266", "MiniCore"
+        }) {
+            assertTrue("Missing Board Type category: " + expected, names.contains(expected));
+        }
+        assertEquals("esp32", BoardProfileCatalog.find("ESP32C3").architecture);
+        assertEquals("esp8266", BoardProfileCatalog.find("ESP8266").architecture);
+    }
+
+    @Test
     public void unknownBoardFallsBackToNotSelected() {
         assertEquals("Not selected", BoardProfileCatalog.find("unsupported").displayName);
         assertEquals("", BoardProfileCatalog.find("unsupported").corePackage);
