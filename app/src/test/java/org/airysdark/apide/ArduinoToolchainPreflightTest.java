@@ -80,4 +80,29 @@ public class ArduinoToolchainPreflightTest {
         assertFalse(report.metadataValid);
         assertTrue(report.message.contains("complete valid multi-stage build plan"));
     }
+
+    @Test public void filesystemPreflightRequiresRealExecutableFiles() throws Exception {
+        java.nio.file.Path root = java.nio.file.Files.createTempDirectory("apide-preflight-root");
+        java.nio.file.Path compiler = root.resolve("gcc");
+        java.nio.file.Path linker = root.resolve("ld");
+        java.nio.file.Files.write(compiler, new byte[] { 1, 2, 3 });
+        java.nio.file.Files.write(linker, new byte[] { 4, 5, 6 });
+        assertTrue(compiler.toFile().setExecutable(true));
+        assertTrue(linker.toFile().setExecutable(true));
+        Set<String> tools = new LinkedHashSet<>(Arrays.asList(compiler.toString(), linker.toString()));
+
+        ArduinoToolchainPreflight.Report valid = ArduinoToolchainPreflight.inspectFiles(
+                validSequence(), root.toFile(), tools, "android-arm64", "android-arm64", true);
+        assertTrue(valid.message, valid.metadataValid);
+        assertFalse("Filesystem checks must not independently enable compilation", valid.ready);
+        assertTrue(valid.message.contains("runtime execution compatibility is not proven"));
+
+        Set<String> missing = new LinkedHashSet<>(Arrays.asList(compiler.toString(),
+                root.resolve("missing-linker").toString()));
+        ArduinoToolchainPreflight.Report invalid = ArduinoToolchainPreflight.inspectFiles(
+                validSequence(), root.toFile(), missing, "android-arm64", "android-arm64", true);
+        assertFalse(invalid.metadataValid);
+        assertTrue(invalid.message.contains("Filesystem verification failed"));
+    }
+
 }
