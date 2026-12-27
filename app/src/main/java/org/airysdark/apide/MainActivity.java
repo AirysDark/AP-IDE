@@ -991,11 +991,24 @@ public final class MainActivity extends Activity {
                 manifest, entries, installedLibraries, inventoryError, libraryInventoryError);
         report.append("\n").append(dependencyReadiness.format()).append("\n");
         report.append("\n").append(readiness.format());
-        new AlertDialog.Builder(this)
+        AlertDialog.Builder readinessDialog = new AlertDialog.Builder(this)
                 .setTitle("Compile — build readiness")
                 .setMessage(report.toString())
-                .setPositiveButton("Close", (d, w) -> { })
-                .show();
+                .setPositiveButton("Close", (d, w) -> { });
+        if (manifest.valid && projectSettingsError == null) {
+            readinessDialog.setNeutralButton("Copy manifest JSON", (dialog, which) -> {
+                android.content.ClipboardManager clipboard =
+                        (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                if (clipboard != null) {
+                    clipboard.setPrimaryClip(android.content.ClipData.newPlainText(
+                            "AP-IDE build manifest", manifest.toJson()));
+                    status.setText("Build manifest JSON copied; compilation was not performed.");
+                } else {
+                    status.setText("Cannot access clipboard to export the build manifest.");
+                }
+            });
+        }
+        readinessDialog.show();
         status.setText("Build readiness: " + readiness.state
                 + "; compilation remains blocked until an Android-compatible toolchain is integrated.");
     }
