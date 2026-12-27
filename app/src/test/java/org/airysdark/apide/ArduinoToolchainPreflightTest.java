@@ -101,10 +101,9 @@ public class ArduinoToolchainPreflightTest {
         assertFalse("Filesystem checks must not independently enable compilation", valid.ready);
         assertTrue(valid.message.contains("runtime execution compatibility is not proven"));
 
-        Set<String> missing = new LinkedHashSet<>(Arrays.asList(compiler.toString(),
-                root.resolve("missing-linker").toString()));
+        assertTrue(java.nio.file.Files.delete(linker));
         ArduinoToolchainPreflight.Report invalid = ArduinoToolchainPreflight.inspectFiles(
-                sequence, root.toFile(), missing, "android-arm64", "android-arm64", true);
+                sequence, root.toFile(), tools, "android-arm64", "android-arm64", true);
         assertFalse(invalid.metadataValid);
         assertTrue(invalid.message.contains("Filesystem verification failed"));
     }
