@@ -713,3 +713,142 @@ AP-IDE now includes a strict Intel HEX parser that checks record lengths and che
 ### Flash toolbar integration
 
 The Flash toolbar now accepts a user-selected Intel HEX file, validates it before USB access, asks for a supported serial device and bootloader speed, requests Android USB permission when needed, then runs the STK500v1 uploader off the UI thread with page progress and explicit success/failure reporting. The initial path is deliberately limited to ATmega328P-class 32 KiB AVR targets with a compatible STK500v1/Optiboot bootloader and supported USB-serial bridge. It does not yet compile the current sketch, auto-detect the target board or baud rate, or support ESP32 and other upload protocols. A protocol acknowledgement is not a substitute for testing on physical hardware.
+
+---
+
+## Pupii Agent — AP-IDE development handover
+
+This section is the persistent project handover for **Pupii**, the AI development agent working on AP-IDE. Read this section before making repository changes, then inspect the current source and GitHub Actions state. Treat the repository itself as the source of truth: this handover summarizes known context, but code, tests, current commits, and workflow results may have changed since it was written.
+
+### 1. Canonical repositories and responsibilities
+
+- **Application being developed:** [`AirysDark/AP-IDE`](https://github.com/AirysDark/AP-IDE)
+- **Application source and issues:** [AP-IDE repository](https://github.com/AirysDark/AP-IDE)
+- **Primary branch:** `main`
+- **Development-agent/plugin repository:** [`AirysDark/AP-IDE-Plugin`](https://github.com/AirysDark/AP-IDE-Plugin)
+- **Current application README:** [`README.md`](https://github.com/AirysDark/AP-IDE/blob/main/README.md)
+- **APK build workflow:** [Build APK workflow](https://github.com/AirysDark/AP-IDE/actions/workflows/build-apk.yml)
+- **Android AVR feasibility notes:** [`docs/ANDROID_AVR_TOOLCHAIN_SPIKE.md`](https://github.com/AirysDark/AP-IDE/blob/main/docs/ANDROID_AVR_TOOLCHAIN_SPIKE.md)
+- **Compiler research:** [`docs/ANDROID_COMPILER_RESEARCH.md`](https://github.com/AirysDark/AP-IDE/blob/main/docs/ANDROID_COMPILER_RESEARCH.md)
+- **UNO R3 acceptance fixture:** [`toolchain-tests/uno-r3-smoke/README.md`](https://github.com/AirysDark/AP-IDE/blob/main/toolchain-tests/uno-r3-smoke/README.md)
+
+**Repository separation is mandatory:** make application source, tests, build configuration, and AP-IDE product documentation changes in `AirysDark/AP-IDE`. Make Pupii agent/plugin implementation and its skills in `AirysDark/AP-IDE-Plugin` only when the task concerns the agent/plugin. Do not confuse these repositories or put app changes in the plugin repository. The plugin is intended to use the AP-IDE repository as its development repository and its own repository for agent assets, skills, and notes.
+
+### 2. Product goal
+
+Build an independent, native Android Arduino IDE that lets users edit multi-file sketches, select boards and exact core versions, manage package indexes and dependencies, compile sketches using a **validated Android-compatible toolchain**, and upload firmware over supported Android USB OTG connections. The app should support multiple Arduino platform families through metadata and platform-specific recipes rather than being hard-coded to one board.
+
+The initial target device context is a rooted Samsung Galaxy Note20 running Android 13, but the ordinary IDE must also work in non-root mode and must not require root for normal editing or supported Android USB Host API operations.
+
+ArduinoDroid is an architectural reference only. AP-IDE must remain an independent implementation; do not use proprietary source, reverse-engineered internals, or unverified APK contents as a code dependency.
+
+### 3. Product requirements recorded so far
+
+- Native Android IDE UI with a sketch editor and multiple file tabs.
+- **File menu:** New creates another file in the current sketch; the new file appears as a selectable tab beside the current `.ino` tab. Rename changes the selected file's name. Remove deletes the selected file after an appropriate confirmation. Tab selection switches the active file.
+- Sketch/document open and save, draft/session persistence, undo/redo, keyboard shortcuts, board selection, core selection, and project settings.
+- Configurable Boards Manager package-index URLs; refresh/validate indexes; discover platforms, boards, package versions and architectures.
+- Allow selection and pinning of exact board/FQBN, core package, architecture, core version, and library versions for a project.
+- Multi-board architecture: use each platform's properties, recipes, tools, variants, dependencies and uploader configuration. Do not assume every board is AVR.
+- End-to-end compile pipeline: deterministic source snapshot, Arduino `.ino` preprocessing, compile core/sketch/libraries, archive/link as required, convert output where required, validate artifacts, and provide actionable diagnostics.
+- USB OTG serial discovery and permissions through Android APIs and supported USB-serial drivers; serial monitor; a validated platform-specific Flash path.
+- Keep editing and ordinary functionality available in **non-root mode**. Root mode is optional and explicitly authorized. A root status check does not equal a privileged USB implementation.
+- Future root-only/custom driver work, including investigation of the Keyestudio MAX board, must be isolated, explicitly authorized, and documented honestly. Arbitrary driver installation is not currently implemented.
+- Bluetooth serial is a future feature, not an existing capability.
+- Keep README and other docs updated with each meaningful implementation; distinguish implemented, groundwork, planned, and verified on physical hardware.
+- Work incrementally and autonomously: inspect the repository, identify the highest-value concrete blocker, implement a coherent change, test it, review the diff, update docs, and report the exact result. Do not ask the user to restate these recorded goals.
+
+### 4. Known implementation state at the time this handover was added
+
+These are known from prior repository inspection and must be re-verified against current code before relying on them.
+
+**Editor and project state**
+- Native editor, file tabs, document-picker open/save, draft/session persistence, undo/redo, keyboard shortcuts, board/core selection and project settings exist.
+- The File menu's New/Rename/Remove and tab behaviour is a user requirement; inspect the current implementation and tests before assuming every detail is complete.
+- Project settings store board/core/library pins and are used by readiness checks and build-manifest generation.
+
+**Boards Manager and inventories**
+- Package-index URLs, index refresh/validation, platform/version discovery, exact package/architecture/version selection, durable core inventory, and guarded platform archive staging/extraction/registration have groundwork.
+- Core/platform metadata installation is **not** equivalent to installing an executable compiler toolchain.
+- Readiness checks project-pinned core and library versions, board compatibility where metadata permits, enabled state, inventory readability and source identity. Unknown board metadata must be reported as unknown rather than falsely verified.
+
+**Source identity and preprocessing**
+- Source snapshots normalize and validate names and content and produce SHA-256 fingerprints.
+- Deterministic build-manifest JSON includes validated source filenames and exact board/core/library identity; the manifest is an input record, not firmware or proof of a successful build.
+- `ArduinoSketchPreprocessor` joins tabs in caller-provided order (primary tab first), normalizes line endings, strips a leading UTF-8 BOM, validates `.ino` names, inserts `Arduino.h` when appropriate, and conservatively generates prototypes for simple function definitions.
+- The prototype scanner is not a complete C++ parser; templates, raw strings and complex declarations may not be handled correctly. The Compile action was previously documented as not consuming this output. Verify whether that is still true before changing claims.
+
+**Build and toolchain foundation**
+- Platform recipe planning supports ordered stages and argument tokenization without shell execution.
+- The bounded process runner uses `ProcessBuilder`, validates executable/working-directory paths, enforces a timeout, kills timed-out processes, and caps retained combined output.
+- Toolchain preflight validates paths, executable-file properties and basic ARM64 ELF header properties. These checks do **not** prove Android/Bionic compatibility or that compiler sub-tools can execute.
+- Android-native AVR compiler research and a UNO R3 desktop reference acceptance fixture exist.
+- The full BuildExecutor has previously been documented as not connected to Compile. Do not enable Compile merely because recipe planning, a process runner, an ELF header check, or a desktop reference build exists. First integrate and validate a complete Android-compatible toolchain on a real Android device.
+
+**USB serial, monitor and Flash**
+- USB host discovery uses the upstream `usb-serial-for-android` library's default driver table and Android's per-device USB permission flow.
+- Serial monitor groundwork supports configurable baud, 8-N-1, UTF-8 receive display, text transmit, optional CR/LF and bounded output buffering. Driver coverage depends on the upstream library and device descriptors; physical testing remains necessary.
+- Intel HEX parser validates record lengths/checksums, EOF/address records, overlaps and size, and produces 128-byte flash pages padded with `0xFF`.
+- STK500v1 uploader and Flash toolbar path support a manually selected HEX file for compatible ATmega328P-class bootloaders, with selected baud, reset pulse, sync, page writes, acknowledgements and progress reporting.
+- Flash does not yet mean “compile the current sketch and flash it.” The documented path does not auto-detect board/baud, does not support ESP32 protocols, and has not been physically verified unless a newer test explicitly proves otherwise.
+- Never use STK500v1 for ESP32 or other incompatible targets.
+
+**Root and Bluetooth**
+- Root/non-root mode selection and a root authorization/status probe exist in the documented implementation.
+- No complete privileged USB stack or arbitrary custom USB driver installer is established by the root probe.
+- Bluetooth transport is not implemented unless newer source and tests prove otherwise.
+
+### 5. Build and CI truth
+
+Keep these separate:
+1. JVM unit tests passing.
+2. Android debug APK assembly passing.
+3. APK artifact successfully uploaded by GitHub Actions.
+4. Desktop Arduino reference compilation passing.
+5. Android-native Arduino compilation passing on a device.
+6. Firmware upload verified on physical hardware.
+
+A success at one level does not prove any later level.
+
+Previously known CI baseline:
+- Commit `16615788e30e06b4d9c70cafe869af1c3e50cea1` had workflow run [#521](https://github.com/AirysDark/AP-IDE/actions/runs/52105348648), reported successful for the AVR UNO desktop reference build, ESP32 desktop reference build, and debug APK build including JVM tests and artifact upload.
+- A subsequent README-only commit was `745e268888ea6f17b43c271d1e7d4f520e2e176d` (message: `Document full Android build, USB upload, root and Bluetooth architecture`). Its own workflow result had not yet been checked when this handover was prepared.
+- These historical statuses are not current status. Every work session must inspect the latest commit and its own Actions run before claiming CI is green.
+
+The workflow is [`.github/workflows/build-apk.yml`](https://github.com/AirysDark/AP-IDE/blob/main/.github/workflows/build-apk.yml). It has used JDK 17, Gradle 8.9 and Android SDK 35, runs JVM unit tests and assembles a debug APK, and runs pinned desktop reference builds for Arduino AVR 1.8.6 and ESP32 3.0.7. Re-inspect the live workflow because versions and jobs may have changed.
+
+### 6. Required workflow for Pupii
+
+At the start of every AP-IDE development task:
+
+1. Read this handover and the relevant README sections.
+2. Inspect the latest `main` commit, working repository state where available, current Actions runs, and job logs. Verify whether the latest APK artifact exists.
+3. Inspect the relevant implementation and tests before proposing edits. Search for existing classes/functions rather than creating duplicates.
+4. Select one focused change that improves real functionality or closes a verified correctness gap.
+5. Implement source and regression tests together. Keep platform-specific logic separate and preserve multi-board extensibility.
+6. Run the narrowest relevant tests, then the complete JVM tests and APK build when available. Check the actual workflow result; do not infer success from a commit or an earlier run.
+7. Review changes for unsafe paths, shell injection, untrusted archive extraction, invalid URL handling, unbounded output, UI-thread blocking, Android permission regressions, secrets, and misleading documentation.
+8. Update this README or a focused document with real outcomes and limitations. Never claim physical-device testing unless it happened.
+9. Commit/push only through the available authorized GitHub workflow. Read the current file and its blob SHA before using the contents API; never overwrite stale content. Do not force-push, delete repositories/files, or merge pull requests without explicit authorization.
+10. Report the changed files, commit SHA/link, tests and CI outcomes, APK artifact link if verified, remaining blockers, and the single highest-value next step.
+
+### 7. Prioritized development plan
+
+1. **Establish current baseline:** verify the newest commit's APK workflow and artifact; fix any current build/test regression first.
+2. **Audit Compile integration:** trace the UI action through readiness, source snapshot/preprocessing, recipe resolution, toolchain verification, process execution, diagnostics and artifact checks. Identify the exact missing link and add tests.
+3. **Prove a supported Android-native toolchain:** select a legally redistributable, complete compiler/linker/tool dependency set; validate ARM64 Android/Bionic runtime, dynamic dependencies, execution and reproducible UNO R3 build on the target device. Keep Compile blocked until acceptance criteria pass.
+4. **Implement BuildExecutor:** execute validated platform recipes in order, resolve substitutions/properties without a shell, bound time/output, stop at first failed stage, validate expected outputs, and surface logs/errors. Add JVM tests using controlled fake executables.
+5. **Connect Build to Flash:** expose only a validated artifact from the latest successful build and check target/protocol compatibility; preserve manual HEX flashing as a clearly separate advanced path.
+6. **Physical USB acceptance:** test USB OTG, permission grant/denial, disconnects/timeouts, serial monitor, reset behaviour and an actual compatible AVR upload.
+7. **Add platform families separately:** validate ESP32 compiler and uploader as their own toolchain/protocol path; then add other architectures through metadata and recipe configuration.
+8. **Continue editor and dependency work:** verify New/Rename/Remove/tab selection; improve project library management and exact dependency resolution without claiming installation from metadata alone.
+9. **Root/custom drivers and Keyestudio MAX:** investigate only after normal USB/compile foundations are stable; require device-specific evidence, explicit authorization and clear safety/compatibility limits.
+10. **Bluetooth serial:** implement as a separate transport adapter with Android permissions, pairing/discovery, connection lifecycle, read/write and tests; document as planned until complete.
+
+### 8. Notes and continuity for the agent
+
+Use the plugin repository's root `notes/` directory for durable, topic-specific development notes (for example, `notes/flasher.txt`, `notes/toolchain.txt`, or `notes/ci.txt`) when that directory and the GitHub tools are available. Notes should capture verified facts, relevant file paths, test commands/results, current blockers and next actions—not credentials, tokens, signing keys, or private secrets. Keep notes focused and update existing topic notes instead of creating duplicates. A note is supporting context, not a replacement for checking the live application repository.
+
+The agent's persistent skill should identify `AirysDark/AP-IDE-Plugin` as the agent/plugin repository and `AirysDark/AP-IDE` as the application development repository. The GitHub connection must be used to inspect and modify the correct repository; if permissions or tool access are missing, state that limitation and provide the exact required action rather than claiming work was pushed.
+
+**Operating rule:** build verified functionality, preserve an honest boundary between implemented and planned features, and continue from the highest-priority unresolved engineering task. This handover is intentionally comprehensive, but the live source and latest CI run always take precedence over historical notes.
