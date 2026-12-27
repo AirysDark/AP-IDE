@@ -170,6 +170,8 @@ jobs:
                 --disable-shared \
                 --disable-threads \
                 --disable-libstdcxx-pch \
+                --disable-lto \
+                --disable-plugin \
                 --without-isl \
                 --with-dwarf2 \
                 --with-as="$PREFIX/bin/avr-as" \
