@@ -2813,30 +2813,40 @@ public final class MainActivity extends Activity {
         worker.start();
     }
 
-    /** Compare dotted numeric versions, with deterministic lexical handling for suffixes. */
+    /** Compare numeric dotted core versions; stable releases outrank prereleases. */
     static int compareCoreVersions(String left, String right) {
-        String[] a = (left == null ? "" : left).split("[.-]", -1);
-        String[] b = (right == null ? "" : right).split("[.-]", -1);
-        int count = Math.max(a.length, b.length);
+        String a = left == null ? "" : left.trim().split("\\+", 2)[0];
+        String b = right == null ? "" : right.trim().split("\\+", 2)[0];
+        int aDash = a.indexOf('-');
+        int bDash = b.indexOf('-');
+        String aBase = aDash < 0 ? a : a.substring(0, aDash);
+        String bBase = bDash < 0 ? b : b.substring(0, bDash);
+        String[] av = aBase.split("\\.", -1);
+        String[] bv = bBase.split("\\.", -1);
+        int count = Math.max(av.length, bv.length);
         for (int i = 0; i < count; i++) {
-            String av = i < a.length ? a[i] : "0";
-            String bv = i < b.length ? b[i] : "0";
-            boolean an = av.matches("\\d+");
-            boolean bn = bv.matches("\\d+");
-            int comparison;
-            if (an && bn) {
-                try {
-                    comparison = new java.math.BigInteger(av).compareTo(new java.math.BigInteger(bv));
-                } catch (NumberFormatException e) {
-                    comparison = av.compareTo(bv);
-                }
+            String x = i < av.length ? av[i] : "0";
+            String y = i < bv.length ? bv[i] : "0";
+            if (!x.matches("\\d+") || !y.matches("\\d+")) {
+                int lexical = x.compareToIgnoreCase(y);
+                if (lexical != 0) return lexical;
             } else {
-                comparison = av.compareToIgnoreCase(bv);
+                int numeric;
+                try {
+                    numeric = new java.math.BigInteger(x).compareTo(new java.math.BigInteger(y));
+                } catch (NumberFormatException e) {
+                    numeric = x.compareTo(y);
+                }
+                if (numeric != 0) return numeric;
             }
-            if (comparison != 0) return comparison;
         }
-        return 0;
+        boolean aStable = aDash < 0;
+        boolean bStable = bDash < 0;
+        if (aStable != bStable) return aStable ? 1 : -1;
+        if (aStable) return 0;
+        return a.substring(aDash + 1).compareToIgnoreCase(b.substring(bDash + 1));
     }
+
 
     private void clearSelectedCoreMetadata(android.content.SharedPreferences.Editor editor) {
         editor.remove("package_name")
