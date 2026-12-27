@@ -39,7 +39,7 @@ public class ArduinoSketchPreprocessorTest {
         ArduinoSketchPreprocessor.Result blockComment = ArduinoSketchPreprocessor.preprocess(Arrays.asList(
                 new ArduinoSketchPreprocessor.SourceTab("Main.ino",
                         "/*\n#include <Arduino.h>\n*/\nvoid setup() {}")));
-        assertTrue(blockComment.generatedSource.startsWith("#include <Arduino.h>\\n"));
+        assertTrue(blockComment.generatedSource.startsWith("#include <Arduino.h>\n"));
     }
 
     @Test public void recognizesIncludeWithTrailingComment() {
