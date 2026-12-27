@@ -2572,138 +2572,156 @@ public final class MainActivity extends Activity {
                 .getString(BOARD_KEY, "Not selected");
     }
 
-    /** Show known board families immediately; network indexes must never block selection. */
+    /**
+     * ArduinoDroid-style two-stage picker: the first list contains only board families.
+     * Selecting a family opens a second list populated from matching package-index board models.
+     */
     private void showBoardTypeDialog() {
-        List<String> urls = BoardManagerUrlStore.load(this);
-        showBoardTypeChoices(java.util.Collections.<String>emptyList(),
-                null, null);
-        status.setText("Board families are ready. Loading published board names in the background…");
+        final String[] categories = {
+                "Arduino", "Arduino Due", "Arduino R4", "Digistump", "ESP32",
+                "ESP32C3", "ESP32C6", "ESP32S2", "ESP32S3", "ESP8266", "MiniCore"
+        };
+        String currentCategory = getSharedPreferences(BOARD_PREFS, MODE_PRIVATE)
+                .getString("selected_board_category", "Arduino");
+        int selected = 0;
+        for (int i = 0; i < categories.length; i++) {
+            if (categories[i].equalsIgnoreCase(currentCategory)) {
+                selected = i;
+                break;
+            }
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("Board Type")
+                .setSingleChoiceItems(categories, selected, (dialog, which) -> {
+                    String category = categories[which];
+                    getSharedPreferences(BOARD_PREFS, MODE_PRIVATE).edit()
+                            .putString("selected_board_category", category).apply();
+                    dialog.dismiss();
+                    showBoardModelDialog(category);
+                })
+                .setNegativeButton("Cancel", (dialog, which) -> { })
+                .show();
+    }
+
+    /** Load only board models belonging to the selected family; models are never mixed into the family list. */
+    private void showBoardModelDialog(String category) {
+        status.setText("Loading " + category + " board models from package indexes…");
         Thread worker = new Thread(() -> {
             List<String> documents = new java.util.ArrayList<>();
             StringBuilder failures = new StringBuilder();
-            for (String url : urls) {
+            for (String url : BoardManagerUrlStore.load(this)) {
                 try {
                     documents.add(ArduinoPackageIndexClient.fetchIndexJson(url));
                 } catch (Exception e) {
-                    if (failures.length() > 0) failures.append("\n");
+                    if (failures.length() > 0) failures.append("\\n");
                     failures.append(url).append(": ")
                             .append(e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage());
                 }
             }
-            List<String> publishedBoards = new java.util.ArrayList<>();
+            List<String> models = new java.util.ArrayList<>();
             String parseFailure = null;
             if (!documents.isEmpty()) {
                 try {
-                    publishedBoards.addAll(ArduinoPlatformCatalog.publishedBoardNames(documents));
+                    List<ArduinoPlatformCatalog.PlatformVersion> platforms =
+                            ArduinoPlatformCatalog.parse(documents);
+                    java.util.TreeMap<String, String> unique =
+                            new java.util.TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+                    for (ArduinoPlatformCatalog.PlatformVersion platform : platforms) {
+                        if (!BoardProfileCatalog.matchesCorePackage(
+                                BoardProfileCatalog.find(category), platform.packageId, platform.architecture)) {
+                            continue;
+                        }
+                        for (String board : platform.boards) {
+                            if (isBoardModelInCategory(category, board) && !board.trim().isEmpty()) {
+                                if (!unique.containsKey(board)) unique.put(board, board);
+                            }
+                        }
+                    }
+                    models.addAll(unique.values());
                 } catch (org.json.JSONException e) {
                     parseFailure = e.getMessage();
                 }
             }
-            final int boardCount = publishedBoards.size();
-            final String networkFailures = failures.toString();
+            final List<String> result = new java.util.ArrayList<>(models);
+            final String indexFailures = failures.toString();
             final String catalogueFailure = parseFailure;
             new Handler(Looper.getMainLooper()).post(() -> {
                 if (isFinishing() || isDestroyed()) return;
-                if (boardCount > 0) {
-                    status.setText("Loaded " + boardCount
-                            + " published board names. Reopen Board Type to show the refreshed list.");
-                } else {
-                    String detail = "Published board names could not be loaded; built-in families remain available.";
-                    if (catalogueFailure != null) detail += " Catalogue: " + catalogueFailure;
-                    if (networkFailures != null && !networkFailures.isEmpty()) detail += " Index errors: " + networkFailures;
-                    status.setText(detail);
+                if (result.isEmpty()) {
+                    String message = "No board models were found for " + category + ".";
+                    if (catalogueFailure != null) message += "\\nCatalogue: " + catalogueFailure;
+                    if (!indexFailures.isEmpty()) message += "\\nIndex errors: " + indexFailures;
+                    message += "\\n\\nCheck the Boards Manager URLs or enter a custom model name.";
+                    new AlertDialog.Builder(MainActivity.this)
+                            .setTitle(category + " — Board model")
+                            .setMessage(message)
+                            .setPositiveButton("Enter custom model", (d, w) -> promptForBoardModel(category))
+                            .setNegativeButton("Close", (d, w) -> { })
+                            .show();
+                    status.setText("No published " + category + " board models found.");
+                    return;
                 }
+                result.add("Custom board model…");
+                String[] choices = result.toArray(new String[0]);
+                new AlertDialog.Builder(MainActivity.this)
+                        .setTitle(category + " — select board model")
+                        .setItems(choices, (d, which) -> {
+                            String model = choices[which];
+                            if ("Custom board model…".equals(model)) {
+                                promptForBoardModel(category);
+                                return;
+                            }
+                            saveBoardModelSelection(category, model);
+                        })
+                        .setNegativeButton("Back", (d, w) -> showBoardTypeDialog())
+                        .show();
+                status.setText("Loaded " + (result.size() - 1) + " " + category + " board models.");
             });
-        }, "AP-IDE-board-catalogue");
+        }, "AP-IDE-board-models");
+        worker.setDaemon(true);
         worker.start();
     }
 
-    private void showBoardTypeChoices(List<String> publishedBoards, String networkFailures,
-            String catalogueFailure) {
-        List<String> choices = new java.util.ArrayList<>();
-        choices.addAll(java.util.Arrays.asList(BoardProfileCatalog.displayNames()));
-        for (String board : publishedBoards) {
-            boolean duplicate = false;
-            for (String existing : choices) {
-                if (existing.equalsIgnoreCase(board)) { duplicate = true; break; }
-            }
-            if (!duplicate && !board.trim().isEmpty()) choices.add(board);
+    /** ESP32 SoC families share a package index, so split them by the model's published name. */
+    private boolean isBoardModelInCategory(String category, String boardName) {
+        String normalized = boardName == null ? "" : boardName.toUpperCase(java.util.Locale.ROOT)
+                .replaceAll("[^A-Z0-9]", "");
+        if ("ESP32C3".equals(category)) return normalized.contains("C3");
+        if ("ESP32C6".equals(category)) return normalized.contains("C6");
+        if ("ESP32S2".equals(category)) return normalized.contains("S2");
+        if ("ESP32S3".equals(category)) return normalized.contains("S3");
+        if ("ESP32".equals(category)) {
+            return !normalized.contains("C3") && !normalized.contains("C6")
+                    && !normalized.contains("S2") && !normalized.contains("S3");
         }
-        choices.add("Custom board name…");
-        String[] boards = choices.toArray(new String[0]);
-        String current = getSelectedBoardType();
-        int selected = 0;
-        for (int i = 0; i < boards.length; i++) {
-            if (boards[i].equalsIgnoreCase(current)) { selected = i; break; }
-        }
-        if (publishedBoards.isEmpty()) {
-            String detail = "No published board names loaded; common profiles and Custom board name remain available.";
-            if (catalogueFailure != null) detail += " Catalogue: " + catalogueFailure;
-            if (networkFailures != null && !networkFailures.isEmpty()) detail += " Index errors: " + networkFailures;
-            status.setText(detail);
-        } else {
-            status.setText("Loaded " + publishedBoards.size() + " board name(s) from configured package indexes.");
-        }
+        return true;
+    }
+
+    private void promptForBoardModel(String category) {
+        EditText input = new EditText(this);
+        input.setSingleLine(true);
+        input.setHint("Board model name as published by its package index");
         new AlertDialog.Builder(this)
-                .setTitle("Board Type — select an option")
-                .setSingleChoiceItems(boards, selected, (dialog, which) -> {
-                    String chosen = boards[which];
-                    if ("Custom board name…".equals(chosen)) {
-                        android.widget.EditText input = new android.widget.EditText(MainActivity.this);
-                        input.setSingleLine(true);
-                        input.setHint("Board name as shown in Boards Manager");
-                        new AlertDialog.Builder(MainActivity.this)
-                                .setTitle("Custom board")
-                                .setMessage("Enter a board name not listed in the configured package indexes.")
-                                .setView(input)
-                                .setPositiveButton("Use board", (customDialog, customWhich) -> {
-                                    String customName = input.getText().toString().trim();
-                                    if (customName.isEmpty() || customName.length() > 120) {
-                                        status.setText("Custom board name must contain 1–120 characters.");
-                                        return;
-                                    }
-                                    saveDynamicBoardSelection(customName);
-                                })
-                                .setNegativeButton("Cancel", (customDialog, customWhich) -> { })
-                                .show();
-                        dialog.dismiss();
+                .setTitle(category + " — custom board model")
+                .setMessage("Enter the exact board model name. Automatic core selection will require a matching published board entry.")
+                .setView(input)
+                .setNegativeButton("Cancel", (d, w) -> { })
+                .setPositiveButton("Use model", (d, w) -> {
+                    String model = input.getText().toString().trim();
+                    if (model.isEmpty() || model.length() > 120) {
+                        status.setText("Board model name must contain 1–120 characters.");
                         return;
                     }
-                    BoardProfileCatalog.Profile profile = BoardProfileCatalog.find(chosen);
-                    if (!profile.displayName.equals(chosen)) {
-                        saveDynamicBoardSelection(chosen);
-                        dialog.dismiss();
-                        autoSelectAndInstallLatestCore(chosen);
-                        return;
-                    }
-                    android.content.SharedPreferences.Editor editor =
-                            getSharedPreferences(BOARD_PREFS, MODE_PRIVATE).edit();
-                    android.content.SharedPreferences sdkPrefs =
-                            getSharedPreferences("ap_ide_sdk_selection", MODE_PRIVATE);
-                    String selectedPackage = sdkPrefs.getString("package_id", "");
-                    String selectedArchitecture = sdkPrefs.getString("platform_architecture", "");
-                    boolean coreCleared = BoardProfileCatalog.hasMappedCore(profile)
-                            && !selectedPackage.isEmpty()
-                            && !BoardProfileCatalog.matchesSelectedCore(
-                                    profile, selectedPackage, selectedArchitecture);
-                    editor.putString(BOARD_KEY, profile.displayName)
-                            .putString("selected_board_architecture", profile.architecture)
-                            .putString("selected_board_core_package", profile.corePackage)
-                            .putString("selected_board_upload_hint", profile.uploadHint)
-                            .apply();
-                    if (coreCleared) clearSelectedCoreMetadata(sdkPrefs.edit());
-                    status.setText("Board selected: " + profile.displayName
-                            + " | architecture: " + profile.architecture
-                            + " | core package: " + (profile.corePackage.isEmpty()
-                                ? "not mapped" : profile.corePackage)
-                            + (coreCleared
-                                ? ". The previous incompatible core selection was cleared."
-                                : ". Resolving the newest compatible core…"));
-                    dialog.dismiss();
-                    autoSelectAndInstallLatestCore(profile.displayName);
+                    saveBoardModelSelection(category, model);
                 })
-                .setNegativeButton("Cancel", (dialog, which) -> { })
                 .show();
+    }
+
+    private void saveBoardModelSelection(String category, String boardModel) {
+        getSharedPreferences(BOARD_PREFS, MODE_PRIVATE).edit()
+                .putString("selected_board_category", category).apply();
+        saveDynamicBoardSelection(boardModel);
+        autoSelectAndInstallLatestCore(boardModel);
     }
 
     private void saveDynamicBoardSelection(String boardName) {
@@ -2751,18 +2769,20 @@ public final class MainActivity extends Activity {
                 }
                 List<ArduinoPlatformCatalog.PlatformVersion> platforms =
                         ArduinoPlatformCatalog.parse(documents);
-                BoardProfileCatalog.Profile profile = BoardProfileCatalog.find(boardName);
-                List<ArduinoPlatformCatalog.PlatformVersion> candidates;
-                if (profile.displayName.equals(boardName) && BoardProfileCatalog.hasMappedCore(profile)) {
-                    candidates = BoardProfileCatalog.filterPlatforms(platforms, boardName);
-                } else {
-                    candidates = new java.util.ArrayList<>();
-                    for (ArduinoPlatformCatalog.PlatformVersion platform : platforms) {
-                        for (String publishedName : platform.boards) {
-                            if (publishedName.equalsIgnoreCase(boardName)) {
-                                candidates.add(platform);
-                                break;
-                            }
+                String category = getSharedPreferences(BOARD_PREFS, MODE_PRIVATE)
+                        .getString("selected_board_category", "");
+                BoardProfileCatalog.Profile categoryProfile = BoardProfileCatalog.find(category);
+                List<ArduinoPlatformCatalog.PlatformVersion> candidates = new java.util.ArrayList<>();
+                for (ArduinoPlatformCatalog.PlatformVersion platform : platforms) {
+                    if (!category.isEmpty()
+                            && !BoardProfileCatalog.matchesCorePackage(
+                                    categoryProfile, platform.packageId, platform.architecture)) {
+                        continue;
+                    }
+                    for (String publishedName : platform.boards) {
+                        if (publishedName.equalsIgnoreCase(boardName)) {
+                            candidates.add(platform);
+                            break;
                         }
                     }
                 }
