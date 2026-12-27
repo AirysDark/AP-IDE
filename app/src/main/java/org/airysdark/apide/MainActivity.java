@@ -2383,6 +2383,9 @@ public final class MainActivity extends Activity {
         Button installCore = new Button(this);
         installCore.setText("Download, validate & install core (experimental)");
         panel.addView(installCore, new LinearLayout.LayoutParams(-1, -2));
+        Button inspectTransaction = new Button(this);
+        inspectTransaction.setText("Inspect interrupted install transaction");
+        panel.addView(inspectTransaction, new LinearLayout.LayoutParams(-1, -2));
         Button compatibility = new Button(this);
         compatibility.setText("Local toolchain compatibility");
         panel.addView(compatibility, new LinearLayout.LayoutParams(-1, -2));
@@ -2405,6 +2408,7 @@ public final class MainActivity extends Activity {
         validateCore.setOnClickListener(v -> validateSelectedCoreMetadata());
         dependencyCheck.setOnClickListener(v -> checkSelectedCoreAndroidRequirements());
         installCore.setOnClickListener(v -> confirmInstallSelectedCore());
+        inspectTransaction.setOnClickListener(v -> inspectCoreInstallTransaction());
         compatibility.setOnClickListener(v -> showLocalToolchainCompatibility());
         dialog.show();
     }
@@ -2493,6 +2497,41 @@ public final class MainActivity extends Activity {
         }, "ap-ide-installed-cores");
         worker.setDaemon(true);
         worker.start();
+    }
+
+    /**
+     * Read-only view of the durable install journal. It deliberately never clears the journal
+     * or deletes staged files because recovery/rollback requires a verified reconciliation plan.
+     */
+    private void inspectCoreInstallTransaction() {
+        String report;
+        try {
+            File root = new File(getFilesDir(), "arduino");
+            File journalFile = new File(root, "install-journal.properties");
+            CustomPackageInstallJournal journal = new CustomPackageInstallJournal(journalFile);
+            CustomPackageInstallJournal.Transaction tx = journal.read();
+            if (tx == null) {
+                report = "No active install transaction journal was found.\n\nOrphaned files may still exist if a failure occurred before the journal was created; this diagnostic does not scan or delete them.";
+            } else {
+                File staging = new File(tx.stagingPath);
+                File destination = new File(tx.destinationPath);
+                report = "Install transaction requires inspection.\n"
+                        + "Package: " + tx.packageId + "\nVersion: " + tx.version
+                        + "\nStage: " + tx.stage
+                        + "\nStaging path: " + tx.stagingPath + " (exists: " + staging.exists() + ")"
+                        + "\nDestination path: " + tx.destinationPath + " (exists: " + destination.exists() + ")"
+                        + "\n\nAP-IDE has not automatically resumed, deleted, or rolled back these files. Do not manually execute extracted content. Retry is blocked until this transaction is safely reconciled.";
+            }
+        } catch (Exception e) {
+            report = "The install journal could not be read safely. No files were changed.\n"
+                    + (e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage())
+                    + "\n\nDo not delete the journal or staged files until the transaction state has been inspected.";
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("Install transaction status")
+                .setMessage(report)
+                .setPositiveButton("OK", (d, w) -> { })
+                .show();
     }
 
     /**
