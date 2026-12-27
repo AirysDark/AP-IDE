@@ -48,26 +48,39 @@ public final class ArduinoBuildManifest {
         String version = clean(coreVersion);
         String arch = clean(coreArchitecture);
         Map<String, String> libs = new TreeMap<>();
+        Map<String, String> namesIgnoringCase = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
         if (libraryVersions != null) {
+            if (libraryVersions.size() > 256) {
+                return invalid("Library requirements exceed the limit of 256.", source, board, pkg, version, arch, libs);
+            }
             for (Map.Entry<String, String> e : libraryVersions.entrySet()) {
                 String name = clean(e.getKey());
                 String libVersion = clean(e.getValue());
-                if (name.isEmpty() || libVersion.isEmpty()) {
-                    return invalid("Library requirements must have non-empty names and versions.",
+                if (name.isEmpty() || name.length() > 160 || hasControl(name)
+                        || libVersion.isEmpty() || libVersion.length() > 160 || hasControl(libVersion)) {
+                    return invalid("Library requirements must have valid names and exact versions.",
                             source, board, pkg, version, arch, libs);
                 }
-                if (libs.put(name, libVersion) != null) {
-                    return invalid("Duplicate library requirement: " + name,
+                if (namesIgnoringCase.put(name, libVersion) != null) {
+                    return invalid("Duplicate library requirement ignoring case: " + name,
                             source, board, pkg, version, arch, libs);
                 }
+                libs.put(name, libVersion);
             }
         }
         if (!source.matches("(?i)[0-9a-f]{64}")) {
             return invalid("A valid source snapshot SHA-256 is required.", source, board, pkg, version, arch, libs);
         }
-        if (board.isEmpty()) return invalid("Select a board ID before creating a build manifest.", source, board, pkg, version, arch, libs);
+        if (board.isEmpty() || board.length() > 160 || hasControl(board)) {
+            return invalid("Select a valid board ID before creating a build manifest.", source, board, pkg, version, arch, libs);
+        }
         if (pkg.isEmpty() || version.isEmpty() || arch.isEmpty()) {
             return invalid("Exact core package, version, and architecture are required.", source, board, pkg, version, arch, libs);
+        }
+        if (!pkg.matches("[A-Za-z0-9._:-]{1,128}")
+                || !version.matches("[A-Za-z0-9.+_-]{1,80}")
+                || !arch.matches("[A-Za-z0-9._-]{1,80}")) {
+            return invalid("Selected core identity contains invalid characters.", source, board, pkg, version, arch, libs);
         }
         StringBuilder canonical = new StringBuilder("AP-IDE-BUILD-MANIFEST-1\n");
         append(canonical, "source", source);
@@ -89,6 +102,13 @@ public final class ArduinoBuildManifest {
     }
 
     private static String clean(String value) { return value == null ? "" : value.trim(); }
+
+    private static boolean hasControl(String value) {
+        for (int i = 0; i < value.length(); i++) {
+            if (Character.isISOControl(value.charAt(i))) return true;
+        }
+        return false;
+    }
 
     private static void append(StringBuilder out, String key, String value) {
         out.append(key.length()).append(':').append(key)
