@@ -2572,20 +2572,16 @@ public final class MainActivity extends Activity {
                 .getString(BOARD_KEY, "Not selected");
     }
 
-    /** Store a board profile for menu context and future build configuration only. */
-    /** Store a board profile and its core/package hints for the future build pipeline. */
+    /** Show known board families immediately; network indexes must never block selection. */
     private void showBoardTypeDialog() {
         List<String> urls = BoardManagerUrlStore.load(this);
-        android.app.ProgressDialog progress = new android.app.ProgressDialog(this);
-        progress.setTitle("Loading board catalogue");
-        progress.setMessage("Reading board names from configured package indexes…");
-        progress.setCancelable(true);
-        progress.show();
+        showBoardTypeChoices(java.util.Collections.<String>emptyList(),
+                null, null);
+        status.setText("Board families are ready. Loading published board names in the background…");
         Thread worker = new Thread(() -> {
             List<String> documents = new java.util.ArrayList<>();
             StringBuilder failures = new StringBuilder();
             for (String url : urls) {
-                if (Thread.currentThread().isInterrupted()) return;
                 try {
                     documents.add(ArduinoPackageIndexClient.fetchIndexJson(url));
                 } catch (Exception e) {
@@ -2603,13 +2599,20 @@ public final class MainActivity extends Activity {
                     parseFailure = e.getMessage();
                 }
             }
-            final List<String> boardNames = publishedBoards;
+            final int boardCount = publishedBoards.size();
             final String networkFailures = failures.toString();
             final String catalogueFailure = parseFailure;
             new Handler(Looper.getMainLooper()).post(() -> {
                 if (isFinishing() || isDestroyed()) return;
-                progress.dismiss();
-                showBoardTypeChoices(boardNames, networkFailures, catalogueFailure);
+                if (boardCount > 0) {
+                    status.setText("Loaded " + boardCount
+                            + " published board names. Reopen Board Type to show the refreshed list.");
+                } else {
+                    String detail = "Published board names could not be loaded; built-in families remain available.";
+                    if (catalogueFailure != null) detail += " Catalogue: " + catalogueFailure;
+                    if (networkFailures != null && !networkFailures.isEmpty()) detail += " Index errors: " + networkFailures;
+                    status.setText(detail);
+                }
             });
         }, "AP-IDE-board-catalogue");
         worker.start();
