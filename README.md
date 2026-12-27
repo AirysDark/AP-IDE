@@ -577,3 +577,8 @@ Research into existing Android Arduino IDEs and ARM64 toolchains is documented i
 ### Ordered multi-stage recipe planning
 
 The platform build planner now supports an ordered sequence of recipe properties instead of treating a build as one command. This models the compile/link stages used by different Arduino cores and stops at the first invalid or missing recipe, identifying the failing step. Each stage retains its own resolved argv and merged platform/board properties; arguments are tokenized without invoking a shell, so operators such as `&&` remain ordinary tokens and are never executed. JVM tests cover compile/link ordering, missing-stage failure, and empty plans. This is still planning only: it does not validate executable existence, run a compiler or linker, create firmware, or establish Android/Bionic compatibility. The Compile action remains blocked until a real Android-compatible toolchain is integrated and validated.
+
+
+### Toolchain metadata preflight
+
+A new JVM-testable `ArduinoToolchainPreflight` checks a complete ordered recipe plan against an explicit executable-path inventory, a normalized absolute tool root, and an exact expected/device host identifier. It rejects invalid plans, unverified installs, host mismatches, unlisted executables, and lexically unsafe paths. Tests cover successful metadata validation and the principal blocker cases. This is deliberately a metadata-only check: it does not canonicalize paths on disk, inspect binary formats, verify executable permissions, or launch tools. Even when metadata checks pass, the report keeps execution readiness false and compilation blocked until an Android-native toolchain is independently validated.
