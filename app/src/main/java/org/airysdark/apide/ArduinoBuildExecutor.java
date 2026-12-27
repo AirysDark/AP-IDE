@@ -109,15 +109,21 @@ public final class ArduinoBuildExecutor {
                 "All " + sequence.steps.size() + " build steps completed.");
     }
 
-    private static void appendOutput(StringBuilder output, String next) {
-        if (output.length() >= MAX_TOTAL_OUTPUT_CHARS) return;
+    static void appendOutput(StringBuilder output, String next) {
+        if (output == null || next == null || output.length() >= MAX_TOTAL_OUTPUT_CHARS) return;
+        final String marker = "\\n[combined build output reached its limit]";
         int remaining = MAX_TOTAL_OUTPUT_CHARS - output.length();
-        output.append(next, 0, Math.min(remaining, next.length()));
-        if (output.length() >= MAX_TOTAL_OUTPUT_CHARS) {
-            output.append("\n[combined build output reached its limit]");
-        } else {
-            output.append('\n');
+        if (next.length() + 1 <= remaining) {
+            output.append(next).append('\\n');
+            return;
         }
+        if (remaining <= marker.length()) {
+            output.append(next, 0, Math.min(remaining, next.length()));
+            return;
+        }
+        int contentBudget = remaining - marker.length();
+        output.append(next, 0, Math.min(contentBudget, next.length()));
+        output.append(marker);
     }
 
     private static Result blocked(String message) {
