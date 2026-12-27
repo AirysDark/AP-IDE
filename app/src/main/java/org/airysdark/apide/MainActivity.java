@@ -3019,7 +3019,7 @@ public final class MainActivity extends Activity {
                 try {
                     documents.add(ArduinoPackageIndexClient.fetchIndexJson(url));
                 } catch (Exception e) {
-                    if (errors.length() > 0) errors.append("\\n");
+                    if (errors.length() > 0) errors.append("\n");
                     errors.append(url).append(": ")
                             .append(e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage());
                 }
@@ -3056,8 +3056,8 @@ public final class MainActivity extends Activity {
                 if (isFinishing() || isDestroyed()) return;
                 loading.dismiss();
                 if (entries.isEmpty()) {
-                    String message = "Could not load Board Manager catalogue.\\n" + loadFailure;
-                    if (!indexErrors.isEmpty()) message += "\\n\\nIndex errors:\\n" + indexErrors;
+                    String message = "Could not load Board Manager catalogue.\n" + loadFailure;
+                    if (!indexErrors.isEmpty()) message += "\n\nIndex errors:\n" + indexErrors;
                     new AlertDialog.Builder(MainActivity.this)
                             .setTitle("Board Manager")
                             .setMessage(message)
@@ -3079,7 +3079,7 @@ public final class MainActivity extends Activity {
         panel.setOrientation(LinearLayout.VERTICAL);
         panel.setPadding(dp(12), dp(8), dp(12), dp(4));
         TextView source = new TextView(this);
-        source.setText("Official Arduino index plus additional Boards Manager URLs\\n"
+        source.setText("Official Arduino index plus additional Boards Manager URLs\n"
                 + entries.size() + " latest platform entries");
         source.setTextSize(12);
         panel.addView(source, new LinearLayout.LayoutParams(-1, -2));
@@ -3121,7 +3121,7 @@ public final class MainActivity extends Activity {
                     }
                 }
                 adapter.notifyDataSetChanged();
-                source.setText("Official Arduino index plus additional Boards Manager URLs\\n"
+                source.setText("Official Arduino index plus additional Boards Manager URLs\n"
                         + visible.size() + " matching platform entries");
             }
             @Override public void afterTextChanged(Editable s) { }
@@ -3136,10 +3136,10 @@ public final class MainActivity extends Activity {
     }
 
     private String boardManagerLabel(ArduinoPlatformCatalog.PlatformVersion p) {
-        String label = p.name + " " + p.version + "\\n" + p.packageName + " · "
+        String label = p.name + " " + p.version + "\n" + p.packageName + " · "
                 + p.architecture + " · " + p.packageId;
-        if (!p.boards.isEmpty()) label += "\\nBoards: " + String.join(", ", p.boards.subList(0, Math.min(3, p.boards.size())));
-        if (p.url.isEmpty()) label += "\\nArchive unavailable";
+        if (!p.boards.isEmpty()) label += "\nBoards: " + String.join(", ", p.boards.subList(0, Math.min(3, p.boards.size())));
+        if (p.url.isEmpty()) label += "\nArchive unavailable";
         return label;
     }
 
@@ -3158,11 +3158,11 @@ public final class MainActivity extends Activity {
                 .putString("install_state", "NOT_INSTALLED")
                 .apply();
         String message = platform.label()
-                + "\\n\\nArchive metadata: " + (complete ? "complete" : "incomplete; installation will be blocked")
-                + "\\nTool dependencies declared: " + platform.toolDependencies.size()
-                + "\\n\\nSelecting a core does not mean its Android compiler tools are compatible.";
+                + "\n\nArchive metadata: " + (complete ? "complete" : "incomplete; installation will be blocked")
+                + "\nTool dependencies declared: " + platform.toolDependencies.size()
+                + "\n\nSelecting a core does not mean its Android compiler tools are compatible.";
         if (indexErrors != null && !indexErrors.isEmpty()) {
-            message += "\\n\\nSome package indexes failed to load:\\n" + indexErrors;
+            message += "\n\nSome package indexes failed to load:\n" + indexErrors;
         }
         new AlertDialog.Builder(this)
                 .setTitle("Select core / SDK")
