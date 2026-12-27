@@ -1108,13 +1108,8 @@ public final class MainActivity extends Activity {
                 .setItems(labels, (dialog, which) -> {
                     UsbSerialDeviceCatalog.DeviceEntry entry = devices.get(which);
                     if (manager.hasPermission(entry.device)) {
-                        status.setText("USB serial device selected: " + entry.displayName
-                                + ". Permission is granted; serial port opening, receive/transmit, and baud-rate controls are the next integration step.");
-                        new AlertDialog.Builder(this)
-                                .setTitle("USB permission ready")
-                                .setMessage(entry.displayName + "\\n\\nAndroid permission is granted. The serial monitor still needs port opening and read/write controls; no data has been sent or received.")
-                                .setPositiveButton("Close", null)
-                                .show();
+                        status.setText("Opening USB serial monitor for " + entry.displayName + ".");
+                        new UsbSerialMonitorDialog(this, entry.device, 0).show();
                     } else {
                         Intent permissionIntent = new Intent(ACTION_USB_PERMISSION).setPackage(getPackageName());
                         int flags = PendingIntent.FLAG_UPDATE_CURRENT;
