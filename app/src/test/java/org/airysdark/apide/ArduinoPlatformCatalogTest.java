@@ -66,9 +66,9 @@ public class ArduinoPlatformCatalogTest {
     }
     @Test
     public void listsUniquePublishedBoardNamesAcrossIndexesCaseInsensitively() throws Exception {
-        String secondIndex = "{\\"packages\\":[{\\"name\\":\\"vendor\\",\\"platforms\\":["
-                + "{\\"name\\":\\"Vendor Boards\\",\\"version\\":\\"2.0.0\\",\\"architecture\\":\\"vendor\\","
-                + "\\"boards\\":[{\\"name\\":\\"Custom Board\\"},{\\"name\\":\\"arduino uno\\"}]}]}]}";
+        String secondIndex = "{\"packages\":[{\"name\":\"vendor\",\"platforms\":["
+                + "{\"name\":\"Vendor Boards\",\"version\":\"2.0.0\",\"architecture\":\"vendor\","
+                + "\"boards\":[{\"name\":\"Custom Board\"},{\"name\":\"arduino uno\"}]}]}]}";
         List<String> names = ArduinoPlatformCatalog.publishedBoardNames(
                 java.util.Arrays.asList(INDEX, secondIndex));
         assertEquals(2, names.size());
