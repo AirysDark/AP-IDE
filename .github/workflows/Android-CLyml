@@ -1,21 +1,22 @@
 name: Android CI
 
 on:
+  workflow_dispatch:
+    inputs:
+      toolchain_tag:
+        description: 'Toolchain release tag to bundle'
+        required: true
+        default: 'android-avr-tools-v1'
   push:
     branches:
-      - main
-      - master
+      - '**'
   pull_request:
-    branches:
-      - main
-      - master
-  workflow_dispatch:
 
 permissions:
   contents: read
 
 env:
-  TOOLCHAIN_RELEASE_TAG: "android-avr-tools-v1"
+  TOOLCHAIN_RELEASE_TAG: ${{ github.event.inputs.toolchain_tag || 'android-avr-tools-v1' }}
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
 
 jobs:
