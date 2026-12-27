@@ -2687,7 +2687,7 @@ public final class MainActivity extends Activity {
                             .putString("selected_board_core_package", profile.corePackage)
                             .putString("selected_board_upload_hint", profile.uploadHint)
                             .apply();
-                    if (coreCleared) clearSelectedCoreMetadata(sdkPrefs);
+                    if (coreCleared) clearSelectedCoreMetadata(sdkPrefs.edit());
                     status.setText("Board selected: " + profile.displayName
                             + " | architecture: " + profile.architecture
                             + " | core package: " + (profile.corePackage.isEmpty()
