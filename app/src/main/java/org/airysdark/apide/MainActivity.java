@@ -500,6 +500,7 @@ public final class MainActivity extends Activity {
     }
 
     private void createCompanionFile(Uri folderUri, String name) throws Exception {
+        name = SketchFileNaming.normalize(name, "sketch.ino");
         Uri parentDocumentUri = DocumentsContract.buildDocumentUriUsingTree(
                 folderUri, DocumentsContract.getTreeDocumentId(folderUri));
         Uri fileUri = DocumentsContract.createDocument(
