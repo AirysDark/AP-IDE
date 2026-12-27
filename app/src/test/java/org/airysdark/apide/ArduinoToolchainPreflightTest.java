@@ -52,6 +52,24 @@ public class ArduinoToolchainPreflightTest {
         assertTrue(traversal.message.contains("invalid or outside"));
     }
 
+    @Test public void rejectsNonNormalizedRootsAndDirectoryLikeExecutables() {
+        Set<String> tools = new LinkedHashSet<>(Arrays.asList("/tools/gcc", "/tools/ld"));
+
+        ArduinoToolchainPreflight.Report trailingRoot = ArduinoToolchainPreflight.inspect(
+                validSequence(), "/tools/", tools, "android-arm64", "android-arm64", true);
+        assertFalse("Tool root with trailing slash is not normalized", trailingRoot.metadataValid);
+
+        Set<String> directoryLike = new LinkedHashSet<>(Arrays.asList("/tools/gcc/", "/tools/ld"));
+        ArduinoToolchainPreflight.Report trailingExecutable = ArduinoToolchainPreflight.inspect(
+                validSequence(), "/tools", directoryLike, "android-arm64", "android-arm64", true);
+        assertFalse("Executable path must identify a file, not a directory", trailingExecutable.metadataValid);
+
+        Set<String> prefixSibling = new LinkedHashSet<>(Arrays.asList("/toolshed/gcc", "/tools/ld"));
+        ArduinoToolchainPreflight.Report sibling = ArduinoToolchainPreflight.inspect(
+                validSequence(), "/tools", prefixSibling, "android-arm64", "android-arm64", true);
+        assertFalse("Sibling prefix must not count as inside root", sibling.metadataValid);
+    }
+
     @Test public void blocksInvalidPlan() {
         ArduinoBuildPlanSequence invalid = ArduinoBuildPlanSequence.create(
                 ArduinoPlatformRecipe.parse("recipe.compile=compiler"), null,
