@@ -989,8 +989,8 @@ public final class MainActivity extends Activity {
         }
         ArduinoDependencyReadiness dependencyReadiness = ArduinoDependencyReadiness.evaluate(
                 manifest, entries, installedLibraries, inventoryError, libraryInventoryError);
-        report.append("\\n").append(dependencyReadiness.format()).append("\\n");
-        report.append("\\n").append(readiness.format());
+        report.append("\n").append(dependencyReadiness.format()).append("\n");
+        report.append("\n").append(readiness.format());
         new AlertDialog.Builder(this)
                 .setTitle("Compile — build readiness")
                 .setMessage(report.toString())
