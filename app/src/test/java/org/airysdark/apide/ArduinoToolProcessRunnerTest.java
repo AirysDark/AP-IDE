@@ -67,4 +67,40 @@ public class ArduinoToolProcessRunnerTest {
         assertEquals("0123\n[output truncated at 4 bytes]", result.output);
         assertTrue(result.outputTruncated);
     }
+
+    @Test public void reportsNonZeroExitAsFailure() throws Exception {
+        File tool = new File("/bin/sh");
+        if (!tool.isFile() || !tool.canExecute()) return;
+        Path cwd = Files.createTempDirectory("apide-tool-exit");
+        ArduinoToolProcessRunner.Result result = ArduinoToolProcessRunner.run(
+                tool, Arrays.asList("-c", "printf diagnostic; exit 7"), cwd.toFile(), 2000);
+        assertTrue(result.message, result.started);
+        assertFalse(result.succeeded());
+        assertEquals(7, result.exitCode);
+        assertEquals("diagnostic", result.output);
+    }
+
+    @Test public void rejectsSymbolicLinkExecutable() throws Exception {
+        File tool = printf();
+        if (!tool.isFile() || !tool.canExecute()) return;
+        Path cwd = Files.createTempDirectory("apide-tool-symlink");
+        Path link = cwd.resolve("tool-link");
+        try {
+            Files.createSymbolicLink(link, tool.toPath());
+        } catch (UnsupportedOperationException | java.io.IOException | SecurityException e) {
+            return;
+        }
+        ArduinoToolProcessRunner.Result result = ArduinoToolProcessRunner.run(
+                link.toFile(), Collections.<String>emptyList(), cwd.toFile(), 1000);
+        assertFalse("Symbolic-link executable must be rejected", result.started);
+    }
+
+    @Test public void rejectsNonPositiveTimeoutAndOutputLimit() throws Exception {
+        File tool = printf();
+        Path cwd = Files.createTempDirectory("apide-tool-limits");
+        assertFalse(ArduinoToolProcessRunner.run(tool, Collections.<String>emptyList(),
+                cwd.toFile(), 0).started);
+        assertFalse(ArduinoToolProcessRunner.run(tool, Collections.<String>emptyList(),
+                cwd.toFile(), 1000, 0).started);
+    }
 }
