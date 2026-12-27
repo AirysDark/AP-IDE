@@ -4,6 +4,8 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.Locale;
 import java.util.Set;
 
@@ -12,9 +14,8 @@ import java.util.Set;
  *
  * <p>Tabs must be supplied in Arduino processing order: the primary sketch tab first,
  * followed by any additional .ino tabs. This stage joins source and ensures Arduino.h
- * is included. It intentionally does not attempt C++ function-prototype generation;
- * a token-aware preprocessor is required before this output can be treated as a complete
- * replacement for arduino-builder/Arduino CLI preprocessing.</p>
+ * is included and conservative prototypes are inserted for simple top-level function
+ * definitions. This is not a complete C++ lexer or a replacement for Arduino CLI preprocessing.</p>
  */
 public final class ArduinoSketchPreprocessor {
     private ArduinoSketchPreprocessor() {}
@@ -74,6 +75,7 @@ public final class ArduinoSketchPreprocessor {
         if (!hasArduinoHeaderInclude(joined)) {
             joined = "#include <Arduino.h>\n" + joined;
         }
+        joined = insertFunctionPrototypes(joined);
         return new Result(joined, filenames);
     }
 
@@ -91,6 +93,78 @@ public final class ArduinoSketchPreprocessor {
 
     private static String normalizeNewlines(String source) {
         return source.replace("\r\n", "\n").replace('\r', '\n');
+    }
+
+    /**
+     * Inserts prototypes for simple top-level function definitions. The masked view keeps
+     * offsets/newlines stable while hiding comments and ordinary string/character literals.
+     * Complex declarations that do not match this conservative grammar are left untouched.
+     */
+    private static String insertFunctionPrototypes(String source) {
+        String masked = maskCommentsAndLiterals(source);
+        Pattern definition = Pattern.compile(
+                "(?m)^([ \\t]*(?:(?:[A-Za-z_][A-Za-z0-9_]*|::|[*&<>])+[ \\t:*&<>]*\\s+)+)"
+                + "([A-Za-z_][A-Za-z0-9_]*)[ \\t]*\\(([^;{}]*)\\)[ \\t]*\\{");
+        Matcher matcher = definition.matcher(masked);
+        List<String> prototypes = new ArrayList<>();
+        while (matcher.find()) {
+            String name = matcher.group(2);
+            if ("setup".equals(name) || "loop".equals(name)) continue;
+            String signature = source.substring(matcher.start(1), matcher.end(3) + 1).trim();
+            if (signature.indexOf('#') >= 0 || signature.contains("operator")) continue;
+            String prototype = signature + ";";
+            if (!prototypes.contains(prototype)) prototypes.add(prototype);
+        }
+        if (prototypes.isEmpty()) return source;
+        StringBuilder block = new StringBuilder();
+        block.append("// AP-IDE generated function prototypes\\n");
+        for (String prototype : prototypes) block.append(prototype).append('\\n');
+        int insertion = 0;
+        Matcher include = Pattern.compile("(?m)^\\s*#\\s*include\\s*[<\\"].*?[>\\"]\\s*$").matcher(masked);
+        while (include.find()) {
+            if (source.substring(include.start(), include.end()).contains("Arduino.h")) {
+                insertion = include.end();
+                break;
+            }
+        }
+        if (insertion == 0) {
+            int newline = source.indexOf('\\n');
+            insertion = newline < 0 ? source.length() : newline + 1;
+        } else if (insertion < source.length() && source.charAt(insertion) == '\\n') {
+            insertion++;
+        }
+        return source.substring(0, insertion) + block + source.substring(insertion);
+    }
+
+    private static String maskCommentsAndLiterals(String source) {
+        StringBuilder out = new StringBuilder(source.length());
+        boolean block = false, line = false, string = false, character = false, escape = false;
+        for (int i = 0; i < source.length(); i++) {
+            char c = source.charAt(i), next = i + 1 < source.length() ? source.charAt(i + 1) : 0;
+            if (c == '\\n') {
+                out.append('\\n'); line = false; string = false; character = false; escape = false; continue;
+            }
+            if (line) { out.append(' '); continue; }
+            if (block) {
+                out.append(' ');
+                if (c == '*' && next == '/') { out.append(' '); i++; block = false; }
+                continue;
+            }
+            if (string || character) {
+                out.append(' ');
+                if (escape) escape = false;
+                else if (c == '\\\\') escape = true;
+                else if (string && c == '"') string = false;
+                else if (character && c == '\\'') character = false;
+                continue;
+            }
+            if (c == '/' && next == '/') { out.append("  "); i++; line = true; }
+            else if (c == '/' && next == '*') { out.append("  "); i++; block = true; }
+            else if (c == '"') { out.append(' '); string = true; }
+            else if (c == '\\'') { out.append(' '); character = true; }
+            else out.append(c);
+        }
+        return out.toString();
     }
 
     private static boolean hasArduinoHeaderInclude(String source) {

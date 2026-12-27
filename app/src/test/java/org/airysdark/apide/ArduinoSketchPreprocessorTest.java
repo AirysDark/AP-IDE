@@ -76,6 +76,27 @@ public class ArduinoSketchPreprocessorTest {
         }
     }
 
+
+    @Test public void generatesPrototypesForTopLevelFunctionsOnly() {
+        ArduinoSketchPreprocessor.Result result = ArduinoSketchPreprocessor.preprocess(Arrays.asList(
+                new ArduinoSketchPreprocessor.SourceTab("Main.ino",
+                        "void setup() { helper(2); }\\nint helper(int value) { return value; }\\n"
+                        + "void loop() {}\\n")));
+        assertTrue(result.generatedSource.contains("int helper(int value);"));
+        assertFalse(result.generatedSource.contains("void setup();"));
+        assertFalse(result.generatedSource.contains("void loop();"));
+    }
+
+    @Test public void ignoresFunctionLikeTextInCommentsAndStrings() {
+        ArduinoSketchPreprocessor.Result result = ArduinoSketchPreprocessor.preprocess(Arrays.asList(
+                new ArduinoSketchPreprocessor.SourceTab("Main.ino",
+                        "// int fake(int x) { return x; }\\n"
+                        + "const char* label = \\"int alsoFake() {\\";\\n"
+                        + "void setup() {}\\n")));
+        assertFalse(result.generatedSource.contains("int fake(int x);"));
+        assertFalse(result.generatedSource.contains("int alsoFake();"));
+    }
+
     private static int count(String text, String needle) {
         int found = 0, offset = 0;
         while ((offset = text.indexOf(needle, offset)) >= 0) {
