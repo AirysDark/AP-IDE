@@ -76,35 +76,48 @@ jobs:
           echo "RANLIB=$NDK_BIN/llvm-ranlib" >> "$GITHUB_ENV"
           echo "STRIP=$NDK_BIN/llvm-strip" >> "$GITHUB_ENV"
 
-      - name: Download verified upstream source archives
+      - name: Download and clone upstream sources
+        shell: bash
         run: |
-          set -euo pipefail
+          set -euxo pipefail
           mkdir -p work/src dist
-          curl --retry 3 --retry-delay 2 -fsSL "https://ftp.gnu.org/gnu/binutils/binutils-${BINUTILS_VER}.tar.xz" -o work/binutils.tar.xz
-          curl --retry 3 --retry-delay 2 -fsSL "https://ftp.gnu.org/gnu/gcc/gcc-${GCC_SOURCE_VER}/gcc-${GCC_SOURCE_VER}.tar.xz" -o work/gcc.tar.xz
-          curl --retry 3 --retry-delay 2 -fsSL "https://github.com/avrdudes/avr-libc/archive/refs/tags/avr-libc-${AVR_LIBC_SOURCE_VER}.tar.gz" -o work/avr-libc.tar.gz
-          curl --retry 3 --retry-delay 2 -fsSL "https://github.com/avrdudes/avrdude/archive/refs/tags/v8.0.tar.gz" -o work/avrdude.tar.gz
-          curl --retry 3 --retry-delay 2 -fsSL "https://github.com/arduino/arduinoOTA/archive/refs/tags/1.3.0.tar.gz" -o work/arduinoOTA.tar.gz
-          curl --retry 3 --retry-delay 2 -fsSL "https://github.com/arduino/ArduinoCore-avr/archive/refs/tags/${AVR_CORE_VER}.tar.gz" -o "dist/avr-${AVR_CORE_VER}.tar.gz"
+
+          fetch_gnu() {
+            local path="$1"
+            local output="$2"
+            echo "Fetching GNU source: ${path}"
+            curl --retry 3 --retry-delay 2 --retry-all-errors -fL "https://ftpmirror.gnu.org/${path}" -o "${output}" ||
+              curl --retry 3 --retry-delay 2 --retry-all-errors -fL "https://ftp.gnu.org/gnu/${path}" -o "${output}"
+            test -s "${output}"
+          }
+
+          fetch_gnu "binutils/binutils-${BINUTILS_VER}.tar.xz" "work/binutils.tar.xz"
+          fetch_gnu "gcc/gcc-${GCC_SOURCE_VER}/gcc-${GCC_SOURCE_VER}.tar.xz" "work/gcc.tar.xz"
           tar -xf work/binutils.tar.xz -C work/src
           tar -xf work/gcc.tar.xz -C work/src
-          tar -xzf work/avr-libc.tar.gz -C work/src
-          tar -xzf work/avrdude.tar.gz -C work/src
-          tar -xzf work/arduinoOTA.tar.gz -C work/src
+
+          # Clone official repositories at explicit upstream release tags. This
+          # avoids relying on GitHub-generated archive naming conventions.
+          git clone --depth 1 --branch "avr-libc-${AVR_LIBC_SOURCE_VER//./_}-release" https://github.com/avrdudes/avr-libc.git work/src/avr-libc
+          git clone --depth 1 --branch "v8.0" https://github.com/avrdudes/avrdude.git work/src/avrdude
+          git clone --depth 1 --branch "1.3.0" https://github.com/arduino/arduinoOTA.git work/src/arduinoOTA
+
+          curl --retry 3 --retry-delay 2 --retry-all-errors -fL "https://github.com/arduino/ArduinoCore-avr/archive/refs/tags/${AVR_CORE_VER}.tar.gz" -o "dist/avr-${AVR_CORE_VER}.tar.gz"
           test -d "work/src/binutils-${BINUTILS_VER}"
           test -d "work/src/gcc-${GCC_SOURCE_VER}"
-          test -d "work/src/avr-libc-avr-libc-${AVR_LIBC_SOURCE_VER}" || find work/src -maxdepth 1 -type d -name 'avr-libc-*' -print -quit | grep -q .
+          test -f "work/src/avr-libc/bootstrap"
+          test -f "work/src/avrdude/CMakeLists.txt"
           test -s "dist/avr-${AVR_CORE_VER}.tar.gz"
 
       - name: Prepare GCC prerequisites
         run: |
-          set -euo pipefail
+          set -euxo pipefail
           cd "work/src/gcc-${GCC_SOURCE_VER}"
           ./contrib/download_prerequisites
 
       - name: Build host AVR binutils and GCC support libraries
         run: |
-          set -euo pipefail
+          set -euxo pipefail
           mkdir -p work/build-host-binutils work/build-host-gcc work/host-avr-prefix
           HOST_PREFIX="$PWD/work/host-avr-prefix"
           (
@@ -122,7 +135,7 @@ jobs:
 
       - name: Cross-compile AVR binutils for Android ARM64
         run: |
-          set -euo pipefail
+          set -euxo pipefail
           mkdir -p work/build-binutils work/avr-gcc-root
           PREFIX="$PWD/work/avr-gcc-root"
           (
@@ -134,7 +147,7 @@ jobs:
 
       - name: Cross-compile AVR GCC for Android ARM64
         run: |
-          set -euo pipefail
+          set -euxo pipefail
           mkdir -p work/build-gcc
           PREFIX="$PWD/work/avr-gcc-root"
           (
@@ -147,10 +160,10 @@ jobs:
           # avr-libc from its official source archive into the Android tool prefix.
           mkdir -p "$PREFIX/lib/gcc/avr"
           cp -a work/host-avr-prefix/lib/gcc/avr/. "$PREFIX/lib/gcc/avr/"
-          AVR_LIBC_SRC="$(find work/src -maxdepth 1 -type d -name 'avr-libc-*' -print -quit)"
-          test -n "$AVR_LIBC_SRC"
+          AVR_LIBC_SRC="$PWD/work/src/avr-libc"
           (
             cd "$AVR_LIBC_SRC"
+            ./bootstrap
             ./configure --host=avr --prefix="$PREFIX"
             make -j"$(nproc)"
             make install
@@ -159,9 +172,9 @@ jobs:
 
       - name: Cross-compile avrdude for Android ARM64
         run: |
-          set -euo pipefail
-          SRC="$(find work/src -maxdepth 1 -type d -name 'avrdude-*' -print -quit)"
-          test -n "$SRC"
+          set -euxo pipefail
+          SRC="$PWD/work/src/avrdude"
+          test -f "$SRC/CMakeLists.txt"
           mkdir -p work/avrdude-build work/avrdude-root
           cmake -S "$SRC" -B work/avrdude-build -G Ninja \
             -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_ROOT/build/cmake/android.toolchain.cmake" \
@@ -178,9 +191,9 @@ jobs:
 
       - name: Cross-compile arduinoOTA for Android ARM64
         run: |
-          set -euo pipefail
-          SRC="$(find work/src -maxdepth 1 -type d -name 'arduinoOTA-*' -print -quit)"
-          test -n "$SRC"
+          set -euxo pipefail
+          SRC="$PWD/work/src/arduinoOTA"
+          test -d "$SRC"
           mkdir -p work/ota-root/bin
           (
             cd "$SRC"
