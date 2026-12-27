@@ -13,7 +13,7 @@ import java.nio.file.LinkOption;
  * compatibility, linker availability, executable permission, dependency completeness, or safety.
  */
 public final class ArduinoElfBinaryValidator {
-    private static final int ELF_HEADER_PREFIX_BYTES = 20;
+    private static final int ELF_HEADER_PREFIX_BYTES = 24;
     private static final int ELFCLASS64 = 2;
     private static final int ELFDATA2LSB = 1;
     private static final int EV_CURRENT = 1;
@@ -75,6 +75,10 @@ public final class ArduinoElfBinaryValidator {
             if (machine != EM_AARCH64) {
                 return fail("Compiler binary is not for the AArch64/ARM64 architecture.");
             }
+            long headerVersion = littleEndian32(header, 20);
+            if (headerVersion != EV_CURRENT) {
+                return fail("ELF header uses an unsupported version.");
+            }
             return new Report(true,
                     "ELF header matches 64-bit little-endian AArch64; Android runtime compatibility is not verified.");
         } catch (IOException | SecurityException e) {
@@ -84,6 +88,13 @@ public final class ArduinoElfBinaryValidator {
 
     private static int littleEndian16(byte[] bytes, int offset) {
         return (bytes[offset] & 0xff) | ((bytes[offset + 1] & 0xff) << 8);
+    }
+
+    private static long littleEndian32(byte[] bytes, int offset) {
+        return (bytes[offset] & 0xffL)
+                | ((bytes[offset + 1] & 0xffL) << 8)
+                | ((bytes[offset + 2] & 0xffL) << 16)
+                | ((bytes[offset + 3] & 0xffL) << 24);
     }
 
     private static Report fail(String message) {
