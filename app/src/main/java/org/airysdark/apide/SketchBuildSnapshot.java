@@ -39,14 +39,25 @@ final class SketchBuildSnapshot {
     static Result create(List<Source> sources) {
         if (sources == null || sources.isEmpty())
             return new Result(false, "", Collections.<String>emptyList(), "No source tabs are open.");
-        List<Source> ordered = new ArrayList<>(sources);
+        List<Source> ordered = new ArrayList<>();
         Set<String> names = new HashSet<>();
-        for (Source source : ordered) {
+        for (Source source : sources) {
             if (source == null || source.name.trim().isEmpty())
                 return new Result(false, "", Collections.<String>emptyList(), "A source tab has no filename.");
-            if (!names.add(source.name.toLowerCase(Locale.ROOT)))
+            String name = source.name.trim();
+            if (name.length() > 255 || name.equals(".") || name.equals("..")
+                    || name.contains("/") || name.contains("\\\\"))
                 return new Result(false, "", Collections.<String>emptyList(),
-                        "Duplicate source filename: " + source.name);
+                        "Source filename must be a leaf filename of at most 255 characters: " + name);
+            for (int i = 0; i < name.length(); i++) {
+                if (Character.isISOControl(name.charAt(i)))
+                    return new Result(false, "", Collections.<String>emptyList(),
+                            "Source filename contains a control character.");
+            }
+            if (!names.add(name.toLowerCase(Locale.ROOT)))
+                return new Result(false, "", Collections.<String>emptyList(),
+                        "Duplicate source filename ignoring surrounding whitespace/case: " + name);
+            ordered.add(new Source(name, source.content));
         }
         Collections.sort(ordered, Comparator.comparing(s -> s.name.toLowerCase(Locale.ROOT)));
         try {
