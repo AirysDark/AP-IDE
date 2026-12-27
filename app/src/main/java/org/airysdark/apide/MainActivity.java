@@ -2371,6 +2371,9 @@ public final class MainActivity extends Activity {
         Button clearCore = new Button(this);
         clearCore.setText("Clear selected core");
         panel.addView(clearCore, new LinearLayout.LayoutParams(-1, -2));
+        Button installedCores = new Button(this);
+        installedCores.setText("Installed core versions");
+        panel.addView(installedCores, new LinearLayout.LayoutParams(-1, -2));
         Button validateCore = new Button(this);
         validateCore.setText("Validate selected core metadata");
         panel.addView(validateCore, new LinearLayout.LayoutParams(-1, -2));
@@ -2392,9 +2395,96 @@ public final class MainActivity extends Activity {
         });
         state.setOnClickListener(v -> showSelectedPlatformState());
         clearCore.setOnClickListener(v -> confirmClearSelectedCore());
+        installedCores.setOnClickListener(v -> showInstalledCoresDialog());
         validateCore.setOnClickListener(v -> validateSelectedCoreMetadata());
         compatibility.setOnClickListener(v -> showLocalToolchainCompatibility());
         dialog.show();
+    }
+
+    /** Lists durable core inventory entries and allows inventory-only enable/disable. */
+    private void showInstalledCoresDialog() {
+        status.setText("Loading installed core versions…");
+        Thread worker = new Thread(() -> {
+            List<ArduinoCoreInventory.Entry> entries = new java.util.ArrayList<>();
+            String failure = null;
+            try {
+                File root = new File(getFilesDir(), "arduino");
+                entries.addAll(new ArduinoCoreInventory(new File(root, "cores"),
+                        new File(root, "core-inventory.properties")).list());
+            } catch (Exception e) {
+                failure = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
+            }
+            final String problem = failure;
+            final List<ArduinoCoreInventory.Entry> result = new java.util.ArrayList<>(entries);
+            new Handler(Looper.getMainLooper()).post(() -> {
+                if (problem != null) {
+                    showPlannedFeature("Installed core inventory error", problem);
+                    return;
+                }
+                if (result.isEmpty()) {
+                    new AlertDialog.Builder(MainActivity.this)
+                            .setTitle("Installed Core Versions")
+                            .setMessage("No validated Arduino cores are installed in AP-IDE private storage.")
+                            .setPositiveButton("OK", (d, w) -> { }).show();
+                    status.setText("No installed core versions.");
+                    return;
+                }
+                String[] labels = new String[result.size()];
+                for (int i = 0; i < result.size(); i++) {
+                    ArduinoCoreInventory.Entry entry = result.get(i);
+                    labels[i] = entry.packageId + " · " + entry.version + " · " + entry.architecture
+                            + (entry.enabled ? "" : " · disabled");
+                }
+                new AlertDialog.Builder(MainActivity.this)
+                        .setTitle("Installed Core Versions")
+                        .setItems(labels, (d, i) -> {
+                            ArduinoCoreInventory.Entry entry = result.get(i);
+                            String message = "Package: " + entry.packageId
+                                    + "\nVersion: " + entry.version
+                                    + "\nArchitecture: " + entry.architecture
+                                    + "\nState: " + (entry.enabled ? "enabled" : "disabled")
+                                    + "\nArchive SHA-256: " + entry.archiveSha256
+                                    + "\nDirectory: " + entry.directory
+                                    + "\nBoard IDs: " + (entry.boardIds.isEmpty()
+                                        ? "not supplied by package index" : String.join(", ", entry.boardIds))
+                                    + "\n\nEnable/disable changes inventory state only. It does not make compiler tools executable or enable compilation.";
+                            new AlertDialog.Builder(MainActivity.this)
+                                    .setTitle(entry.packageId + " " + entry.version)
+                                    .setMessage(message)
+                                    .setPositiveButton(entry.enabled ? "Disable" : "Enable", (x, y) -> {
+                                        status.setText("Updating core inventory…");
+                                        Thread update = new Thread(() -> {
+                                            String updateFailure = null;
+                                            try {
+                                                File root = new File(getFilesDir(), "arduino");
+                                                new ArduinoCoreInventory(new File(root, "cores"),
+                                                        new File(root, "core-inventory.properties"))
+                                                        .setEnabled(entry.packageId, entry.version, !entry.enabled);
+                                            } catch (Exception e) {
+                                                updateFailure = e.getMessage() == null
+                                                        ? e.getClass().getSimpleName() : e.getMessage();
+                                            }
+                                            final String updateProblem = updateFailure;
+                                            new Handler(Looper.getMainLooper()).post(() -> {
+                                                if (updateProblem != null) {
+                                                    showPlannedFeature("Could not update core state", updateProblem);
+                                                } else {
+                                                    status.setText("Core inventory state updated; compiler integration remains pending.");
+                                                    showInstalledCoresDialog();
+                                                }
+                                            });
+                                        }, "ap-ide-core-inventory-update");
+                                        update.setDaemon(true);
+                                        update.start();
+                                    })
+                                    .setNegativeButton("Close", (x, y) -> { }).show();
+                        })
+                        .setNegativeButton("Close", (d, w) -> { }).show();
+                status.setText("Installed core versions: " + result.size());
+            });
+        }, "ap-ide-installed-cores");
+        worker.setDaemon(true);
+        worker.start();
     }
 
     private void validateSelectedCoreMetadata() {
