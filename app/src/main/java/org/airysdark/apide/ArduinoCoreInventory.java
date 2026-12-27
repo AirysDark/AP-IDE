@@ -38,7 +38,7 @@ public final class ArduinoCoreInventory {
             identity(id,ver,arch);
             if(!seenKeys.add(id+"@"+ver)) throw new IOException("Duplicate core package/version in inventory.");
             if(!hash.matches("[0-9a-f]{64}")) throw new IOException("Invalid core archive SHA-256.");
-            List<String> boards=decodeBoards(req(p,k+"boards"));
+            String encodedBoards=p.getProperty(k+"boards"); if(encodedBoards==null) throw new IOException("Missing core inventory field "+k+"boards); List<String> boards=decodeBoards(encodedBoards);
             File f=inside(dir);
             if(!f.isDirectory() || !new File(f,"platform.txt").isFile() || Files.isSymbolicLink(new File(f,"platform.txt").toPath()))
                 throw new IOException("Inventoried core is missing a regular platform.txt: "+id+"@"+ver);
