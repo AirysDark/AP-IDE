@@ -23,8 +23,8 @@ public class IntelHexParserTest {
 
     @Test public void supportsExtendedLinearAddress() {
         IntelHexParser.Image image = IntelHexParser.parse(
-                ":020000040000FA\n:0100000001FE\n:00000001FF\n");
-        assertEquals(0, image.lowestAddress);
+                ":020000040001F9\n:0100000001FE\n:00000001FF\n");
+        assertEquals(65536, image.lowestAddress);
     }
 
     @Test public void rejectsBadChecksum() {
