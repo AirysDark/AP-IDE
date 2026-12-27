@@ -56,6 +56,36 @@ public class ArduinoToolDependencyResolverTest {
         assertFalse(result.isComplete());
     }
 
+    @Test
+    public void rejectsAmbiguousExactHostToolEntries() throws Exception {
+        String first = toolIndex("android-arm64-v8a", "https://example.test/tool-a.tar.bz2",
+                "SHA-256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa");
+        String second = toolIndex("android-arm64-v8a", "https://example.test/tool-b.tar.bz2",
+                "SHA-256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb");
+        ArduinoToolDependencyResolver.Resolution result = ArduinoToolDependencyResolver.resolve(
+                platform(), java.util.Arrays.asList(first, second), "android-arm64-v8a");
+        assertTrue(result.resolved.isEmpty());
+        assertEquals(1, result.unresolved.size());
+        assertTrue(result.unresolved.get(0).contains("ambiguous matching entries: 2"));
+        assertFalse(result.isComplete());
+    }
+
+    @Test
+    public void rejectsCredentialedAndFragmentedHttpsUrls() throws Exception {
+        String credentialed = toolIndex("x86_64-pc-linux-gnu",
+                "https://user:pass@example.test/tool.tar.bz2",
+                "SHA-256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa");
+        ArduinoToolDependencyResolver.Resolution first = ArduinoToolDependencyResolver.resolve(
+                platform(), Collections.singletonList(credentialed), "x86_64-pc-linux-gnu");
+        assertFalse(first.isComplete());
+
+        String fragmented = toolIndex("x86_64-pc-linux-gnu", "https://example.test/tool.tar.bz2#payload",
+                "SHA-256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa");
+        ArduinoToolDependencyResolver.Resolution second = ArduinoToolDependencyResolver.resolve(
+                platform(), Collections.singletonList(fragmented), "x86_64-pc-linux-gnu");
+        assertFalse(second.isComplete());
+    }
+
     @Test(expected = JSONException.class)
     public void rejectsMalformedIndexWithoutPackages() throws Exception {
         ArduinoToolDependencyResolver.resolve(platform(),
