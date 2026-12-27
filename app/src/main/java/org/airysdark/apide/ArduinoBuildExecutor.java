@@ -4,7 +4,6 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 
 /**
@@ -34,17 +33,10 @@ public final class ArduinoBuildExecutor {
 
     private ArduinoBuildExecutor() { }
 
-    /**
-     * Runs each recipe stage in order, stopping on the first failure.
-     * The preflight report is deliberately required at the execution boundary.
-     */
+    /** Runs each recipe stage in order, stopping on the first failure. */
     public static Result execute(ArduinoBuildPlanSequence sequence, File toolchainRoot,
             File workingDirectory, ArduinoToolchainPreflight.Report preflight,
             long timeoutMillis) {
-        if (preflight == null || !preflight.ready) {
-            return blocked("Arduino compilation is disabled: Android toolchain runtime execution "
-                    + "has not been independently verified.");
-        }
         if (sequence == null || !sequence.valid || sequence.steps.isEmpty()) {
             return blocked("A complete, valid ordered build plan is required.");
         }
@@ -53,6 +45,10 @@ public final class ArduinoBuildExecutor {
         }
         if (timeoutMillis <= 0) {
             return blocked("A positive per-step timeout is required.");
+        }
+        if (preflight == null || !preflight.ready) {
+            return blocked("Arduino compilation is disabled: Android toolchain runtime execution "
+                    + "has not been independently verified.");
         }
         if (toolchainRoot == null || workingDirectory == null) {
             return blocked("Toolchain root and build working directory are required.");
