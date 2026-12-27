@@ -99,6 +99,26 @@ public class ArduinoBuildManifestTest {
                 "arduino", "1.8.6", "avr", null, java.util.Arrays.asList("Main.ino", "main.ino")).valid);
     }
 
+
+    @Test public void sourceFilenameOrderDoesNotChangeManifestFingerprint() {
+        String source = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+        ArduinoBuildManifest first = ArduinoBuildManifest.create(source, "arduino:avr:uno",
+                "arduino", "1.8.6", "avr", null, java.util.Arrays.asList("Zed.h", "Main.ino", "Pins.cpp"));
+        ArduinoBuildManifest second = ArduinoBuildManifest.create(source, "arduino:avr:uno",
+                "arduino", "1.8.6", "avr", null, java.util.Arrays.asList("Pins.cpp", "Zed.h", "Main.ino"));
+        assertTrue(first.valid);
+        assertTrue(second.valid);
+        assertEquals(first.fingerprint, second.fingerprint);
+        assertEquals(java.util.Arrays.asList("Main.ino", "Pins.cpp", "Zed.h"), first.sourceFiles);
+    }
+
+    @Test public void sourceFilenameListMustNotBeEmpty() {
+        String source = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+        ArduinoBuildManifest result = ArduinoBuildManifest.create(source, "arduino:avr:uno",
+                "arduino", "1.8.6", "avr", null, java.util.Collections.<String>emptyList());
+        assertFalse(result.valid);
+    }
+
     @Test public void invalidManifestCannotBeExported() {
         ArduinoBuildManifest invalid = ArduinoBuildManifest.create(
                 "bad", "arduino:avr:uno", "arduino", "1.8.6", "avr", null);
