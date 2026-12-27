@@ -151,7 +151,7 @@ public final class ArduinoPlatformCatalog {
         for (PlatformVersion platform : platforms) {
             for (String board : platform.boards) {
                 String value = clean(board);
-                if (!value.isEmpty()) names.put(value, value);
+                if (!value.isEmpty() && !names.containsKey(value)) names.put(value, value);
             }
         }
         return Collections.unmodifiableList(new ArrayList<>(names.values()));
