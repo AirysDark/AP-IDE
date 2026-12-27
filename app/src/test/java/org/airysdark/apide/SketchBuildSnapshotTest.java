@@ -34,6 +34,27 @@ public class SketchBuildSnapshotTest {
         assertTrue(result.message.contains("Duplicate"));
     }
 
+    @Test public void trimsFilenamesBeforeFingerprintingAndDuplicateChecks() {
+        SketchBuildSnapshot.Result trimmed = SketchBuildSnapshot.create(
+                Collections.singletonList(source(" Main.ino ", "code")));
+        SketchBuildSnapshot.Result plain = SketchBuildSnapshot.create(
+                Collections.singletonList(source("Main.ino", "code")));
+        assertTrue(trimmed.valid);
+        assertEquals(plain.fingerprint, trimmed.fingerprint);
+        SketchBuildSnapshot.Result duplicate = SketchBuildSnapshot.create(Arrays.asList(
+                source("Main.ino", "a"), source(" main.ino ", "b")));
+        assertFalse(duplicate.valid);
+    }
+
+    @Test public void rejectsPathLikeAndControlCharacterFilenames() {
+        assertFalse(SketchBuildSnapshot.create(Collections.singletonList(
+                source("../Main.ino", "code"))).valid);
+        assertFalse(SketchBuildSnapshot.create(Collections.singletonList(
+                source("folder\\\\Main.ino", "code"))).valid);
+        assertFalse(SketchBuildSnapshot.create(Collections.singletonList(
+                source("Main\\n.ino", "code"))).valid);
+    }
+
     @Test public void rejectsEmptySnapshot() {
         assertFalse(SketchBuildSnapshot.create(Collections.<SketchBuildSnapshot.Source>emptyList()).valid);
     }
