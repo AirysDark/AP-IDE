@@ -924,7 +924,21 @@ public final class MainActivity extends Activity {
         }
         ArduinoBuildReadiness.Report readiness = ArduinoBuildReadiness.evaluate(
                 packageId, version, architecture, entries, inventoryError);
-        report.append(readiness.format());
+        syncActiveTab();
+        List<SketchBuildSnapshot.Source> snapshotSources = new ArrayList<>();
+        for (FileTab tab : openTabs) {
+            snapshotSources.add(new SketchBuildSnapshot.Source(tab.name, tab.source));
+        }
+        SketchBuildSnapshot.Result snapshot = SketchBuildSnapshot.create(snapshotSources);
+        report.append("Source snapshot: ").append(snapshot.valid ? "ready" : "invalid").append("\n");
+        if (snapshot.valid) {
+            report.append("SHA-256: ").append(snapshot.fingerprint).append("\n");
+            report.append("Open source tabs (sorted):\n");
+            for (String name : snapshot.fileNames) report.append(" • ").append(name).append("\n");
+        } else {
+            report.append(snapshot.message).append("\n");
+        }
+        report.append("\n").append(readiness.format());
         new AlertDialog.Builder(this)
                 .setTitle("Compile — build readiness")
                 .setMessage(report.toString())
