@@ -552,3 +552,8 @@ See [UNO R3 toolchain smoke test](toolchain-tests/uno-r3-smoke/README.md).
 ### Repeatable UNO R3 desktop reference build
 
 The UNO R3 smoke-test fixture now includes `reference-build.sh`. It requires an explicit core version, installs that exact `arduino:avr` version, compiles to a chosen output directory, fails if the expected HEX file is missing or empty, and records the Arduino CLI version, core version, target FQBN, and firmware SHA-256. This creates a reference artifact for comparison with the future Android-native build; it does not build on Android or flash a board.
+
+
+### Automated UNO R3 desktop reference build
+
+The APK workflow also runs the UNO R3 smoke sketch through Arduino CLI using the pinned `arduino:avr@1.8.6` core. The generated HEX and version/hash report are retained as the `AP-IDE-UNO-R3-reference-build` workflow artifact. This checks the reference fixture and desktop harness; it does **not** validate an Android-native compiler or enable the app's Compile/Flash actions. See [the smoke-test guide](toolchain-tests/uno-r3-smoke/README.md).

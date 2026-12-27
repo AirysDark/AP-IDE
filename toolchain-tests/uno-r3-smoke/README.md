@@ -11,7 +11,7 @@ This fixture is the first end-to-end acceptance sketch for AP-IDE's future Andro
 
 ## Reference build
 
-Use a desktop Arduino CLI installation as the reference, with the same pinned core version intended for AP-IDE. The helper script installs the exact requested version, compiles the fixture, checks for a non-empty HEX file, and records the CLI/core versions and SHA-256 digest:
+CI runs this reference build on Ubuntu with Arduino CLI and pins `arduino:avr` core version `1.8.6`. The resulting HEX and `reference-build.txt` are uploaded as the `AP-IDE-UNO-R3-reference-build` workflow artifact. For local reproduction, use a desktop Arduino CLI installation with the same pinned core version intended for AP-IDE. The helper script installs the exact requested version, compiles the fixture, checks for a non-empty HEX file, and records the CLI/core versions and SHA-256 digest:
 
 ```sh
 sh toolchain-tests/uno-r3-smoke/reference-build.sh 1.8.6
@@ -45,4 +45,4 @@ Do not flash a board as part of the compiler smoke test. Upload is a separate mi
 
 ## Current status
 
-**Fixture added; Android compile not yet implemented or verified.** This sketch is a test input, not evidence that AP-IDE can currently compile or upload firmware.
+**Desktop reference build is automated in CI; Android compile is not yet implemented or verified.** A passing desktop job verifies the fixture and reference harness only; it is not evidence that AP-IDE can currently compile or upload firmware.
