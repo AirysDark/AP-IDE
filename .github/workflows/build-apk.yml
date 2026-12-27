@@ -84,6 +84,9 @@ jobs:
       - name: Set up Arduino CLI
         uses: arduino/setup-arduino-cli@v2
 
+      - name: Validate reference script syntax
+        run: sh -n toolchain-tests/multi-platform/reference-build.sh
+
       - name: Compile selected platform smoke sketch
         env:
           CORE_PACKAGE: ${{ matrix.package }}
