@@ -520,3 +520,8 @@ The bounded native-tool runner now has a regression test that launches a short-l
 ### ARM64 compiler binary preflight
 
 Added a read-only ELF header validator for future native toolchain setup. It checks ELF magic, 64-bit class, little-endian encoding, identification version, executable/shared-object type, and AArch64 machine ID. Regression tests cover accepted ARM64 headers and malformed, truncated, wrong-class, wrong-endian, unsupported-version, invalid-type, and wrong-architecture inputs. This is only a basic architecture filter: a Linux/AArch64 binary may still depend on glibc or a missing dynamic linker and fail on Android. AP-IDE must still validate Android/Bionic runtime dependencies and execute a real compiler test before enabling sketch compilation.
+
+
+### Compiler candidate path hardening
+
+The ARM64 ELF preflight now rejects symbolic links and requires the candidate itself to be a regular file without following links. This prevents the read-only header check from silently inspecting a different file through a symlink. Regression coverage checks directories and symlinks where the CI host permits creating them. This is still only a file-type and ELF-header check; it does not establish that the candidate is trusted, has all runtime dependencies, or can execute on Android. The process runner remains disconnected from Compile until a real Android-compatible compiler is validated end to end.
