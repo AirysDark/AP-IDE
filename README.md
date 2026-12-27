@@ -510,3 +510,8 @@ Added a read-only JVM-testable validator for the future compiler integration. It
 ### Bounded compiler-process runner foundation
 
 Added a reusable process runner for future native tool integration. It passes each argument directly to `ProcessBuilder` without constructing a shell command, validates executable and working-directory paths, applies a timeout, terminates timed-out processes, and caps retained combined stdout/stderr output. Tests cover argument preservation, invalid arguments, output limits, and non-executable candidates. This is infrastructure only: AP-IDE does not yet call it from Compile, verify compiler ABI compatibility, or produce firmware.
+
+
+### Compiler process timeout regression test
+
+The bounded native-tool runner now has a regression test that launches a short-lived system sleep utility with a deliberately shorter deadline and verifies AP-IDE reports a timeout rather than success, and returns before the utility's natural completion. The test is skipped on environments without a known sleep executable. This validates timeout reporting on the CI host; it does not establish that a future compiler binary is compatible with Android or connect the runner to the Compile button.
