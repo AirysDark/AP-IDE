@@ -50,9 +50,9 @@ public class SketchBuildSnapshotTest {
         assertFalse(SketchBuildSnapshot.create(Collections.singletonList(
                 source("../Main.ino", "code"))).valid);
         assertFalse(SketchBuildSnapshot.create(Collections.singletonList(
-                source("folder\\\\Main.ino", "code"))).valid);
+                source("folder\\Main.ino", "code"))).valid);
         assertFalse(SketchBuildSnapshot.create(Collections.singletonList(
-                source("Main\\n.ino", "code"))).valid);
+                source("Main\n.ino", "code"))).valid);
     }
 
     @Test public void rejectsEmptySnapshot() {
