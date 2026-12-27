@@ -120,10 +120,11 @@ public final class ArduinoBuildManifest {
         for (String item : sourceFiles) {
             String name = item == null ? "" : item.trim();
             if (name.isEmpty() || name.length() > 255 || name.equals(".") || name.equals("..")
-                    || name.contains("/") || name.contains("\\") || hasControl(name)) {
-                return invalid("Source file list contains an invalid filename.", base.sourceFingerprint,
-                        base.boardId, base.corePackageId, base.coreVersion, base.coreArchitecture,
-                        base.libraryVersions);
+                    || name.contains("/") || name.contains("\\") || hasControl(name)
+                    || !hasSupportedSourceExtension(name)) {
+                return invalid("Source file list contains an invalid filename or unsupported source extension.",
+                        base.sourceFingerprint, base.boardId, base.corePackageId, base.coreVersion,
+                        base.coreArchitecture, base.libraryVersions);
             }
             for (String prior : names) {
                 if (prior.equalsIgnoreCase(name)) {
@@ -218,6 +219,15 @@ public final class ArduinoBuildManifest {
             String pkg, String version, String arch, Map<String, String> libs) {
         return new ArduinoBuildManifest(false, "", message, source, board, pkg, version, arch, libs,
                 Collections.<String>emptyList());
+    }
+
+    private static boolean hasSupportedSourceExtension(String filename) {
+        int dot = filename.lastIndexOf('.');
+        if (dot <= 0 || dot == filename.length() - 1) return false;
+        String extension = filename.substring(dot + 1).toLowerCase(java.util.Locale.ROOT);
+        return extension.equals("ino") || extension.equals("h") || extension.equals("hpp")
+                || extension.equals("c") || extension.equals("cc") || extension.equals("cpp")
+                || extension.equals("cxx");
     }
 
     private static String clean(String value) { return value == null ? "" : value.trim(); }
