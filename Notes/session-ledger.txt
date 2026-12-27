@@ -1006,3 +1006,26 @@ Canonical memory and scope update — 2026-12-28
 - RULE: Ordinary “continue development” requests target AirysDark/AP-IDE only. Do not modify AP-IDE-Plugin or mcp/ unless the user explicitly requests that work.
 - This change updates project memory and agent routing documentation only; no AP-IDE application source or MCP implementation was changed.
 - Next: verify the remote notes and instruction files, then inspect the newest validation workflow run for the exact resulting commit.
+
+
+AP-IDE baseline verified — 2026-12-28
+-------------------------------------
+- CONFIRMED: Latest AP-IDE workflow run #539 passed on commit
+  657c315b709bfa6cf4664728b81e9023149e171a:
+  https://github.com/AirysDark/AP-IDE/actions/runs/52127309156
+- CONFIRMED: The run passed JVM unit tests, assembled the Android debug APK,
+  and uploaded the AP-IDE-debug-apk artifact. Its AVR UNO and ESP32 jobs are
+  desktop reference compiles only; they do not validate an Android-native compiler.
+- CONFIRMED: The APK build and both reference platform compiles are green. No
+  on-device APK install, Android-native sketch compilation, or physical board
+  upload is proven by this CI run.
+- Current engineering boundary: MainActivity's Compile action computes source
+  snapshot, manifest, dependency and build-readiness reports; it does not execute
+  the resolved compiler/linker recipe sequence. ArduinoToolProcessRunner exists
+  as a bounded process boundary but is not an end-to-end BuildExecutor.
+- Next engineering step: inspect toolchain installation/preflight contracts and
+  design a small, testable BuildExecutor integration that refuses to execute
+  unless the selected core, tool paths, Android host compatibility, and recipe
+  arguments are validated. Do not label compilation available until Android-native
+  toolchain compatibility and end-to-end output validation are proven.
+- Scope: AP-IDE application repository only; no AP-IDE-Plugin or mcp/ changes.
