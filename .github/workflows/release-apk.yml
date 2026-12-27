@@ -1,0 +1,95 @@
+name: Release Android APK
+
+on:
+  push:
+    tags:
+      - 'v[0-9]+.[0-9]+.[0-9]+*'
+  workflow_dispatch:
+    inputs:
+      app_tag:
+        description: 'App release tag (e.g. v0.1.0)'
+        required: true
+        default: 'v0.1.0'
+
+permissions:
+  contents: write
+
+env:
+  TOOLCHAIN_RELEASE_TAG: "android-avr-tools-v1"
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
+jobs:
+  build-release:
+    runs-on: ubuntu-22.04
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Setup Gradle caching
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Fetch jniLibs-arm64-v8a bundle from toolchain release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p app/src/main/jniLibs
+          if gh release download "${TOOLCHAIN_RELEASE_TAG}" -p "jniLibs-arm64-v8a.zip" -D /tmp/toolchain; then
+            unzip -o /tmp/toolchain/jniLibs-arm64-v8a.zip -d app/src/main/jniLibs/
+          else
+            echo "WARNING: jniLibs-arm64-v8a.zip not found in release ${TOOLCHAIN_RELEASE_TAG}."
+          fi
+
+      - name: Decode Android Keystore (if configured)
+        id: keystore
+        env:
+          SIGNING_KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$SIGNING_KEYSTORE_BASE64" ]; then
+            echo "$SIGNING_KEYSTORE_BASE64" | base64 -d > /tmp/release.jks
+            echo "has_keystore=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_keystore=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Grant execute permission to gradlew
+        run: chmod +x gradlew
+
+      - name: Build Release APK
+        env:
+          SIGNING_KEYSTORE_PATH: /tmp/release.jks
+          SIGNING_KEYSTORE_PASSWORD: ${{ secrets.SIGNING_KEYSTORE_PASSWORD }}
+          SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
+        run: |
+          if [ "${{ steps.keystore.outputs.has_keystore }}" = "true" ]; then
+            ./gradlew assembleRelease \
+              -Pandroid.injected.signing.store.file="$SIGNING_KEYSTORE_PATH" \
+              -Pandroid.injected.signing.store.password="$SIGNING_KEYSTORE_PASSWORD" \
+              -Pandroid.injected.signing.key.alias="$SIGNING_KEY_ALIAS" \
+              -Pandroid.injected.signing.key.password="$SIGNING_KEY_PASSWORD" \
+              --stacktrace
+          else
+            ./gradlew assembleRelease --stacktrace
+          fi
+
+      - name: Rename and stage APK for release
+        run: |
+          mkdir -p release-dist
+          TAG_NAME="${{ github.event.inputs.app_tag || github.ref_name }}"
+          APK_FILE=$(find app/build/outputs/apk/release -name "*.apk" | head -n 1)
+          cp "$APK_FILE" "release-dist/AP-IDE-${TAG_NAME}-arm64-v8a.apk"
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.event.inputs.app_tag || github.ref_name }}
+          name: "AP-IDE ${{ github.event.inputs.app_tag || github.ref_name }}"
+          generate_release_notes: true
+          files: release-dist/*.apk
