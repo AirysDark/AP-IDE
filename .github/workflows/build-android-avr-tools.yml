@@ -178,10 +178,21 @@ jobs:
                 --with-ld="$PREFIX/bin/avr-ld" \
                 --with-stage1-ldflags="-static-libstdc++ -static-libgcc" \
                 --with-boot-ldflags="-static-libstdc++ -static-libgcc"
-            make -j"$(nproc)" all-gcc || make -j1 all-gcc
+            # Serial compilation avoids reusing partially generated objects if
+            # a cross-compiled host utility fails; it also makes failures reproducible.
+            make -j1 all-gcc
             make install-strip-gcc
           )
 
+          # GCC 12's mapper client includes Android NDK libc++ after
+          # system.h. GCC's safe-ctype macros named toupper/tolower then
+          # rewrite libc++ member declarations and break C++ compilation.
+          # Keep the safety macros in other GCC translation units, but remove
+          # them in this file before libc++ headers are parsed.
+          sed -i '/#include "system.h"/a\\
+          #undef toupper\\
+          #undef tolower' "work/src/gcc-${GCC_SOURCE_VER}/gcc/cp/mapper-client.cc"
+          grep -n -A3 '#include "system.h"' "work/src/gcc-${GCC_SOURCE_VER}/gcc/cp/mapper-client.cc"
           # Ubuntu's packaged avr-gcc/binutils are native build tools for
           # avr-libc; only the installed headers/libraries go into PREFIX.
           AVR_LIBC_SRC="$PWD/work/src/avr-libc"
