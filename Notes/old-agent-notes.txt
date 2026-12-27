@@ -35,16 +35,22 @@ Project priorities and engineering constraints
 
 Persistent notes and continuity
 -------------------------------
-- Store durable, topic-specific development notes in the root notes/ directory
-  of AirysDark/AP-IDE-Plugin when the GitHub connection is available. Examples
-  include notes/flasher.txt, notes/toolchain.txt, and notes/ci.txt.
+- Store all durable AP-IDE development notes in the `Notes/` directory of
+  AirysDark/AP-IDE, branch main:
+  https://github.com/AirysDark/AP-IDE/tree/main/Notes
+- Read Notes/README.txt, Notes/session-ledger.txt, and task-relevant topic notes
+  before substantive work. Read this handover at the start of each new agent
+  session and when dependency resolution, USB transport, custom drivers, or
+  Keyestudio MAX constraints are relevant.
+- Append verified work to Notes/log.txt and update Notes/session-ledger.txt when
+  the active state, blockers, or next action changes. Update Notes/README.txt
+  when AP-IDE topic notes are added, renamed, or removed.
+- Do not use AirysDark/AP-IDE-Plugin/notes as AP-IDE project memory; that
+  directory is only for instruction-package maintenance/validation records.
 - Record verified facts, relevant file paths, test commands/results, blockers,
   and next actions. Never store credentials, tokens, signing keys, passwords,
   or private secrets.
-- Keep notes focused and update an existing topic note instead of creating
-  duplicates. Update notes/README.txt whenever a note is added, renamed, or
-  removed.
-- Notes support continuity but never replace checking the live application
+- Notes support continuity but never replace checking the live AP-IDE
   repository, current source, and current CI results.
 
 Repository boundaries and GitHub access
