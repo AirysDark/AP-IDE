@@ -28,12 +28,12 @@ jobs:
     runs-on: ubuntu-22.04
     env:
       RELEASE_TAG: ${{ github.event.inputs.release_tag || github.ref_name }}
-      AVR_GCC_VER: "7.3.0-android1"
+      AVR_GCC_VER: "12.3.0-android1"
       AVRDUDE_VER: "8.0.0-android1"
       ARDUINO_OTA_VER: "1.3.0-android1"
       AVR_CORE_VER: "1.8.6"
-      BINUTILS_VER: "2.30"
-      GCC_SOURCE_VER: "7.3.0"
+      BINUTILS_VER: "2.42"
+      GCC_SOURCE_VER: "12.3.0"
       AVR_LIBC_SOURCE_VER: "2.2.1"
       NDK_HOST: "aarch64-linux-android"
       API_LEVEL: "24"
@@ -157,7 +157,7 @@ jobs:
             make install-strip-gcc
           )
           # Copy target libgcc built by the native build compiler, then build
-          # avr-libc from its official source archive into the Android tool prefix.
+          # avr-libc from its official Git checkout into the Android tool prefix.
           mkdir -p "$PREFIX/lib/gcc/avr"
           cp -a work/host-avr-prefix/lib/gcc/avr/. "$PREFIX/lib/gcc/avr/"
           AVR_LIBC_SRC="$PWD/work/src/avr-libc"
