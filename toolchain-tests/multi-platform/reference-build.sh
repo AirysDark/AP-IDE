@@ -28,6 +28,10 @@ fi
 SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 mkdir -p "$OUT_DIR"
 OUT_DIR=$(CDPATH= cd -- "$OUT_DIR" && pwd)
+if [ -n "$(find "$OUT_DIR" -mindepth 1 -maxdepth 1 -print -quit)" ]; then
+  echo "Output directory must be empty to prevent stale firmware from being reported as a new build." >&2
+  exit 2
+fi
 BUILD_ROOT=$(mktemp -d "${TMPDIR:-/tmp}/ap-ide-multiplatform.XXXXXX")
 trap 'rm -rf "$BUILD_ROOT"' EXIT HUP INT TERM
 SKETCH_DIR="$BUILD_ROOT/SmokeTest"
