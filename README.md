@@ -3,6 +3,10 @@
 AP-IDE is a native Android Arduino IDE project, designed to run on Android phones such as the Samsung Galaxy Note20. Its decision logic is now isolated in the JVM-testable `ArduinoBuildReadiness` evaluator, with tests covering no selection, exact-version mismatch, disabled cores, enabled cores that still lack a toolchain, and unreadable inventory. The evaluator deliberately never reports compilation as available until a real Android-compatible compiler is integrated. The goal is to develop, compile, and eventually upload Arduino sketches directly from Android, with support planned for classic Arduino boards and ESP32 devices.
 
 
+### Deterministic build manifest identity
+
+The Compile readiness report now derives a deterministic manifest fingerprint from the source snapshot hash and the selected board ID plus exact core package/version/architecture. The manifest utility sorts exact library requirements before hashing and rejects incomplete source/core/board identity. Unit tests cover order stability, version sensitivity, and missing/invalid identity. Current UI scope is intentionally limited: the selected board ID must be saved as `board_id`, and project-local library pins are not yet connected to this manifest. A manifest hash is an input-identity checksum, not a successful build, compiler compatibility check, or firmware artifact.
+
 ### Deterministic source snapshot
 
 The Compile readiness report now creates an in-memory source snapshot from the currently open tabs. It rejects missing/duplicate filenames and calculates a SHA-256 fingerprint over filenames and source contents in stable, case-insensitive filename order. The report lists the included tab names and fingerprint so changes can be compared consistently regardless of tab-opening order. This fingerprint is diagnostic metadata only: it is not a compiled artifact, does not include external library/core contents, and does not enable compilation. Unit tests cover ordering stability, source-change detection, duplicate names, and empty snapshots.
