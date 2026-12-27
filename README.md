@@ -468,3 +468,8 @@ The SDK core picker now filters the refreshed package indexes by the selected bo
 ### Android tool dependency preflight
 
 The SDK Manager's **Check Android install requirements** action is a read-only diagnostic. It fetches configured Boards Manager indexes off the UI thread, finds the exact selected package/name/version/architecture, and resolves declared tool dependencies only when their host label exactly matches the device ABI-derived `android-*` label. Missing Android-hosted tools block the preflight; desktop Linux archives are not treated as Android executables. This action does not stage archives, install packages, or compile sketches. The latest CI run for the preflight change is [52075933777](https://github.com/AirysDark/AP-IDE/actions/runs/52075933777); check its final result before considering that commit verified.
+
+
+### Android tool dependency resolver tests
+
+The JVM tests now explicitly cover ambiguous exact-host tool entries and reject HTTPS URLs containing embedded credentials or fragments. These checks prevent the Android install preflight from selecting an arbitrary archive or accepting unsafe download metadata. Run `./gradlew testDebugUnitTest`; the latest commits must still pass their own GitHub Actions run before being considered build-verified.
