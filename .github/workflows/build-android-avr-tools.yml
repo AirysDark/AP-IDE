@@ -21,7 +21,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: testtest-android-avr-toolchain-${{ github.ref }}
+  group: android-avr-toolchain-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -144,32 +144,38 @@ jobs:
           # tool selections explicit in configure's variable assignments.
           (
             cd work/build-gcc
-            ../src/gcc-${GCC_SOURCE_VER}/configure \
-              --build=x86_64-pc-linux-gnu \
-              --host="${NDK_HOST}" \
-              --target=avr \
-              --prefix="$PREFIX" \
-              --enable-languages=c,c++ \
-              --disable-nls \
-              --disable-libssp \
-              --disable-shared \
-              --disable-threads \
-              --disable-libstdcxx-pch \
-              --without-isl \
-              --with-dwarf2 \
-              --with-as="$PREFIX/bin/avr-as" \
-              --with-ld="$PREFIX/bin/avr-ld" \
-              CC="$NDK_CC" \
-              CXX="$NDK_CXX" \
-              AR="$NDK_AR" \
-              RANLIB="$NDK_RANLIB" \
-              STRIP="$NDK_STRIP" \
-              CC_FOR_BUILD="gcc" \
-              CXX_FOR_BUILD="g++" \
-              AR_FOR_BUILD="ar" \
-              RANLIB_FOR_BUILD="ranlib" \
-              --with-stage1-ldflags="-static-libstdc++ -static-libgcc" \
-              --with-boot-ldflags="-static-libstdc++ -static-libgcc"
+            # These are configure environment assignments, not configure arguments.
+            # Use NDK LLVM binutils for Android-hosted programs and native GNU
+            # tools for build-time helpers. In particular, a valid NM is required
+            # for GCC/libtool to construct the LTO plugin's exported-symbol list.
+            CC="$NDK_CC" \
+            CXX="$NDK_CXX" \
+            AR="$NDK_AR" \
+            RANLIB="$NDK_RANLIB" \
+            NM="$NDK_BIN/llvm-nm" \
+            STRIP="$NDK_STRIP" \
+            CC_FOR_BUILD=gcc \
+            CXX_FOR_BUILD=g++ \
+            AR_FOR_BUILD=ar \
+            RANLIB_FOR_BUILD=ranlib \
+            NM_FOR_BUILD=nm \
+              ../src/gcc-${GCC_SOURCE_VER}/configure \
+                --build=x86_64-pc-linux-gnu \
+                --host="${NDK_HOST}" \
+                --target=avr \
+                --prefix="$PREFIX" \
+                --enable-languages=c,c++ \
+                --disable-nls \
+                --disable-libssp \
+                --disable-shared \
+                --disable-threads \
+                --disable-libstdcxx-pch \
+                --without-isl \
+                --with-dwarf2 \
+                --with-as="$PREFIX/bin/avr-as" \
+                --with-ld="$PREFIX/bin/avr-ld" \
+                --with-stage1-ldflags="-static-libstdc++ -static-libgcc" \
+                --with-boot-ldflags="-static-libstdc++ -static-libgcc"
             make -j"$(nproc)" all-gcc || make -j1 all-gcc
             make install-strip-gcc
           )
