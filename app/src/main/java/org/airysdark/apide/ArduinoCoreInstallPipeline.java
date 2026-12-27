@@ -5,7 +5,6 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
 import java.util.Collections;
-import java.util.List;
 
 /**
  * Installs the already-prepared platform directory into app-managed core storage and records it
@@ -84,8 +83,9 @@ public final class ArduinoCoreInstallPipeline {
         File stagingRoot = new File(tx.stagingPath).getCanonicalFile();
         File destination = new File(tx.destinationPath).getAbsoluteFile().toPath().normalize().toFile();
         File root = coreRoot.getAbsoluteFile().toPath().normalize().toFile();
+        rejectSymlinkPathComponents(root.toPath());
         if (!root.exists() && !root.mkdirs()) throw new IOException("Cannot create private core storage.");
-        if (Files.isSymbolicLink(root.toPath())) throw new IOException("Core storage root cannot be a symbolic link.");
+        rejectSymlinkPathComponents(root.toPath());
         File canonicalRoot = root.getCanonicalFile();
         File canonicalDestination = destination.getCanonicalFile();
         if (canonicalDestination.equals(canonicalRoot)
@@ -99,7 +99,6 @@ public final class ArduinoCoreInstallPipeline {
             throw new IOException("Install destination already exists or is a symbolic link.");
         }
         File source = platformReport.platformMetadata.getParentFile().getCanonicalFile();
-        File extractedDirectory = prepared.packageReports.packages.get(0).directory.getCanonicalFile();
         boolean sourceIsInStaging = source.getPath().startsWith(stagingRoot.getPath() + File.separator);
         boolean hasPlatformMetadata = new File(source, "platform.txt").isFile()
                 && !Files.isSymbolicLink(new File(source, "platform.txt").toPath());
@@ -152,7 +151,22 @@ public final class ArduinoCoreInstallPipeline {
             journal.advance(CustomPackageInstallJournal.Stage.COMMITTED);
             return new Result(inventoryId, platform.version, canonicalDestination);
         } catch (IOException | RuntimeException failure) {
-            if (registered) {
+            // Registration persists atomically, but inspect the inventory defensively if
+            // registerValidated threw before returning to this method.
+            boolean inventoryEntryPresent = registered;
+            if (!inventoryEntryPresent) {
+                try {
+                    for (ArduinoCoreInventory.Entry entry : inventory.list()) {
+                        if (entry.packageId.equals(inventoryId) && entry.version.equals(platform.version)) {
+                            inventoryEntryPresent = true;
+                            break;
+                        }
+                    }
+                } catch (IOException inventoryReadFailure) {
+                    failure.addSuppressed(inventoryReadFailure);
+                }
+            }
+            if (inventoryEntryPresent) {
                 try { inventory.forget(inventoryId, platform.version); }
                 catch (IOException cleanupFailure) { failure.addSuppressed(cleanupFailure); }
             }
@@ -174,6 +188,20 @@ public final class ArduinoCoreInstallPipeline {
                 }
             } catch (IOException | RuntimeException journalFailure) { failure.addSuppressed(journalFailure); }
             throw failure;
+        }
+    }
+
+    /** Reject symlinked ancestors as well as a symlink at the final storage-root path. */
+    private static void rejectSymlinkPathComponents(java.nio.file.Path path) throws IOException {
+        java.nio.file.Path absolute = path.toAbsolutePath().normalize();
+        java.nio.file.Path cursor = absolute.getRoot();
+        if (cursor == null) throw new IOException("Core storage path must be absolute.");
+        for (java.nio.file.Path segment : absolute) {
+            cursor = cursor.resolve(segment);
+            if (Files.exists(cursor, java.nio.file.LinkOption.NOFOLLOW_LINKS)
+                    && Files.isSymbolicLink(cursor)) {
+                throw new IOException("Core storage path contains a symbolic link.");
+            }
         }
     }
 }
