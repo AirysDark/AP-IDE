@@ -30,6 +30,25 @@ public class ArduinoSketchPreprocessorTest {
         assertEquals(1, count(result.generatedSource, "#include <Arduino.h>"));
     }
 
+    @Test public void ignoresCommentedOutArduinoIncludes() {
+        ArduinoSketchPreprocessor.Result lineComment = ArduinoSketchPreprocessor.preprocess(Arrays.asList(
+                new ArduinoSketchPreprocessor.SourceTab("Main.ino",
+                        "// #include <Arduino.h>\nvoid setup() {}")));
+        assertEquals(1, count(lineComment.generatedSource, "#include <Arduino.h>"));
+
+        ArduinoSketchPreprocessor.Result blockComment = ArduinoSketchPreprocessor.preprocess(Arrays.asList(
+                new ArduinoSketchPreprocessor.SourceTab("Main.ino",
+                        "/*\n#include <Arduino.h>\n*/\nvoid setup() {}")));
+        assertEquals(1, count(blockComment.generatedSource, "#include <Arduino.h>"));
+    }
+
+    @Test public void recognizesIncludeWithTrailingComment() {
+        ArduinoSketchPreprocessor.Result result = ArduinoSketchPreprocessor.preprocess(Arrays.asList(
+                new ArduinoSketchPreprocessor.SourceTab("Main.ino",
+                        "#include <Arduino.h> // core declarations\nvoid setup() {}")));
+        assertEquals(1, count(result.generatedSource, "#include <Arduino.h>"));
+    }
+
     @Test public void rejectsDuplicateFilenamesIgnoringCase() {
         assertInvalid(Arrays.asList(
                 new ArduinoSketchPreprocessor.SourceTab("Main.ino", ""),
