@@ -938,6 +938,20 @@ public final class MainActivity extends Activity {
         } else {
             report.append(snapshot.message).append("\n");
         }
+        String boardId = prefs.getString("board_id", "");
+        ArduinoBuildManifest manifest = ArduinoBuildManifest.create(
+                snapshot.valid ? snapshot.fingerprint : "",
+                boardId, packageId, version, architecture, java.util.Collections.<String, String>emptyMap());
+        report.append("\nBuild manifest: ").append(manifest.valid ? "identity ready" : "incomplete").append("\n");
+        if (manifest.valid) {
+            report.append("Manifest SHA-256: ").append(manifest.fingerprint).append("\n");
+            report.append("Pinned board/core identity: ").append(manifest.boardId).append(" / ")
+                    .append(manifest.corePackageId).append("@").append(manifest.coreVersion)
+                    .append(" (").append(manifest.coreArchitecture).append(")\n");
+        } else {
+            report.append("Manifest blocker: ").append(manifest.message).append("\n");
+        }
+        report.append("Manifest scope: source snapshot + selected board/core identity; project library pins are not yet connected.\n");
         report.append("\n").append(readiness.format());
         new AlertDialog.Builder(this)
                 .setTitle("Compile — build readiness")
