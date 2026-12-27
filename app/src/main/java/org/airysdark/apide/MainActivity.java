@@ -2532,8 +2532,9 @@ public final class MainActivity extends Activity {
             }
         }
         new AlertDialog.Builder(this)
-                .setTitle("Board Type")
-                .setMessage("Select the board connected to your project. AP-IDE records the board's architecture and likely core package to guide SDK selection. This does not install a core, compile, or upload.")
+                .setTitle("Board Type — select an option")
+                // Keep the choice list visible across Android themes; a long message combined
+                // with single-choice items can consume the dialog content area on some devices.
                 .setSingleChoiceItems(boards, selected, (dialog, which) -> {
                     if (which == boards.length - 1) {
                         android.widget.EditText input = new android.widget.EditText(MainActivity.this);
