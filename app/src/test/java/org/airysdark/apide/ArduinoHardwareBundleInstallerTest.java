@@ -39,6 +39,17 @@ public class ArduinoHardwareBundleInstallerTest {
         assertEquals(first.directory.getCanonicalPath(), second.directory.getCanonicalPath());
     }
 
+    @Test public void installsNestedArduinoToolsDirectory() throws Exception {
+        File parent = Files.createTempDirectory("apide-hardware-tools").toFile();
+        byte[] archive = zip("ArduinoHardware/ArduinoHardware/tools/avr/bin/avr-gcc", "android-tool-fixture");
+        ArduinoHardwareBundleInstaller.Result result = ArduinoHardwareBundleInstaller.install(
+                new ByteArrayInputStream(archive), parent);
+        File tool = new File(result.directory,
+                "ArduinoHardware/ArduinoHardware/tools/avr/bin/avr-gcc");
+        assertTrue(tool.isFile());
+        assertEquals("android-tool-fixture", new String(Files.readAllBytes(tool.toPath()), StandardCharsets.UTF_8));
+    }
+
     @Test public void rejectsTraversalAndDoesNotCreateOutsideFile() throws Exception {
         File parent = Files.createTempDirectory("apide-hardware-traversal").toFile();
         byte[] archive = zip("../escaped.txt", "unsafe");
