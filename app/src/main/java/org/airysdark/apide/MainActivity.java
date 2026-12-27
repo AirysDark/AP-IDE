@@ -2766,7 +2766,7 @@ public final class MainActivity extends Activity {
 
         AlertDialog dialog = new AlertDialog.Builder(this)
                 .setTitle("Additional Boards Manager URLs")
-                .setMessage("Enter one package-index URL per line. Use complete HTTP or HTTPS URLs.")
+                .setMessage("The official Arduino package index is always enabled. Add one extra package-index URL per line; Clear all removes only extra URLs.")
                 .setView(input)
                 .setNegativeButton("Cancel", (d, which) -> { })
                 .setNeutralButton("Clear all", null)
@@ -2780,8 +2780,9 @@ public final class MainActivity extends Activity {
                     status.setText(error);
                     return;
                 }
-                status.setText("Board Manager URLs saved.");
+                status.setText("Board Manager URLs saved. Refreshing the combined core catalogue…");
                 dialog.dismiss();
+                refreshPackageIndexes(new Button(MainActivity.this));
             });
         });
         dialog.show();
