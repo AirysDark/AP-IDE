@@ -572,3 +572,8 @@ The desktop reference CI now uses a shared board-neutral smoke sketch and a reus
 ### Android compiler research
 
 Research into existing Android Arduino IDEs and ARM64 toolchains is documented in [`docs/ANDROID_COMPILER_RESEARCH.md`](docs/ANDROID_COMPILER_RESEARCH.md). It identifies a Termux + Debian/proot workflow as a useful on-device reference, while explaining why a standard Linux ARM64 Arduino CLI binary cannot be assumed to run directly inside AP-IDE. The first target remains a pinned UNO R3 compile; the in-app Compile action stays blocked until the Android runtime/toolchain acceptance test passes.
+
+
+### Ordered multi-stage recipe planning
+
+The platform build planner now supports an ordered sequence of recipe properties instead of treating a build as one command. This models the compile/link stages used by different Arduino cores and stops at the first invalid or missing recipe, identifying the failing step. Each stage retains its own resolved argv and merged platform/board properties; arguments are tokenized without invoking a shell, so operators such as `&&` remain ordinary tokens and are never executed. JVM tests cover compile/link ordering, missing-stage failure, and empty plans. This is still planning only: it does not validate executable existence, run a compiler or linker, create firmware, or establish Android/Bionic compatibility. The Compile action remains blocked until a real Android-compatible toolchain is integrated and validated.
