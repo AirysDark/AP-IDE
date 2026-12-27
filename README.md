@@ -535,3 +535,8 @@ The compiler-candidate preflight now checks both the ELF identification version 
 ### Combined Android compiler preflight
 
 Added `ArduinoAndroidCompilerPreflight`, which composes the existing managed-toolchain path validator and ARM64 ELF header validator. It rejects unsafe relative paths, symlinks, missing/non-executable candidates, and binaries whose basic ELF header does not identify a 64-bit little-endian AArch64 executable/shared object. JVM tests cover a passing synthetic header, wrong architecture, and traversal paths. This preflight is read-only and does not execute the candidate. Passing it does not verify Android/Bionic linkage, dynamic dependencies, compiler sub-tools, or actual compilation, so Compile remains disabled until a real toolchain passes on-device integration tests.
+
+
+### Android AVR toolchain feasibility investigation
+
+A focused feasibility spike now tracks an Android-native Clang/LLVM AVR candidate, its missing-linker/runtime risks, and the proof required before enabling Compile. See [Android AVR compiler feasibility spike](docs/ANDROID_AVR_TOOLCHAIN_SPIKE.md). Termux provides evidence that native Android Clang can target AVR, but this does not by itself supply a complete Arduino AVR toolchain or establish that Termux binaries can be bundled into AP-IDE.
