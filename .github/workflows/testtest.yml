@@ -1,0 +1,272 @@
+name: TestTest - Android AVR Toolchain Build
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'GitHub Release tag for tool archives'
+        required: true
+        default: 'android-avr-tools-v1'
+      publish_release:
+        description: 'Publish release assets after build and validation'
+        type: boolean
+        required: true
+        default: false
+  push:
+    tags:
+      - 'android-avr-tools-*'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: testtest-android-avr-toolchain-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-and-publish:
+    runs-on: ubuntu-22.04
+    env:
+      RELEASE_TAG: ${{ github.event.inputs.release_tag || github.ref_name }}
+      AVR_GCC_VER: "12.3.0-android1"
+      AVRDUDE_VER: "8.0.0-android1"
+      ARDUINO_OTA_VER: "1.3.0-android1"
+      AVR_CORE_VER: "1.8.6"
+      BINUTILS_VER: "2.42"
+      GCC_SOURCE_VER: "12.3.0"
+      AVR_LIBC_SOURCE_VER: "2.2.1"
+      NDK_HOST: "aarch64-linux-android"
+      API_LEVEL: "24"
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install host build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential gcc-avr binutils-avr avr-libc autoconf automake libtool texinfo bison flex libgmp-dev libmpfr-dev libmpc-dev libisl-dev zlib1g-dev cmake ninja-build curl git jq python3 zip file xz-utils
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.22'
+          cache: false
+
+      - name: Configure preinstalled Android NDK toolchain
+        shell: bash
+        run: |
+          set -euo pipefail
+          NDK_ROOT="${ANDROID_NDK_LATEST_HOME:-}"
+          if [ -z "$NDK_ROOT" ] || [ ! -d "$NDK_ROOT" ]; then
+            NDK_ROOT="$(find /usr/local/lib/android/sdk/ndk -mindepth 1 -maxdepth 1 -type d 2>/dev/null | sort -V | tail -n 1)"
+          fi
+          if [ -z "$NDK_ROOT" ] || [ ! -d "$NDK_ROOT" ]; then
+            echo "ERROR: Preinstalled Android NDK not found"
+            exit 1
+          fi
+          echo "Using preinstalled NDK at: $NDK_ROOT"
+          NDK_BIN="${NDK_ROOT}/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          test -x "$NDK_BIN/${NDK_HOST}${API_LEVEL}-clang"
+          test -x "$NDK_BIN/${NDK_HOST}${API_LEVEL}-clang++"
+          echo "ANDROID_NDK_ROOT=$NDK_ROOT" >> "$GITHUB_ENV"
+          echo "NDK_BIN=$NDK_BIN" >> "$GITHUB_ENV"
+          echo "NDK_CC=$NDK_BIN/${NDK_HOST}${API_LEVEL}-clang" >> "$GITHUB_ENV"
+          echo "NDK_CXX=$NDK_BIN/${NDK_HOST}${API_LEVEL}-clang++" >> "$GITHUB_ENV"
+          echo "NDK_AR=$NDK_BIN/llvm-ar" >> "$GITHUB_ENV"
+          echo "NDK_RANLIB=$NDK_BIN/llvm-ranlib" >> "$GITHUB_ENV"
+          echo "NDK_STRIP=$NDK_BIN/llvm-strip" >> "$GITHUB_ENV"
+
+      - name: Download and clone upstream sources
+        shell: bash
+        run: |
+          set -euxo pipefail
+          mkdir -p work/src dist
+
+          fetch_gnu() {
+            local path="$1"
+            local output="$2"
+            echo "Fetching GNU source: ${path}"
+            curl --retry 3 --retry-delay 2 --retry-all-errors -fL "https://ftpmirror.gnu.org/${path}" -o "${output}" ||
+              curl --retry 3 --retry-delay 2 --retry-all-errors -fL "https://ftp.gnu.org/gnu/${path}" -o "${output}"
+            test -s "${output}"
+          }
+
+          fetch_gnu "binutils/binutils-${BINUTILS_VER}.tar.xz" "work/binutils.tar.xz"
+          fetch_gnu "gcc/gcc-${GCC_SOURCE_VER}/gcc-${GCC_SOURCE_VER}.tar.xz" "work/gcc.tar.xz"
+          tar -xf work/binutils.tar.xz -C work/src
+          tar -xf work/gcc.tar.xz -C work/src
+
+          # Clone official repositories at explicit upstream release tags. This
+          # avoids relying on GitHub-generated archive naming conventions.
+          git clone --depth 1 --branch "avr-libc-${AVR_LIBC_SOURCE_VER//./_}-release" https://github.com/avrdudes/avr-libc.git work/src/avr-libc
+          git clone --depth 1 --branch "v8.0" https://github.com/avrdudes/avrdude.git work/src/avrdude
+          git clone --depth 1 --branch "1.3.0" https://github.com/arduino/arduinoOTA.git work/src/arduinoOTA
+
+          curl --retry 3 --retry-delay 2 --retry-all-errors -fL "https://github.com/arduino/ArduinoCore-avr/archive/refs/tags/${AVR_CORE_VER}.tar.gz" -o "dist/avr-${AVR_CORE_VER}.tar.gz"
+          test -d "work/src/binutils-${BINUTILS_VER}"
+          test -d "work/src/gcc-${GCC_SOURCE_VER}"
+          test -f "work/src/avr-libc/bootstrap"
+          test -f "work/src/avrdude/CMakeLists.txt"
+          test -s "dist/avr-${AVR_CORE_VER}.tar.gz"
+
+      - name: Prepare GCC prerequisites
+        run: |
+          set -euxo pipefail
+          cd "work/src/gcc-${GCC_SOURCE_VER}"
+          ./contrib/download_prerequisites
+
+      - name: Cross-compile AVR binutils, GCC, and avr-libc
+        shell: bash
+        run: |
+          set -euxo pipefail
+          mkdir -p work/src work/build-binutils work/build-gcc work/build-libc work/avr-gcc-root dist
+          PREFIX="$PWD/work/avr-gcc-root"
+
+          # Build the Android-hosted AVR binutils. Keep host build helpers on
+          # Ubuntu's native compiler; only the target tools use the NDK compiler.
+          (
+            cd work/build-binutils
+            CC="$NDK_CC" CXX="$NDK_CXX" AR="$NDK_AR" RANLIB="$NDK_RANLIB" STRIP="$NDK_STRIP" \
+            CC_FOR_BUILD=gcc CXX_FOR_BUILD=g++ \
+              ../src/binutils-${BINUTILS_VER}/configure \
+                --build=x86_64-pc-linux-gnu \
+                --host="${NDK_HOST}" --target=avr --prefix="$PREFIX" \
+                --disable-nls --disable-werror --disable-shared \
+                --with-static-standard-libraries
+            make -j"$(nproc)"
+            make install-strip
+          )
+
+          # GCC build-time generators run natively; compiler binaries being
+          # produced for AP-IDE are built with the Android NDK.
+          (
+            cd work/build-gcc
+            CC="$NDK_CC" CXX="$NDK_CXX" AR="$NDK_AR" RANLIB="$NDK_RANLIB" STRIP="$NDK_STRIP" \
+            CC_FOR_BUILD=gcc CXX_FOR_BUILD=g++ \
+              ../src/gcc-${GCC_SOURCE_VER}/configure \
+                --build=x86_64-pc-linux-gnu \
+                --host="${NDK_HOST}" --target=avr --prefix="$PREFIX" \
+                --enable-languages=c,c++ --disable-nls --disable-libssp \
+                --disable-shared --disable-threads --disable-libstdcxx-pch \
+                --with-dwarf2 --with-as="$PREFIX/bin/avr-as" --with-ld="$PREFIX/bin/avr-ld" \
+                --with-stage1-ldflags="-static-libstdc++ -static-libgcc" \
+                --with-boot-ldflags="-static-libstdc++ -static-libgcc"
+            make -j"$(nproc)" all-gcc
+            make install-strip-gcc
+          )
+
+          # Ubuntu's packaged avr-gcc/binutils are native build tools for
+          # avr-libc; only the installed headers/libraries go into PREFIX.
+          AVR_LIBC_SRC="$PWD/work/src/avr-libc"
+          (
+            cd "$AVR_LIBC_SRC"
+            ./bootstrap
+            PATH="/usr/bin:$PATH" CC=avr-gcc AR=avr-ar RANLIB=avr-ranlib \
+              ./configure --build=x86_64-pc-linux-gnu --host=avr --prefix="$PREFIX"
+            PATH="/usr/bin:$PATH" make -j"$(nproc)"
+            PATH="/usr/bin:$PATH" make install
+          )
+
+          tar -czf "dist/avr-gcc-${AVR_GCC_VER}-android-arm64-v8a.tar.gz" -C "$PREFIX" .
+
+      - name: Cross-compile avrdude for Android ARM64
+        run: |
+          set -euxo pipefail
+          SRC="$PWD/work/src/avrdude"
+          test -f "$SRC/CMakeLists.txt"
+          mkdir -p work/avrdude-build work/avrdude-root
+          cmake -S "$SRC" -B work/avrdude-build -G Ninja \
+            -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_ROOT/build/cmake/android.toolchain.cmake" \
+            -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-24 \
+            -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$PWD/work/avrdude-root" \
+            -DBUILD_SHARED_LIBS=OFF -DHAVE_LIBUSB=OFF -DHAVE_LIBUSB_1_0=OFF \
+            -DHAVE_LIBFTDI=OFF -DHAVE_LIBFTDI1=OFF -DHAVE_LIBHIDAPI=OFF
+          cmake --build work/avrdude-build --parallel "$(nproc)"
+          cmake --install work/avrdude-build --strip
+          test -x work/avrdude-root/bin/avrdude
+          # USB support is intentionally disabled in this build; do not claim this
+          # artifact supports direct USB flashing.
+          tar -czf "dist/avrdude-${AVRDUDE_VER}-android-arm64-v8a.tar.gz" -C work/avrdude-root .
+
+      - name: Cross-compile arduinoOTA for Android ARM64
+        run: |
+          set -euxo pipefail
+          SRC="$PWD/work/src/arduinoOTA"
+          test -d "$SRC"
+          mkdir -p work/ota-root/bin
+          (
+            cd "$SRC"
+            GOOS=android GOARCH=arm64 CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o "$GITHUB_WORKSPACE/work/ota-root/bin/arduinoOTA" .
+          )
+          test -x work/ota-root/bin/arduinoOTA
+          tar -czf "dist/arduinoOTA-${ARDUINO_OTA_VER}-android-arm64-v8a.tar.gz" -C work/ota-root .
+
+      - name: Validate tool artifacts
+        run: |
+          set -euo pipefail
+          for archive in dist/avr-gcc-*-android-arm64-v8a.tar.gz dist/avrdude-*-android-arm64-v8a.tar.gz dist/arduinoOTA-*-android-arm64-v8a.tar.gz; do
+            test -s "$archive"
+            tar -tzf "$archive" >/dev/null
+          done
+          python3 - <<'PY'
+          import os, tarfile
+          checks = {
+              f"dist/avr-gcc-{os.environ['AVR_GCC_VER']}-android-arm64-v8a.tar.gz": ["bin/avr-gcc", "bin/avr-g++", "bin/avr-ar", "bin/avr-objcopy", "bin/avr-size"],
+              f"dist/avrdude-{os.environ['AVRDUDE_VER']}-android-arm64-v8a.tar.gz": ["bin/avrdude"],
+              f"dist/arduinoOTA-{os.environ['ARDUINO_OTA_VER']}-android-arm64-v8a.tar.gz": ["bin/arduinoOTA"],
+          }
+          for archive, required in checks.items():
+              with tarfile.open(archive, "r:gz") as tf:
+                  names = {n.lstrip("./") for n in tf.getnames()}
+                  missing = [item for item in required if item not in names]
+                  if missing:
+                      raise SystemExit(f"{archive}: missing expected files: {missing}")
+          PY
+
+      - name: Generate package_android_index.json
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.publish_release }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib, json, os
+          repo = os.environ["GITHUB_REPOSITORY"]
+          tag = os.environ["RELEASE_TAG"]
+          base_url = f"https://github.com/{repo}/releases/download/{tag}"
+          versions = {
+              "avr-gcc": os.environ["AVR_GCC_VER"],
+              "avrdude": os.environ["AVRDUDE_VER"],
+              "arduinoOTA": os.environ["ARDUINO_OTA_VER"],
+          }
+          core_ver = os.environ["AVR_CORE_VER"]
+          def meta(filename):
+              path = os.path.join("dist", filename)
+              h = hashlib.sha256()
+              with open(path, "rb") as stream:
+                  for chunk in iter(lambda: stream.read(65536), b""):
+                      h.update(chunk)
+              return {"url": f"{base_url}/{filename}", "archiveFileName": filename,
+                      "checksum": "SHA-256:" + h.hexdigest(), "size": str(os.path.getsize(path))}
+          files = {name: f"{name}-{version}-android-arm64-v8a.tar.gz" for name, version in versions.items()}
+          core_file = f"avr-{core_ver}.tar.gz"
+          tools = []
+          for name, version in versions.items():
+              tools.append({"name": name, "version": version, "systems": [{"host": "android-arm64-v8a", **meta(files[name])}]})
+          index = {"packages": [{"name": "arduino", "maintainer": "AP-IDE Android ARM64 toolchain",
+            "websiteURL": f"https://github.com/{repo}", "email": "",
+            "platforms": [{"name": "Arduino AVR Boards", "architecture": "avr", "version": core_ver,
+              "category": "Arduino", **meta(core_file),
+              "boards": [{"name": "Arduino Uno"}, {"name": "Arduino Nano"}, {"name": "Arduino Mega or Mega 2560"}],
+              "toolsDependencies": [{"packager": "arduino", "name": n, "version": v} for n, v in versions.items()]}],
+            "tools": tools}]}
+          with open("dist/package_android_index.json", "w", encoding="utf-8") as out:
+              json.dump(index, out, indent=2)
+          PY
+
+      - name: Publish Release Assets
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.publish_release }}
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ env.RELEASE_TAG }}
+          name: "Android ARM64 AVR Toolchain (${{ env.RELEASE_TAG }})"
+          files: dist/*
