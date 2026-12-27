@@ -1,0 +1,98 @@
+package org.airysdark.apide;
+
+import java.util.Collections;
+import java.util.LinkedHashSet;
+import java.util.Set;
+
+/**
+ * Conservative metadata preflight for a planned toolchain.
+ * This class never opens, loads, or executes the named tool files.
+ */
+public final class ArduinoToolchainPreflight {
+    public static final class Report {
+        public final boolean ready;
+        public final String message;
+
+        private Report(boolean ready, String message) {
+            this.ready = ready;
+            this.message = message;
+        }
+    }
+
+    private ArduinoToolchainPreflight() { }
+
+    /**
+     * Checks plan validity, exact declared executable paths, root containment, and host identity.
+     * toolRoot and declaredExecutables must be canonicalized by the caller from trusted install
+     * metadata; this method performs lexical checks only, not filesystem canonicalization.
+     */
+    public static Report inspect(ArduinoBuildPlanSequence sequence, String toolRoot,
+            Set<String> declaredExecutables, String expectedHost, String deviceHost,
+            boolean installVerified) {
+        if (sequence == null || !sequence.valid) {
+            return blocked("A complete valid multi-stage build plan is required.");
+        }
+        if (!installVerified) {
+            return blocked("Toolchain installation has not been verified.");
+        }
+        if (toolRoot == null || !isAbsoluteCleanPath(toolRoot)) {
+            return blocked("Toolchain root must be an absolute normalized path.");
+        }
+        if (expectedHost == null || expectedHost.trim().isEmpty()
+                || deviceHost == null || deviceHost.trim().isEmpty()) {
+            return blocked("Expected and device host identifiers are required.");
+        }
+        if (!expectedHost.equals(deviceHost)) {
+            return blocked("Toolchain host mismatch: expected " + expectedHost
+                    + " but device reports " + deviceHost + ".");
+        }
+        if (declaredExecutables == null || declaredExecutables.isEmpty()) {
+            return blocked("No verified executable paths are declared.");
+        }
+
+        Set<String> safeExecutables = new LinkedHashSet<>();
+        for (String path : declaredExecutables) {
+            if (path == null || !isAbsoluteCleanPath(path) || !isInsideRoot(toolRoot, path)) {
+                return blocked("Declared executable path is invalid or outside the toolchain root.");
+            }
+            safeExecutables.add(path);
+        }
+
+        for (int i = 0; i < sequence.steps.size(); i++) {
+            ArduinoBuildPlan.Plan plan = sequence.steps.get(i);
+            if (plan.arguments.isEmpty()) {
+                return blocked("Build step " + (i + 1) + " has no executable argument.");
+            }
+            String executable = plan.arguments.get(0);
+            if (!isAbsoluteCleanPath(executable) || !isInsideRoot(toolRoot, executable)) {
+                return blocked("Build step " + (i + 1) + " executable is not an absolute path inside the toolchain root.");
+            }
+            if (!safeExecutables.contains(executable)) {
+                return blocked("Build step " + (i + 1) + " executable is not in the verified tool inventory.");
+            }
+        }
+        return new Report(false,
+                "Metadata checks passed, but runtime execution compatibility is not proven; compilation remains blocked.");
+    }
+
+    private static boolean isAbsoluteCleanPath(String path) {
+        if (path == null || !path.startsWith("/") || path.indexOf('\\0') >= 0
+                || path.indexOf('\\n') >= 0 || path.indexOf('\\r') >= 0
+                || path.contains("\\\\") || path.contains("//")) return false;
+        String[] segments = path.split("/");
+        for (String segment : segments) {
+            if (".".equals(segment) || "..".equals(segment)) return false;
+        }
+        return path.length() > 1;
+    }
+
+    private static boolean isInsideRoot(String root, String path) {
+        if (root == null || path == null) return false;
+        String prefix = root.endsWith("/") ? root : root + "/";
+        return path.startsWith(prefix) && !path.equals(root);
+    }
+
+    private static Report blocked(String message) {
+        return new Report(false, message);
+    }
+}
