@@ -42,6 +42,7 @@ final class SketchSourceAnalyzer {
         }
         if (string) return new Result(false, "Check warning: a string literal may not be closed.");
         if (character) return new Result(false, "Check warning: a character literal may not be closed.");
+        if (block) return new Result(false, "Check warning: a block comment may not be closed.");
         if (braces != 0) return new Result(false, "Check failed: braces are unbalanced.");
         return new Result(true, "Basic checks passed. This is not a compile; board and library errors are not detected.");
     }
