@@ -530,3 +530,8 @@ The ARM64 ELF preflight now rejects symbolic links and requires the candidate it
 ### ELF header version validation
 
 The compiler-candidate preflight now checks both the ELF identification version and the ELF header's own `e_version` field. Tests cover an invalid header version and truncated headers, in addition to the architecture/type and symlink checks. This remains a lightweight header sanity check, not a full ELF parser or Android runtime-compatibility proof.
+
+
+### Combined Android compiler preflight
+
+Added `ArduinoAndroidCompilerPreflight`, which composes the existing managed-toolchain path validator and ARM64 ELF header validator. It rejects unsafe relative paths, symlinks, missing/non-executable candidates, and binaries whose basic ELF header does not identify a 64-bit little-endian AArch64 executable/shared object. JVM tests cover a passing synthetic header, wrong architecture, and traversal paths. This preflight is read-only and does not execute the candidate. Passing it does not verify Android/Bionic linkage, dynamic dependencies, compiler sub-tools, or actual compilation, so Compile remains disabled until a real toolchain passes on-device integration tests.
