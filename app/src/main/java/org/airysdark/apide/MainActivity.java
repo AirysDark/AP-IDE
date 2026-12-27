@@ -36,6 +36,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import java.io.File;
+import java.io.FileOutputStream;
 import java.io.BufferedReader;
 import java.io.InputStream;
 import java.io.InputStreamReader;
@@ -548,6 +549,7 @@ public final class MainActivity extends Activity {
     }
 
     private void saveSketch() {
+        currentFileName = SketchFileNaming.normalize(currentFileName, "sketch.ino");
         android.content.SharedPreferences files = getSharedPreferences(FILE_PREFS, MODE_PRIVATE);
         String savedUri = files.getString(LAST_SAVE_URI, null);
         if (savedUri != null && !savedUri.isEmpty()) {
@@ -567,15 +569,51 @@ public final class MainActivity extends Activity {
                 status.setText("Previous save location unavailable. Choose a location again.");
             }
         }
+        if (trySaveToDefaultSketchFolder()) return;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
+                && !android.os.Environment.isExternalStorageManager()) {
+            status.setText("Enable 'Allow access to manage all files' for automatic saving to /AP-IDE/Skitch. Opening the document picker instead.");
+        }
         openSavePicker();
+    }
+
+    private boolean trySaveToDefaultSketchFolder() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
+                && !android.os.Environment.isExternalStorageManager()) return false;
+        File folder = new File(android.os.Environment.getExternalStorageDirectory(),
+                "AP-IDE/Skitch");
+        try {
+            if (!folder.isDirectory() && !folder.mkdirs() && !folder.isDirectory()) {
+                status.setText("Could not create " + folder.getAbsolutePath());
+                return false;
+            }
+            File target = new File(folder, SketchFileNaming.normalize(currentFileName, "sketch.ino"));
+            try (OutputStream out = new FileOutputStream(target, false)) {
+                out.write(sketchEditor.getText().toString().getBytes(StandardCharsets.UTF_8));
+                out.flush();
+            }
+            currentFileName = target.getName();
+            getSharedPreferences(FILE_PREFS, MODE_PRIVATE).edit()
+                    .remove(LAST_SAVE_URI).putString("last_save_path", target.getAbsolutePath()).apply();
+            dirty = false;
+            syncActiveTab();
+            clearRecoveryDraft();
+            updateFileName();
+            renderTabs();
+            status.setText("Saved " + target.getAbsolutePath());
+            return true;
+        } catch (Exception e) {
+            status.setText("Automatic save failed: " + (e.getMessage() == null
+                    ? e.getClass().getSimpleName() : e.getMessage()));
+            return false;
+        }
     }
 
     private void openSavePicker() {
         Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
         intent.addCategory(Intent.CATEGORY_OPENABLE);
-        intent.setType("text/plain");
-        String suggestedName = currentFileName == null || currentFileName.trim().isEmpty()
-                ? "sketch.ino" : currentFileName;
+        intent.setType("*/*");
+        String suggestedName = SketchFileNaming.normalize(currentFileName, "sketch.ino");
         intent.putExtra(Intent.EXTRA_TITLE, suggestedName);
         startActivityForResult(intent, REQUEST_SAVE_SKETCH);
     }
