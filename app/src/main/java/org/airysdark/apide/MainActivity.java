@@ -569,6 +569,7 @@ public final class MainActivity extends Activity {
         if (requestCode != REQUEST_OPEN_SKETCH && requestCode != REQUEST_SAVE_SKETCH
                 && requestCode != REQUEST_NEW_FILE_FOLDER && requestCode != REQUEST_EXPORT_MANIFEST) return;
         if (resultCode != RESULT_OK) {
+            if (requestCode == REQUEST_EXPORT_MANIFEST) pendingManifestExportJson = null;
             status.setText(requestCode == REQUEST_OPEN_SKETCH ? "Open cancelled."
                     : requestCode == REQUEST_NEW_FILE_FOLDER ? "New file cancelled."
                     : requestCode == REQUEST_EXPORT_MANIFEST ? "Manifest export cancelled." : "Save cancelled.");
