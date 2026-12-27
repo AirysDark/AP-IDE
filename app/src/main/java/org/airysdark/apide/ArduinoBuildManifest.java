@@ -96,6 +96,62 @@ public final class ArduinoBuildManifest {
                 source, board, pkg, version, arch, libs);
     }
 
+    /** Stable JSON representation suitable for review or export; this is not a compiler input file. */
+    public String toJson() {
+        if (!valid) throw new IllegalStateException("Cannot export an invalid build manifest.");
+        StringBuilder out = new StringBuilder();
+        out.append("{\n");
+        jsonField(out, "formatVersion", "1", true);
+        jsonField(out, "fingerprint", fingerprint, true);
+        jsonField(out, "sourceFingerprint", sourceFingerprint, true);
+        jsonField(out, "boardId", boardId, true);
+        jsonField(out, "corePackageId", corePackageId, true);
+        jsonField(out, "coreVersion", coreVersion, true);
+        jsonField(out, "coreArchitecture", coreArchitecture, true);
+        out.append("  \"libraries\": {");
+        if (!libraryVersions.isEmpty()) out.append("\n");
+        int index = 0;
+        for (Map.Entry<String, String> entry : libraryVersions.entrySet()) {
+            out.append("    ").append(jsonString(entry.getKey())).append(": ")
+                    .append(jsonString(entry.getValue()));
+            if (++index < libraryVersions.size()) out.append(',');
+            out.append("\n");
+        }
+        out.append(libraryVersions.isEmpty() ? "}\n" : "  }\n");
+        out.append("}\n");
+        return out.toString();
+    }
+
+    private static void jsonField(StringBuilder out, String key, String value, boolean comma) {
+        out.append("  ").append(jsonString(key)).append(": ").append(jsonString(value));
+        if (comma) out.append(',');
+        out.append("\n");
+    }
+
+    private static String jsonString(String value) {
+        StringBuilder out = new StringBuilder(value.length() + 2);
+        out.append('"');
+        for (int i = 0; i < value.length(); i++) {
+            char c = value.charAt(i);
+            switch (c) {
+                case '"': out.append("\\\""); break;
+                case '\\': out.append("\\\\"); break;
+                case '\b': out.append("\\b"); break;
+                case '\f': out.append("\\f"); break;
+                case '\n': out.append("\\n"); break;
+                case '\r': out.append("\\r"); break;
+                case '\t': out.append("\\t"); break;
+                default:
+                    if (c < 0x20) {
+                        out.append(String.format(java.util.Locale.ROOT, "\\u%04x", (int) c));
+                    } else {
+                        out.append(c);
+                    }
+            }
+        }
+        return out.append('"').toString();
+    }
+
     private static ArduinoBuildManifest invalid(String message, String source, String board,
             String pkg, String version, String arch, Map<String, String> libs) {
         return new ArduinoBuildManifest(false, "", message, source, board, pkg, version, arch, libs);
