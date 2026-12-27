@@ -2613,7 +2613,7 @@ public final class MainActivity extends Activity {
                 try {
                     documents.add(ArduinoPackageIndexClient.fetchIndexJson(url));
                 } catch (Exception e) {
-                    if (failures.length() > 0) failures.append("\\n");
+                    if (failures.length() > 0) failures.append("\n");
                     failures.append(url).append(": ")
                             .append(e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage());
                 }
@@ -2649,9 +2649,9 @@ public final class MainActivity extends Activity {
                 if (isFinishing() || isDestroyed()) return;
                 if (result.isEmpty()) {
                     String message = "No board models were found for " + category + ".";
-                    if (catalogueFailure != null) message += "\\nCatalogue: " + catalogueFailure;
-                    if (!indexFailures.isEmpty()) message += "\\nIndex errors: " + indexFailures;
-                    message += "\\n\\nCheck the Boards Manager URLs or enter a custom model name.";
+                    if (catalogueFailure != null) message += "\nCatalogue: " + catalogueFailure;
+                    if (!indexFailures.isEmpty()) message += "\nIndex errors: " + indexFailures;
+                    message += "\n\nCheck the Boards Manager URLs or enter a custom model name.";
                     new AlertDialog.Builder(MainActivity.this)
                             .setTitle(category + " — Board model")
                             .setMessage(message)
