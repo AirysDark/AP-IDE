@@ -34,7 +34,14 @@ public final class ArduinoToolchainFileVerifier {
             return invalid("A toolchain root and non-empty executable inventory are required.");
         }
         try {
+            Path suppliedRoot = toolRoot.toPath().toAbsolutePath().normalize();
+            if (Files.isSymbolicLink(suppliedRoot)) {
+                return invalid("Toolchain root must not be a symbolic link.");
+            }
             Path root = toolRoot.getCanonicalFile().toPath();
+            if (!suppliedRoot.equals(root)) {
+                return invalid("Toolchain root must already be canonical and normalized.");
+            }
             if (!Files.isDirectory(root, LinkOption.NOFOLLOW_LINKS) || Files.isSymbolicLink(root)) {
                 return invalid("Toolchain root must be an existing non-symlink directory.");
             }
