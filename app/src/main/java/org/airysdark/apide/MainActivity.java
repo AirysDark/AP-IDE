@@ -971,14 +971,14 @@ public final class MainActivity extends Activity {
         }
         String boardId = projectSettings.getBoardId().isEmpty()
                 ? prefs.getString("board_id", "") : projectSettings.getBoardId();
-        ArduinoBuildReadiness.Report readiness = ArduinoBuildReadiness.evaluate(
-                boardId, packageId, version, architecture, entries, inventoryError);
         String manifestPackage = projectSettings.getCorePackageId().isEmpty()
                 ? packageId : projectSettings.getCorePackageId();
         String manifestVersion = projectSettings.getCoreVersion().isEmpty()
                 ? version : projectSettings.getCoreVersion();
         String manifestArchitecture = packageId.equals(manifestPackage) && version.equals(manifestVersion)
                 ? architecture : "";
+        ArduinoBuildReadiness.Report readiness = ArduinoBuildReadiness.evaluate(
+                boardId, manifestPackage, manifestVersion, manifestArchitecture, entries, inventoryError);
         ArduinoBuildManifest manifest = ArduinoBuildManifest.create(
                 projectSettingsError == null && snapshot.valid ? snapshot.fingerprint : "",
                 boardId, manifestPackage, manifestVersion, manifestArchitecture,
