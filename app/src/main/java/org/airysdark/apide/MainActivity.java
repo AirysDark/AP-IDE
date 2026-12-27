@@ -3232,9 +3232,6 @@ public final class MainActivity extends Activity {
         Button compatibility = new Button(this);
         compatibility.setText("Local toolchain compatibility");
         panel.addView(compatibility, new LinearLayout.LayoutParams(-1, -2));
-        Button hardwareSources = new Button(this);
-        hardwareSources.setText("Install bundled Arduino hardware and tools");
-        panel.addView(hardwareSources, new LinearLayout.LayoutParams(-1, -2));
         AlertDialog dialog = new AlertDialog.Builder(this)
                 .setTitle("Manage SDKs / Cores")
                 .setView(panel)
@@ -3260,56 +3257,7 @@ public final class MainActivity extends Activity {
         installCore.setOnClickListener(v -> confirmInstallSelectedCore());
         inspectTransaction.setOnClickListener(v -> inspectCoreInstallTransaction());
         compatibility.setOnClickListener(v -> showLocalToolchainCompatibility());
-        hardwareSources.setOnClickListener(v -> installBundledArduinoHardwareSources());
         dialog.show();
-    }
-
-    /**
-     * Extracts the checked-in ArduinoHardware source bundle to private app storage.
-     * This makes repository board/core/library sources available without treating them as
-     * compiler executables or claiming that a usable toolchain is installed.
-     */
-    private void installBundledArduinoHardwareSources() {
-        status.setText("Installing bundled Arduino hardware and tools…");
-        Thread worker = new Thread(() -> {
-            ArduinoHardwareBundleInstaller.Result result = null;
-            String failure = null;
-            try (InputStream input = getAssets().open(ArduinoHardwareBundleInstaller.ASSET_NAME)) {
-                File root = new File(getFilesDir(), "arduino");
-                result = ArduinoHardwareBundleInstaller.install(input, root);
-            } catch (Exception e) {
-                failure = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
-            }
-            final ArduinoHardwareBundleInstaller.Result installed = result;
-            final String problem = failure;
-            new Handler(Looper.getMainLooper()).post(() -> {
-                if (problem != null) {
-                    status.setText("Arduino hardware source installation failed.");
-                    new AlertDialog.Builder(MainActivity.this)
-                            .setTitle("Arduino hardware sources")
-                            .setMessage(problem + "\n\nExisting files were preserved for inspection.")
-                            .setPositiveButton("OK", (d, w) -> { }).show();
-                    return;
-                }
-                File root = installed.directory;
-                String message = installed.alreadyInstalled
-                        ? "The bundled hardware source version is already installed."
-                        : "Installed " + installed.files + " source/support files ("
-                            + String.format(java.util.Locale.ROOT, "%.1f MiB", installed.expandedBytes / (1024.0 * 1024.0))
-                            + ").";
-                message += "\nLocation: " + root.getAbsolutePath()
-                        + "\n\nThese files include board definitions, core/library source, headers and SDK libraries. "
-                        + "They do not include the missing Android ARM64 compiler/uploader toolchain, so this step alone does not enable sketch compilation.";
-                status.setText(installed.alreadyInstalled
-                        ? "Arduino hardware sources are already installed."
-                        : "Arduino hardware sources installed.");
-                new AlertDialog.Builder(MainActivity.this)
-                        .setTitle("Arduino hardware sources")
-                        .setMessage(message)
-                        .setPositiveButton("OK", (d, w) -> { }).show();
-            });
-        }, "apide-hardware-bundle-install");
-        worker.start();
     }
 
     /** Lists durable core inventory entries and allows inventory-only enable/disable. */
