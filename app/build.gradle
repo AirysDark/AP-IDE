@@ -2,24 +2,7 @@ plugins {
     id 'com.android.application'
 }
 
-// Keep the hardware sources in the APK as one compressed bundle rather than 1,297 loose assets.
-// This makes the repository's checked-in board/core/library files available to AP-IDE at runtime.
-def hardwareBundleDirectory = layout.buildDirectory.dir("generated/arduinoHardwareAssets")
-tasks.register("bundleArduinoHardwareSources", Zip) {
-    from(rootProject.file("ArduinoHardware"))
-    archiveFileName = "arduino-hardware.zip"
-    destinationDirectory = hardwareBundleDirectory
-    preserveFileTimestamps = false
-    reproducibleFileOrder = true
-}
-
 android {
-    sourceSets {
-        main {
-            assets.srcDir(hardwareBundleDirectory)
-        }
-    }
-
     namespace 'org.airysdark.apide'
     compileSdk 35
 
@@ -46,7 +29,3 @@ dependencies {
     testImplementation 'org.json:json:20240303'
 }
 
-// Ensure the generated source bundle exists before Android packages the assets directory.
-tasks.named("preBuild").configure {
-    dependsOn(tasks.named("bundleArduinoHardwareSources"))
-}
