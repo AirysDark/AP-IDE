@@ -94,10 +94,63 @@ public final class ArduinoSketchPreprocessor {
     }
 
     private static boolean hasArduinoHeaderInclude(String source) {
-        // Deliberately conservative: only recognize a conventional direct include line.
-        for (String line : source.split("\n", -1)) {
-            String trimmed = line.trim();
-            if (trimmed.matches("#\\s*include\\s*[<\"]Arduino\\.h[>\"]\\s*")) return true;
+        // Ignore comments when identifying a real include directive. This is a
+        // focused scanner, not a complete C++ lexer (raw-string edge cases remain).
+        StringBuilder visible = new StringBuilder(source.length());
+        boolean blockComment = false;
+        boolean stringLiteral = false;
+        boolean charLiteral = false;
+        boolean escaped = false;
+        for (int i = 0; i < source.length(); i++) {
+            char c = source.charAt(i);
+            char next = i + 1 < source.length() ? source.charAt(i + 1) : 0;
+            if (c == 10) {
+                visible.append('\n');
+                stringLiteral = false;
+                charLiteral = false;
+                escaped = false;
+                continue;
+            }
+            if (blockComment) {
+                if (c == '*' && next == '/') {
+                    blockComment = false;
+                    i++;
+                }
+                continue;
+            }
+            if (stringLiteral || charLiteral) {
+                visible.append(' ');
+                if (escaped) {
+                    escaped = false;
+                } else if (c == 92) {
+                    escaped = true;
+                } else if (stringLiteral && c == 34) {
+                    stringLiteral = false;
+                } else if (charLiteral && c == 39) {
+                    charLiteral = false;
+                }
+                continue;
+            }
+            if (c == '/' && next == '*') {
+                blockComment = true;
+                i++;
+            } else if (c == '/' && next == '/') {
+                while (i < source.length() && source.charAt(i) != 10) i++;
+                if (i < source.length()) visible.append('\n');
+            } else if (c == 34) {
+                stringLiteral = true;
+                visible.append(' ');
+            } else if (c == 39) {
+                charLiteral = true;
+                visible.append(' ');
+            } else {
+                visible.append(c);
+            }
+        }
+        for (String line : visible.toString().split("\n", -1)) {
+            if (line.trim().matches("#\\s*include\\s*[<\\"]Arduino\\.h[>\\"]\\s*")) {
+                return true;
+            }
         }
         return false;
     }
