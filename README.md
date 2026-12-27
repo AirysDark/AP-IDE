@@ -3,6 +3,11 @@
 AP-IDE is a native Android Arduino IDE project, designed to run on Android phones such as the Samsung Galaxy Note20. Its decision logic is now isolated in the JVM-testable `ArduinoBuildReadiness` evaluator, with tests covering no selection, exact-version mismatch, disabled cores, enabled cores that still lack a toolchain, and unreadable inventory. The evaluator deliberately never reports compilation as available until a real Android-compatible compiler is integrated. The goal is to develop, compile, and eventually upload Arduino sketches directly from Android, with support planned for classic Arduino boards and ESP32 devices.
 
 
+### USB serial transport groundwork
+
+The Android app now declares the optional USB host feature and includes the open-source `usb-serial-for-android` library (Mik3y) as a dependency for supported USB-to-serial adapters, including common CH340, FTDI, and CP210x families. This is a transport-layer foundation only: AP-IDE has not yet wired device discovery, Android USB permission requests, port configuration, serial monitoring, or board-specific upload protocols to this library. Devices without USB host support can still install the app because the feature is optional. USB OTG adapters, cable wiring, device permissions, and board bootloader/protocol compatibility must be tested on physical hardware before claiming upload support.
+
+
 ### Open-source implementation boundary and upstream components
 
 AP-IDE is an independent implementation; it does not use or depend on ArduinoDroid's proprietary source code, APK internals, or unofficial APK mirrors. The project should build from documented public interfaces and inspectable upstream components whose licences and Android compatibility have been reviewed before integration. Candidate upstreams include Arduino platform cores and their published build recipes, Arduino CLI concepts and package metadata, AVR-GCC/avrdude for compatible targets, and Android USB-serial libraries for supported USB bridge chips. These are candidates to evaluate, not a claim that every component is already integrated or can execute inside AP-IDE's Android process.
