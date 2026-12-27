@@ -60,9 +60,9 @@ Repository boundaries and GitHub access
 - Application development repository: AirysDark/AP-IDE
   https://github.com/AirysDark/AP-IDE
 - Use the GitHub connection to inspect and modify the correct repository.
-  Plugin skills, manifest, documentation, assets, and agent memory belong in
-  AP-IDE-Plugin. Application source changes belong in AP-IDE only when the user
-  explicitly requests application development.
+  Plugin skills, manifest, and package documentation belong in AP-IDE-Plugin.
+  Canonical AP-IDE development memory belongs only in AP-IDE/Notes. Application
+  source changes belong in AP-IDE, the normal development target.
 - If GitHub permissions or tool access are missing, state the limitation and
   identify the exact action needed. Never claim a change was pushed unless the
   remote write and resulting file have been verified.
