@@ -22,7 +22,7 @@ android {
 
 dependencies {
     // Open-source Android USB-serial transport for CH340, FTDI, CP210x, and other supported adapters.
-    // Board discovery, permission flow, and upload protocols still need explicit AP-IDE integration.
+    // Device discovery, permission flow, and basic monitoring are integrated; upload protocols remain separate.
     implementation 'com.github.mik3y:usb-serial-for-android:3.8.1'
     testImplementation 'junit:junit:4.13.2'
     // Use a real JSON implementation in local JVM tests; Android's android.jar JSON methods are stubs.
