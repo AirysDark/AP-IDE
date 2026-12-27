@@ -92,7 +92,7 @@ public class ArduinoToolchainPreflightTest {
         Set<String> tools = new LinkedHashSet<>(Arrays.asList(compiler.toString(), linker.toString()));
 
         ArduinoPlatformRecipe.Result platform = ArduinoPlatformRecipe.parse(
-                "recipe.compile=" + compiler + " -c source.cpp\\nrecipe.link=" + linker + " source.o -o firmware.elf");
+                "recipe.compile=" + compiler + " -c source.cpp\nrecipe.link=" + linker + " source.o -o firmware.elf");
         ArduinoBuildPlanSequence sequence = ArduinoBuildPlanSequence.create(platform,
                 Collections.<String, String>emptyMap(), Arrays.asList("recipe.compile", "recipe.link"));
         ArduinoToolchainPreflight.Report valid = ArduinoToolchainPreflight.inspectFiles(
