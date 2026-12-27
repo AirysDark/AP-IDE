@@ -3,7 +3,9 @@ package org.airysdark.apide;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 
@@ -24,10 +26,11 @@ public final class ArduinoBuildManifest {
     public final String coreVersion;
     public final String coreArchitecture;
     public final Map<String, String> libraryVersions;
+    public final List<String> sourceFiles;
 
     private ArduinoBuildManifest(boolean ok, String hash, String text, String sourceHash,
             String board, String packageId, String version, String architecture,
-            Map<String, String> libraries) {
+            Map<String, String> libraries, List<String> files) {
         valid = ok;
         fingerprint = hash;
         message = text;
@@ -37,6 +40,7 @@ public final class ArduinoBuildManifest {
         coreVersion = version;
         coreArchitecture = architecture;
         libraryVersions = Collections.unmodifiableMap(new TreeMap<>(libraries));
+        sourceFiles = Collections.unmodifiableList(new ArrayList<>(files));
     }
 
     public static ArduinoBuildManifest create(String sourceFingerprint, String boardId,
@@ -51,7 +55,7 @@ public final class ArduinoBuildManifest {
         Map<String, String> namesIgnoringCase = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
         if (libraryVersions != null) {
             if (libraryVersions.size() > 256) {
-                return invalid("Library requirements exceed the limit of 256.", source, board, pkg, version, arch, libs);
+                return invalid("Library requirements exceed the limit of 256.", source, board, pkg, version, arch, libs, Collections.<String>emptyList());
             }
             for (Map.Entry<String, String> e : libraryVersions.entrySet()) {
                 String name = clean(e.getKey());
@@ -96,6 +100,46 @@ public final class ArduinoBuildManifest {
                 source, board, pkg, version, arch, libs);
     }
 
+
+    /** Creates a manifest that also records validated source-tab filenames. */
+    public static ArduinoBuildManifest create(String sourceFingerprint, String boardId,
+            String corePackageId, String coreVersion, String coreArchitecture,
+            Map<String, String> libraryVersions, List<String> sourceFiles) {
+        ArduinoBuildManifest base = create(sourceFingerprint, boardId, corePackageId,
+                coreVersion, coreArchitecture, libraryVersions);
+        if (!base.valid) return base;
+        if (sourceFiles == null || sourceFiles.isEmpty() || sourceFiles.size() > 512) {
+            return invalid("A source file list containing 1 to 512 names is required.",
+                    base.sourceFingerprint, base.boardId, base.corePackageId, base.coreVersion,
+                    base.coreArchitecture, base.libraryVersions);
+        }
+        List<String> names = new ArrayList<>();
+        for (String item : sourceFiles) {
+            String name = item == null ? "" : item.trim();
+            if (name.isEmpty() || name.length() > 255 || name.equals(".") || name.equals("..")
+                    || name.contains("/") || name.contains("\\") || hasControl(name)) {
+                return invalid("Source file list contains an invalid filename.", base.sourceFingerprint,
+                        base.boardId, base.corePackageId, base.coreVersion, base.coreArchitecture,
+                        base.libraryVersions);
+            }
+            for (String prior : names) {
+                if (prior.equalsIgnoreCase(name)) {
+                    return invalid("Duplicate source filename ignoring case: " + name,
+                            base.sourceFingerprint, base.boardId, base.corePackageId, base.coreVersion,
+                            base.coreArchitecture, base.libraryVersions);
+                }
+            }
+            names.add(name);
+        }
+        Collections.sort(names, String.CASE_INSENSITIVE_ORDER);
+        StringBuilder canonical = new StringBuilder("AP-IDE-BUILD-MANIFEST-SOURCES-1\n");
+        append(canonical, "base", base.fingerprint);
+        for (String name : names) append(canonical, "source.file", name);
+        return new ArduinoBuildManifest(true, sha256(canonical.toString()), "Manifest identity created.",
+                base.sourceFingerprint, base.boardId, base.corePackageId, base.coreVersion,
+                base.coreArchitecture, base.libraryVersions, names);
+    }
+
     /** Stable JSON representation suitable for review or export; this is not a compiler input file. */
     public String toJson() {
         if (!valid) throw new IllegalStateException("Cannot export an invalid build manifest.");
@@ -108,6 +152,14 @@ public final class ArduinoBuildManifest {
         jsonField(out, "corePackageId", corePackageId, true);
         jsonField(out, "coreVersion", coreVersion, true);
         jsonField(out, "coreArchitecture", coreArchitecture, true);
+        out.append("  \"sourceFiles\": [");
+        if (!sourceFiles.isEmpty()) out.append("\n");
+        for (int i = 0; i < sourceFiles.size(); i++) {
+            out.append("    ").append(jsonString(sourceFiles.get(i)));
+            if (i + 1 < sourceFiles.size()) out.append(',');
+            out.append("\n");
+        }
+        out.append(sourceFiles.isEmpty() ? "],\n" : "  ],\n");
         out.append("  \"libraries\": {");
         if (!libraryVersions.isEmpty()) out.append("\n");
         int index = 0;
@@ -154,7 +206,7 @@ public final class ArduinoBuildManifest {
 
     private static ArduinoBuildManifest invalid(String message, String source, String board,
             String pkg, String version, String arch, Map<String, String> libs) {
-        return new ArduinoBuildManifest(false, "", message, source, board, pkg, version, arch, libs);
+        return new ArduinoBuildManifest(false, "", message, source, board, pkg, version, arch, libs, Collections.<String>emptyList());
     }
 
     private static String clean(String value) { return value == null ? "" : value.trim(); }
