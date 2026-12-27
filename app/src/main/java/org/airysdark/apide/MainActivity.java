@@ -3233,7 +3233,7 @@ public final class MainActivity extends Activity {
         compatibility.setText("Local toolchain compatibility");
         panel.addView(compatibility, new LinearLayout.LayoutParams(-1, -2));
         Button hardwareSources = new Button(this);
-        hardwareSources.setText("Install bundled Arduino hardware sources");
+        hardwareSources.setText("Install bundled Arduino hardware and tools");
         panel.addView(hardwareSources, new LinearLayout.LayoutParams(-1, -2));
         AlertDialog dialog = new AlertDialog.Builder(this)
                 .setTitle("Manage SDKs / Cores")
@@ -3270,7 +3270,7 @@ public final class MainActivity extends Activity {
      * compiler executables or claiming that a usable toolchain is installed.
      */
     private void installBundledArduinoHardwareSources() {
-        status.setText("Installing bundled Arduino hardware sources…");
+        status.setText("Installing bundled Arduino hardware and tools…");
         Thread worker = new Thread(() -> {
             ArduinoHardwareBundleInstaller.Result result = null;
             String failure = null;
