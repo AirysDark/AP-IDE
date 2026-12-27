@@ -23,9 +23,16 @@ if ! command -v arduino-cli >/dev/null 2>&1; then
 fi
 
 SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
-SKETCH_DIR="$SCRIPT_DIR"
 mkdir -p "$OUT_DIR"
 OUT_DIR=$(CDPATH= cd -- "$OUT_DIR" && pwd)
+
+# Arduino CLI expects the primary .ino basename to match its sketch directory.
+# Stage the fixture as SmokeTest/SmokeTest.ino in a temporary directory.
+BUILD_ROOT=$(mktemp -d "${TMPDIR:-/tmp}/ap-ide-uno-r3.XXXXXX")
+trap 'rm -rf "$BUILD_ROOT"' EXIT HUP INT TERM
+SKETCH_DIR="$BUILD_ROOT/SmokeTest"
+mkdir -p "$SKETCH_DIR"
+cp "$SCRIPT_DIR/SmokeTest.ino" "$SKETCH_DIR/SmokeTest.ino"
 
 CLI_VERSION=$(arduino-cli version)
 arduino-cli core update-index
