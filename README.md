@@ -500,3 +500,8 @@ The SDK Manager's **Check Android install requirements** action is a read-only d
 ### Android tool dependency resolver tests
 
 The JVM tests now explicitly cover ambiguous exact-host tool entries and reject HTTPS URLs containing embedded credentials or fragments. These checks prevent the Android install preflight from selecting an arbitrary archive or accepting unsafe download metadata. Run `./gradlew testDebugUnitTest`; the latest commits must still pass their own GitHub Actions run before being considered build-verified.
+
+
+### Android-native compiler executable layout preflight
+
+Added a read-only JVM-testable validator for the future compiler integration. It rejects absolute and traversal paths, symlinked path components, missing/non-regular files, and files without executable permission, and requires the resolved candidate to remain under the managed toolchain directory. It does not chmod files, launch binaries, or claim ABI/runtime compatibility: an executable flag alone is not proof that an ARM64 Android compiler can run. The build remains disabled until an actual compatible compiler and orchestration are implemented and tested.
