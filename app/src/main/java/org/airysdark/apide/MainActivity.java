@@ -554,7 +554,10 @@ public final class MainActivity extends Activity {
         String savedUri = files.getString(LAST_SAVE_URI, null);
         if (savedUri != null && !savedUri.isEmpty()) {
             try {
-                saveDocument(Uri.parse(savedUri));
+                Uri targetUri = normalizeSourceUri(Uri.parse(savedUri));
+                saveDocument(targetUri);
+                files.edit().putString(LAST_SAVE_URI, targetUri.toString()).apply();
+                currentFileName = SketchFileNaming.normalize(displayName(targetUri), currentFileName);
                 dirty = false;
                 syncActiveTab();
                 clearRecoveryDraft();
@@ -616,6 +619,18 @@ public final class MainActivity extends Activity {
         String suggestedName = SketchFileNaming.normalize(currentFileName, "sketch.ino");
         intent.putExtra(Intent.EXTRA_TITLE, suggestedName);
         startActivityForResult(intent, REQUEST_SAVE_SKETCH);
+    }
+
+    private Uri normalizeSourceUri(Uri uri) throws Exception {
+        String existingName = displayName(uri);
+        String normalizedName = SketchFileNaming.normalize(existingName, currentFileName);
+        if (existingName.equals(normalizedName)) return uri;
+        Uri renamed = DocumentsContract.renameDocument(getContentResolver(), uri, normalizedName);
+        if (renamed == null) {
+            throw new IllegalStateException("The selected storage provider cannot rename this file to "
+                    + normalizedName + ". Choose a destination that supports Arduino source filenames.");
+        }
+        return renamed;
     }
 
     private void saveDocument(Uri uri) throws Exception {
@@ -743,11 +758,12 @@ public final class MainActivity extends Activity {
                 updateLineNumbers();
                 status.setText("Opened " + currentFileName);
             } else {
-                String savedName = displayName(uri);
-                saveDocument(uri);
-                rememberDocumentUri(uri, data);
+                Uri normalizedUri = normalizeSourceUri(uri);
+                String savedName = SketchFileNaming.normalize(displayName(normalizedUri), currentFileName);
+                saveDocument(normalizedUri);
+                rememberDocumentUri(normalizedUri, data);
                 currentFileName = savedName;
-                addOrSelectTab(savedName, sketchEditor.getText().toString(), uri.toString());
+                addOrSelectTab(savedName, sketchEditor.getText().toString(), normalizedUri.toString());
                 dirty = false;
                 clearRecoveryDraft();
                 updateFileName();
