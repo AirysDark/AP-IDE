@@ -2380,6 +2380,9 @@ public final class MainActivity extends Activity {
         Button dependencyCheck = new Button(this);
         dependencyCheck.setText("Check Android install requirements");
         panel.addView(dependencyCheck, new LinearLayout.LayoutParams(-1, -2));
+        Button installCore = new Button(this);
+        installCore.setText("Download, validate & install core (experimental)");
+        panel.addView(installCore, new LinearLayout.LayoutParams(-1, -2));
         Button compatibility = new Button(this);
         compatibility.setText("Local toolchain compatibility");
         panel.addView(compatibility, new LinearLayout.LayoutParams(-1, -2));
@@ -2401,6 +2404,7 @@ public final class MainActivity extends Activity {
         installedCores.setOnClickListener(v -> showInstalledCoresDialog());
         validateCore.setOnClickListener(v -> validateSelectedCoreMetadata());
         dependencyCheck.setOnClickListener(v -> checkSelectedCoreAndroidRequirements());
+        installCore.setOnClickListener(v -> confirmInstallSelectedCore());
         compatibility.setOnClickListener(v -> showLocalToolchainCompatibility());
         dialog.show();
     }
@@ -2487,6 +2491,140 @@ public final class MainActivity extends Activity {
                 status.setText("Installed core versions: " + result.size());
             });
         }, "ap-ide-installed-cores");
+        worker.setDaemon(true);
+        worker.start();
+    }
+
+    /**
+     * Starts the guarded archive-to-core workflow after an explicit user confirmation.
+     * Tool archives are currently staged and inspected but are not installed as an executable toolchain.
+     */
+    private void confirmInstallSelectedCore() {
+        new AlertDialog.Builder(this)
+                .setTitle("Experimental core installation")
+                .setMessage("AP-IDE will download the selected platform archive and its exact Android-host tool dependencies, verify checksums, inspect ZIP contents, and install the platform directory into private app storage. Tool archives are not yet activated or made executable, so this does NOT enable sketch compilation. Unsafe or unresolved Android dependencies block the workflow. Continue?")
+                .setNegativeButton("Cancel", (d, w) -> { })
+                .setPositiveButton("Continue", (d, w) -> installSelectedCore())
+                .show();
+    }
+
+    private void installSelectedCore() {
+        android.content.SharedPreferences prefs = getSharedPreferences("ap_ide_sdk_selection", MODE_PRIVATE);
+        String wantedPackage = prefs.getString("package_id", "");
+        String wantedName = prefs.getString("platform_name", "");
+        String wantedVersion = prefs.getString("platform_version", "");
+        String wantedArchitecture = prefs.getString("platform_architecture", "");
+        if (wantedPackage.isEmpty() || wantedName.isEmpty() || wantedVersion.isEmpty()
+                || wantedArchitecture.isEmpty()) {
+            showPlannedFeature("Core installation blocked", "Select an exact core package, name, version and architecture first.");
+            return;
+        }
+        List<String> urls = BoardManagerUrlStore.load(this);
+        if (urls.isEmpty()) {
+            showPlannedFeature("Core installation blocked", "Add a Boards Manager URL and refresh the package catalogue first.");
+            return;
+        }
+        String abi = android.os.Build.SUPPORTED_ABIS != null && android.os.Build.SUPPORTED_ABIS.length > 0
+                ? android.os.Build.SUPPORTED_ABIS[0] : "unknown";
+        String host = "android-" + abi.toLowerCase(java.util.Locale.ROOT).replace('_', '-');
+        status.setText("Downloading and validating selected core metadata…");
+        Thread worker = new Thread(() -> {
+            String report;
+            boolean installed = false;
+            File transactionRoot = null;
+            CustomPackageInstallJournal journal = null;
+            try {
+                List<String> documents = new java.util.ArrayList<>();
+                StringBuilder indexErrors = new StringBuilder();
+                for (String url : urls) {
+                    try {
+                        documents.add(ArduinoPackageIndexClient.fetchIndexJson(url));
+                    } catch (Exception e) {
+                        if (indexErrors.length() > 0) indexErrors.append("\n");
+                        indexErrors.append(url).append(": ")
+                                .append(e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage());
+                    }
+                }
+                if (documents.isEmpty()) throw new java.io.IOException("No configured package index could be fetched.");
+                List<ArduinoPlatformCatalog.PlatformVersion> platforms = ArduinoPlatformCatalog.parse(documents);
+                ArduinoPlatformCatalog.PlatformVersion selected = null;
+                for (ArduinoPlatformCatalog.PlatformVersion p : platforms) {
+                    if (wantedPackage.equals(p.packageId) && wantedName.equals(p.name)
+                            && wantedVersion.equals(p.version) && wantedArchitecture.equals(p.architecture)) {
+                        if (selected != null) throw new java.io.IOException("Selected platform identity is ambiguous across indexes.");
+                        selected = p;
+                    }
+                }
+                if (selected == null) throw new java.io.IOException("Exact selected platform was not found in the refreshed indexes; refresh and select it again.");
+                if (!ArduinoPlatformCatalog.isInstallMetadataComplete(selected)) {
+                    throw new java.io.IOException("Platform archive metadata is incomplete or unsafe.");
+                }
+                ArduinoToolDependencyResolver.Resolution tools =
+                        ArduinoToolDependencyResolver.resolve(selected, documents, host);
+                if (!tools.isComplete()) {
+                    throw new java.io.IOException("Install blocked: exact Android-host dependencies are unresolved or unsafe. " + tools.summary());
+                }
+
+                File arduinoRoot = new File(getFilesDir(), "arduino");
+                File coreRoot = new File(arduinoRoot, "cores");
+                File inventoryFile = new File(arduinoRoot, "core-inventory.properties");
+                File journalFile = new File(arduinoRoot, "install-journal.properties");
+                journal = new CustomPackageInstallJournal(journalFile);
+                CustomPackageInstallJournal.Transaction previous = journal.read();
+                if (previous != null) {
+                    throw new java.io.IOException("An earlier install transaction remains in state " + previous.stage
+                            + ". Resolve or inspect that transaction before starting another; AP-IDE will not overwrite it.");
+                }
+
+                String transactionId = java.util.UUID.randomUUID().toString();
+                transactionRoot = new File(new File(arduinoRoot, "transactions"), transactionId);
+                File stagingDirectory = new File(transactionRoot, "staging");
+                // Extraction is nested under the transaction staging root so the installer can
+                // prove that the platform directory originated inside the journaled transaction.
+                File extractionRoot = new File(stagingDirectory, "extracted");
+                String destinationName = (selected.packageId + "_" + selected.architecture + "_" + selected.version)
+                        .replaceAll("[^A-Za-z0-9._-]", "_");
+                if (destinationName.length() > 180) destinationName = destinationName.substring(0, 180);
+                File destination = new File(coreRoot, destinationName);
+
+                ArduinoArtifactBatchStager.Result staged = ArduinoArtifactBatchStager.stage(
+                        selected, tools, stagingDirectory, destination, journal);
+                ArduinoCorePreparationPipeline.Result prepared =
+                        ArduinoCorePreparationPipeline.prepare(staged, journal, extractionRoot);
+                ArduinoCoreInventory inventory = new ArduinoCoreInventory(coreRoot, inventoryFile);
+                ArduinoCoreInstallPipeline.Result result = ArduinoCoreInstallPipeline.install(
+                        selected, staged, prepared, journal, inventory, coreRoot);
+                journal.advance(CustomPackageInstallJournal.Stage.COMMITTED);
+                journal.clear();
+                installed = true;
+                report = "Platform directory installed and registered.\nPackage: " + result.packageId
+                        + "\nVersion: " + result.version
+                        + "\nDirectory: " + result.installedDirectory
+                        + "\n\nImportant: tool archives were downloaded and validated, but are not installed/activated as an Android compiler toolchain. Compilation and upload remain unavailable.";
+            } catch (Exception e) {
+                report = "Core installation did not complete.\n"
+                        + (e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage())
+                        + "\n\nTransaction data and journal have been preserved for inspection; do not manually execute extracted files.";
+                if (journal != null) {
+                    try {
+                        CustomPackageInstallJournal.Transaction tx = journal.read();
+                        if (tx != null) report += "\nTransaction state: " + tx.stage;
+                    } catch (Exception ignored) {
+                        report += "\nTransaction state could not be read safely.";
+                    }
+                }
+            }
+            final String finalReport = report;
+            final boolean success = installed;
+            new Handler(Looper.getMainLooper()).post(() -> {
+                new AlertDialog.Builder(MainActivity.this)
+                        .setTitle(success ? "Core platform installed" : "Core installation stopped")
+                        .setMessage(finalReport)
+                        .setPositiveButton("OK", (d, w) -> { }).show();
+                status.setText(success ? "Core platform installed; compiler toolchain integration remains pending."
+                        : "Core installation stopped safely; inspect transaction state before retrying.");
+            });
+        }, "ap-ide-core-install");
         worker.setDaemon(true);
         worker.start();
     }
