@@ -138,21 +138,38 @@ jobs:
             make install-strip
           )
 
-          # GCC build-time generators run natively; compiler binaries being
-          # produced for AP-IDE are built with the Android NDK.
+          # GCC build-time generators must use Ubuntu's native tools, while
+          # the compiler being produced must target Android ARM64. Keep all
+          # tool selections explicit in configure's variable assignments.
           (
             cd work/build-gcc
-            CC="$NDK_CC" CXX="$NDK_CXX" AR="$NDK_AR" RANLIB="$NDK_RANLIB" STRIP="$NDK_STRIP" \
-            CC_FOR_BUILD=gcc CXX_FOR_BUILD=g++ \
-              ../src/gcc-${GCC_SOURCE_VER}/configure \
-                --build=x86_64-pc-linux-gnu \
-                --host="${NDK_HOST}" --target=avr --prefix="$PREFIX" \
-                --enable-languages=c,c++ --disable-nls --disable-libssp \
-                --disable-shared --disable-threads --disable-libstdcxx-pch \
-                --with-dwarf2 --with-as="$PREFIX/bin/avr-as" --with-ld="$PREFIX/bin/avr-ld" \
-                --with-stage1-ldflags="-static-libstdc++ -static-libgcc" \
-                --with-boot-ldflags="-static-libstdc++ -static-libgcc"
-            make -j"$(nproc)" all-gcc
+            ../src/gcc-${GCC_SOURCE_VER}/configure \
+              --build=x86_64-pc-linux-gnu \
+              --host="${NDK_HOST}" \
+              --target=avr \
+              --prefix="$PREFIX" \
+              --enable-languages=c,c++ \
+              --disable-nls \
+              --disable-libssp \
+              --disable-shared \
+              --disable-threads \
+              --disable-libstdcxx-pch \
+              --without-isl \
+              --with-dwarf2 \
+              --with-as="$PREFIX/bin/avr-as" \
+              --with-ld="$PREFIX/bin/avr-ld" \
+              CC="$NDK_CC" \
+              CXX="$NDK_CXX" \
+              AR="$NDK_AR" \
+              RANLIB="$NDK_RANLIB" \
+              STRIP="$NDK_STRIP" \
+              CC_FOR_BUILD="gcc" \
+              CXX_FOR_BUILD="g++" \
+              AR_FOR_BUILD="ar" \
+              RANLIB_FOR_BUILD="ranlib" \
+              --with-stage1-ldflags="-static-libstdc++ -static-libgcc" \
+              --with-boot-ldflags="-static-libstdc++ -static-libgcc"
+            make -j"$(nproc)" all-gcc || make -j1 all-gcc
             make install-strip-gcc
           )
 
