@@ -117,10 +117,10 @@ public final class ArduinoSketchPreprocessor {
         }
         if (prototypes.isEmpty()) return source;
         StringBuilder block = new StringBuilder();
-        block.append("// AP-IDE generated function prototypes\\n");
-        for (String prototype : prototypes) block.append(prototype).append('\\n');
+        block.append("// AP-IDE generated function prototypes\n");
+        for (String prototype : prototypes) block.append(prototype).append('\n');
         int insertion = 0;
-        Matcher include = Pattern.compile("(?m)^\\s*#\\s*include\\s*[<\\"].*?[>\\"]\\s*$").matcher(masked);
+        Matcher include = Pattern.compile("(?m)^\\s*#\\s*include\\s*[<\"].*?[>\"]\\s*$").matcher(masked);
         while (include.find()) {
             if (source.substring(include.start(), include.end()).contains("Arduino.h")) {
                 insertion = include.end();
@@ -128,9 +128,9 @@ public final class ArduinoSketchPreprocessor {
             }
         }
         if (insertion == 0) {
-            int newline = source.indexOf('\\n');
+            int newline = source.indexOf('\n');
             insertion = newline < 0 ? source.length() : newline + 1;
-        } else if (insertion < source.length() && source.charAt(insertion) == '\\n') {
+        } else if (insertion < source.length() && source.charAt(insertion) == '\n') {
             insertion++;
         }
         return source.substring(0, insertion) + block + source.substring(insertion);
@@ -141,8 +141,8 @@ public final class ArduinoSketchPreprocessor {
         boolean block = false, line = false, string = false, character = false, escape = false;
         for (int i = 0; i < source.length(); i++) {
             char c = source.charAt(i), next = i + 1 < source.length() ? source.charAt(i + 1) : 0;
-            if (c == '\\n') {
-                out.append('\\n'); line = false; string = false; character = false; escape = false; continue;
+            if (c == '\n') {
+                out.append('\n'); line = false; string = false; character = false; escape = false; continue;
             }
             if (line) { out.append(' '); continue; }
             if (block) {
@@ -153,15 +153,15 @@ public final class ArduinoSketchPreprocessor {
             if (string || character) {
                 out.append(' ');
                 if (escape) escape = false;
-                else if (c == '\\\\') escape = true;
+                else if (c == '\\') escape = true;
                 else if (string && c == '"') string = false;
-                else if (character && c == '\\'') character = false;
+                else if (character && c == '\'') character = false;
                 continue;
             }
             if (c == '/' && next == '/') { out.append("  "); i++; line = true; }
             else if (c == '/' && next == '*') { out.append("  "); i++; block = true; }
             else if (c == '"') { out.append(' '); string = true; }
-            else if (c == '\\'') { out.append(' '); character = true; }
+            else if (c == '\'') { out.append(' '); character = true; }
             else out.append(c);
         }
         return out.toString();
