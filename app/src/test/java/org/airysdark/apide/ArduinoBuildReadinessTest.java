@@ -46,6 +46,17 @@ public class ArduinoBuildReadinessTest {
         assertTrue(report.format().contains("Android-native compiler/toolchain"));
     }
 
+    @Test public void projectPinnedCoreMustExistAsAnExactInstalledVersion() throws Exception {
+        File base = Files.createTempDirectory("apide-pinned-core").toFile();
+        ArduinoCoreInventory inventory = inventory(base);
+
+        ArduinoBuildReadiness.Report report = ArduinoBuildReadiness.evaluate(
+                "arduino:avr:uno", "arduino:avr", "2.0.0", "avr", inventory.list(), null);
+        assertEquals(ArduinoBuildReadiness.State.CORE_MISSING, report.state);
+        assertTrue(report.format().contains("Install the selected platform core"));
+        assertFalse(report.canCompile());
+    }
+
     @Test public void projectBoardMustBeSelectedAndSupportedByInstalledCore() throws Exception {
         File base = Files.createTempDirectory("apide-board-readiness").toFile();
         ArduinoCoreInventory inventory = inventory(base);
