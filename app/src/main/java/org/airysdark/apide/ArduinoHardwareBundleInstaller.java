@@ -16,17 +16,19 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
 /**
- * Installs the repository's bundled ArduinoHardware source tree into app-private storage.
+ * Installs the repository's bundled ArduinoHardware tree, including its tools directory, into app-private storage.
  *
- * The bundle supplies board metadata, core/library source and SDK headers only. It is not a
- * compiler toolchain and does not make a platform compile-ready by itself.
+ * The archive can contain large toolchain files. Bundling files does not prove that every binary
+ * is present, executable, or compatible with Android; runtime checks remain separate.
  */
 public final class ArduinoHardwareBundleInstaller {
     public static final String ASSET_NAME = "arduino-hardware.zip";
     public static final String BUNDLE_VERSION = "1";
-    public static final int MAX_ENTRIES = 2500;
-    public static final long MAX_EXPANDED_BYTES = 64L * 1024L * 1024L;
-    public static final long MAX_ENTRY_BYTES = 16L * 1024L * 1024L;
+    public static final int MAX_ENTRIES = 5000;
+    // ArduinoHardware/ArduinoHardware/tools is a large vendored tree; the previous 64 MiB cap
+    // rejected it before the bundled tools could be installed.
+    public static final long MAX_EXPANDED_BYTES = 1024L * 1024L * 1024L;
+    public static final long MAX_ENTRY_BYTES = 512L * 1024L * 1024L;
     private static final int BUFFER_SIZE = 32768;
     private static final String MARKER = ".ap-ide-hardware-bundle-version";
 
