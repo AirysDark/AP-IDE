@@ -2683,7 +2683,7 @@ public final class MainActivity extends Activity {
     }
 
     /** ESP32 SoC families share a package index, so split them by the model's published name. */
-    private boolean isBoardModelInCategory(String category, String boardName) {
+    static boolean isBoardModelInCategory(String category, String boardName) {
         String normalized = boardName == null ? "" : boardName.toUpperCase(java.util.Locale.ROOT)
                 .replaceAll("[^A-Z0-9]", "");
         if ("ESP32C3".equals(category)) return normalized.contains("C3");
