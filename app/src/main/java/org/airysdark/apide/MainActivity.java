@@ -977,7 +977,20 @@ public final class MainActivity extends Activity {
             report.append("Manifest blocker: ").append(manifest.message).append("\n");
         }
         report.append("Manifest scope: source snapshot + board/core identity + saved exact library pins.\n");
-        report.append("\n").append(readiness.format());
+        List<ArduinoLibraryInventory.Entry> installedLibraries = null;
+        String libraryInventoryError = null;
+        try {
+            File arduinoRoot = new File(getFilesDir(), "arduino");
+            installedLibraries = new ArduinoLibraryInventory(new File(arduinoRoot, "libraries"),
+                    new File(arduinoRoot, "library-inventory.properties")).list();
+        } catch (Exception failure) {
+            libraryInventoryError = failure.getMessage() == null
+                    ? failure.getClass().getSimpleName() : failure.getMessage();
+        }
+        ArduinoDependencyReadiness dependencyReadiness = ArduinoDependencyReadiness.evaluate(
+                manifest, entries, installedLibraries, inventoryError, libraryInventoryError);
+        report.append("\\n").append(dependencyReadiness.format()).append("\\n");
+        report.append("\\n").append(readiness.format());
         new AlertDialog.Builder(this)
                 .setTitle("Compile — build readiness")
                 .setMessage(report.toString())
