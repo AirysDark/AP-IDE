@@ -57,10 +57,26 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-  uno-r3-reference:
-    name: UNO R3 desktop reference compile
+  multi-platform-reference:
+    name: ${{ matrix.label }} desktop reference compile
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: AVR UNO reference
+            package: arduino:avr
+            version: 1.8.6
+            fqbn: arduino:avr:uno
+            index_url: ""
+            artifact_name: AP-IDE-reference-avr
+          - label: ESP32 reference
+            package: esp32:esp32
+            version: 3.0.7
+            fqbn: esp32:esp32:esp32
+            index_url: https://espressif.github.io/arduino-esp32/package_esp32_index.json
+            artifact_name: AP-IDE-reference-esp32
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
@@ -68,15 +84,24 @@ jobs:
       - name: Set up Arduino CLI
         uses: arduino/setup-arduino-cli@v2
 
-      - name: Compile smoke sketch against pinned AVR core
-        run: sh toolchain-tests/uno-r3-smoke/reference-build.sh 1.8.6 "$RUNNER_TEMP/ap-ide-uno-r3-reference"
+      - name: Compile selected platform smoke sketch
+        env:
+          CORE_PACKAGE: ${{ matrix.package }}
+          CORE_VERSION: ${{ matrix.version }}
+          BOARD_FQBN: ${{ matrix.fqbn }}
+          ADDITIONAL_INDEX_URL: ${{ matrix.index_url }}
+          OUTPUT_DIR: ${{ runner.temp }}/ap-ide-platform-reference
+        run: |
+          if [ -n "$ADDITIONAL_INDEX_URL" ]; then
+            sh toolchain-tests/multi-platform/reference-build.sh "$CORE_PACKAGE" "$CORE_VERSION" "$BOARD_FQBN" "$OUTPUT_DIR" "$ADDITIONAL_INDEX_URL"
+          else
+            sh toolchain-tests/multi-platform/reference-build.sh "$CORE_PACKAGE" "$CORE_VERSION" "$BOARD_FQBN" "$OUTPUT_DIR"
+          fi
 
-      - name: Upload reference firmware and report
+      - name: Upload firmware and build report
         uses: actions/upload-artifact@v4
         with:
-          name: AP-IDE-UNO-R3-reference-build
-          path: |
-            ${{ runner.temp }}/ap-ide-uno-r3-reference/SmokeTest.ino.hex
-            ${{ runner.temp }}/ap-ide-uno-r3-reference/reference-build.txt
+          name: ${{ matrix.artifact_name }}
+          path: ${{ runner.temp }}/ap-ide-platform-reference/*
           if-no-files-found: error
           retention-days: 14
