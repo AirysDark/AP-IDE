@@ -547,3 +547,8 @@ A focused feasibility spike now tracks an Android-native Clang/LLVM AVR candidat
 Added a minimal Blink sketch and a repeatable acceptance checklist for the first end-to-end AVR build target. The fixture defines the expected UNO R3 target, a pinned desktop Arduino CLI reference build, and explicit on-device gates for AVR linking, runtime/header availability, Arduino preprocessing, output comparison, error handling, and repeatability. The fixture is not proof of compilation: Android-native AVR compilation and firmware upload remain unavailable until those gates are passed.
 
 See [UNO R3 toolchain smoke test](toolchain-tests/uno-r3-smoke/README.md).
+
+
+### Repeatable UNO R3 desktop reference build
+
+The UNO R3 smoke-test fixture now includes `reference-build.sh`. It requires an explicit core version, installs that exact `arduino:avr` version, compiles to a chosen output directory, fails if the expected HEX file is missing or empty, and records the Arduino CLI version, core version, target FQBN, and firmware SHA-256. This creates a reference artifact for comparison with the future Android-native build; it does not build on Android or flash a board.

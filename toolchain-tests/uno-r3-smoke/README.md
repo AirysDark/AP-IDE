@@ -11,7 +11,15 @@ This fixture is the first end-to-end acceptance sketch for AP-IDE's future Andro
 
 ## Reference build
 
-Use a desktop Arduino CLI installation as the reference, with the same pinned core version intended for AP-IDE:
+Use a desktop Arduino CLI installation as the reference, with the same pinned core version intended for AP-IDE. The helper script installs the exact requested version, compiles the fixture, checks for a non-empty HEX file, and records the CLI/core versions and SHA-256 digest:
+
+```sh
+sh toolchain-tests/uno-r3-smoke/reference-build.sh 1.8.6
+```
+
+The example version is illustrative; choose and record the exact version that AP-IDE will target. The script uses the version argument as a constrained token and does not flash a board. Output goes to `reference-output/` by default; pass a second argument to select another output directory.
+
+Manual equivalent:
 
 ```sh
 arduino-cli core update-index
