@@ -2571,23 +2571,68 @@ public final class MainActivity extends Activity {
 
     private void showSelectedPlatformState() {
         android.content.SharedPreferences prefs = getSharedPreferences("ap_ide_sdk_selection", MODE_PRIVATE);
+        String packageId = prefs.getString("package_id", "");
         String name = prefs.getString("platform_name", "");
         String version = prefs.getString("platform_version", "");
         String architecture = prefs.getString("platform_architecture", "");
         String state = prefs.getString("install_state", "NOT_INSTALLED");
-        String detail = name.isEmpty()
-                ? "No platform version is selected. Refresh the package catalogue and choose a version first."
-                : "Package: " + prefs.getString("package_name", "")
-                    + "\nPlatform: " + name
-                    + "\nVersion: " + version
-                    + "\nArchitecture: " + architecture
-                    + "\nState: " + state
-                    + "\n\nNo core files have been installed. AP-IDE currently records selection metadata only.";
-        new AlertDialog.Builder(this)
-                .setTitle("Core selection and installation state")
-                .setMessage(detail)
-                .setPositiveButton("OK", (d, w) -> { })
-                .show();
+        if (name.isEmpty() || version.isEmpty()) {
+            new AlertDialog.Builder(this)
+                    .setTitle("Core selection and installation state")
+                    .setMessage("No platform version is selected. Refresh the package catalogue and choose a version first.")
+                    .setPositiveButton("OK", (d, w) -> { }).show();
+            return;
+        }
+        status.setText("Checking selected core against installed inventory…");
+        Thread worker = new Thread(() -> {
+            ArduinoCoreInventory.Entry installed = null;
+            String inventoryError = null;
+            try {
+                File root = new File(getFilesDir(), "arduino");
+                List<ArduinoCoreInventory.Entry> entries = new ArduinoCoreInventory(
+                        new File(root, "cores"), new File(root, "core-inventory.properties")).list();
+                String inventoryId = packageId + ":" + architecture;
+                for (ArduinoCoreInventory.Entry entry : entries) {
+                    if (entry.packageId.equals(inventoryId) && entry.version.equals(version)) {
+                        installed = entry;
+                        break;
+                    }
+                }
+            } catch (Exception e) {
+                inventoryError = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
+            }
+            final ArduinoCoreInventory.Entry found = installed;
+            final String failure = inventoryError;
+            new Handler(Looper.getMainLooper()).post(() -> {
+                String detail = "Package: " + prefs.getString("package_name", "")
+                        + (packageId.isEmpty() ? "" : " (" + packageId + ")")
+                        + "\nPlatform: " + name
+                        + "\nVersion: " + version
+                        + "\nArchitecture: " + architecture
+                        + "\nSaved selection state: " + state;
+                if (failure != null) {
+                    detail += "\n\nInventory check failed: " + failure;
+                } else if (found != null) {
+                    detail += "\n\nInstalled inventory: " + (found.enabled ? "present and enabled" : "present but disabled")
+                            + "\nDirectory: " + found.directory
+                            + "\nArchive SHA-256: " + found.archiveSha256;
+                } else {
+                    detail += "\n\nInstalled inventory: this exact package/version is not registered.";
+                }
+                detail += "\n\nAn inventory entry proves only that a structurally validated platform directory is recorded. "
+                        + "It does not prove toolchain compatibility or that compilation/uploading works.";
+                new AlertDialog.Builder(MainActivity.this)
+                        .setTitle("Core selection and installation state")
+                        .setMessage(detail)
+                        .setPositiveButton("OK", (d, w) -> { }).show();
+                status.setText(failure == null
+                        ? (found == null ? "Selected core is not in the installed inventory."
+                            : "Selected core inventory entry found.")
+                        : "Could not read selected core inventory.");
+            });
+        }, "ap-ide-selected-core-state");
+        worker.setDaemon(true);
+        worker.start();
     }
 
     private void showPlatformVersionPicker(List<String> documents) {
