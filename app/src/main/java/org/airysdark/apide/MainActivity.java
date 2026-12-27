@@ -20,6 +20,8 @@ import android.provider.OpenableColumns;
 import android.provider.DocumentsContract;
 import android.view.Gravity;
 import android.widget.Button;
+import android.widget.ArrayAdapter;
+import android.widget.ListView;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.HorizontalScrollView;
@@ -2997,6 +2999,182 @@ public final class MainActivity extends Activity {
         dialog.show();
     }
 
+    /**
+     * Arduino IDE-style Board Manager: browse the newest published core/SDK version for each
+     * package platform, with live text filtering. The official Arduino index is always included
+     * by BoardManagerUrlStore.load(), and additional user indexes are merged into the catalogue.
+     */
+    private void showBoardManagerCatalogue() {
+        status.setText("Loading Board Manager cores and SDKs…");
+        AlertDialog loading = new AlertDialog.Builder(this)
+                .setTitle("Board Manager")
+                .setMessage("Fetching official Arduino and additional package indexes…")
+                .setNegativeButton("Cancel", (d, w) -> { })
+                .create();
+        loading.show();
+        Thread worker = new Thread(() -> {
+            List<String> documents = new ArrayList<>();
+            StringBuilder errors = new StringBuilder();
+            for (String url : BoardManagerUrlStore.load(this)) {
+                try {
+                    documents.add(ArduinoPackageIndexClient.fetchIndexJson(url));
+                } catch (Exception e) {
+                    if (errors.length() > 0) errors.append("\\n");
+                    errors.append(url).append(": ")
+                            .append(e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage());
+                }
+            }
+            List<ArduinoPlatformCatalog.PlatformVersion> latest = new ArrayList<>();
+            String failure = null;
+            try {
+                if (documents.isEmpty()) throw new java.io.IOException("No package index could be loaded.");
+                List<ArduinoPlatformCatalog.PlatformVersion> all = ArduinoPlatformCatalog.parse(documents);
+                java.util.LinkedHashMap<String, ArduinoPlatformCatalog.PlatformVersion> byPlatform =
+                        new java.util.LinkedHashMap<>();
+                for (ArduinoPlatformCatalog.PlatformVersion platform : all) {
+                    String key = platform.packageId + "|" + platform.name + "|" + platform.architecture;
+                    ArduinoPlatformCatalog.PlatformVersion old = byPlatform.get(key);
+                    if (old == null || compareCoreVersions(platform.version, old.version) > 0) {
+                        byPlatform.put(key, platform);
+                    }
+                }
+                latest.addAll(byPlatform.values());
+                latest.sort((a, b) -> {
+                    int nameOrder = a.name.compareToIgnoreCase(b.name);
+                    if (nameOrder != 0) return nameOrder;
+                    int packageOrder = a.packageName.compareToIgnoreCase(b.packageName);
+                    if (packageOrder != 0) return packageOrder;
+                    return a.architecture.compareToIgnoreCase(b.architecture);
+                });
+            } catch (Exception e) {
+                failure = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
+            }
+            final List<ArduinoPlatformCatalog.PlatformVersion> entries = latest;
+            final String loadFailure = failure;
+            final String indexErrors = errors.toString();
+            new Handler(Looper.getMainLooper()).post(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                loading.dismiss();
+                if (entries.isEmpty()) {
+                    String message = "Could not load Board Manager catalogue.\\n" + loadFailure;
+                    if (!indexErrors.isEmpty()) message += "\\n\\nIndex errors:\\n" + indexErrors;
+                    new AlertDialog.Builder(MainActivity.this)
+                            .setTitle("Board Manager")
+                            .setMessage(message)
+                            .setPositiveButton("Manage URLs", (d, w) -> showBoardManagerUrls())
+                            .setNegativeButton("Close", (d, w) -> { }).show();
+                    status.setText("Board Manager catalogue unavailable.");
+                    return;
+                }
+                showBoardManagerCatalogueEntries(entries, indexErrors);
+            });
+        }, "AP-IDE-board-manager-catalogue");
+        worker.setDaemon(true);
+        worker.start();
+    }
+
+    private void showBoardManagerCatalogueEntries(
+            List<ArduinoPlatformCatalog.PlatformVersion> entries, String indexErrors) {
+        LinearLayout panel = new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setPadding(dp(12), dp(8), dp(12), dp(4));
+        TextView source = new TextView(this);
+        source.setText("Official Arduino index plus additional Boards Manager URLs\\n"
+                + entries.size() + " latest platform entries");
+        source.setTextSize(12);
+        panel.addView(source, new LinearLayout.LayoutParams(-1, -2));
+
+        EditText search = new EditText(this);
+        search.setSingleLine(true);
+        search.setHint("Search cores, SDKs, boards or architectures");
+        search.setInputType(android.text.InputType.TYPE_CLASS_TEXT
+                | android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+        panel.addView(search, new LinearLayout.LayoutParams(-1, -2));
+
+        ListView list = new ListView(this);
+        List<ArduinoPlatformCatalog.PlatformVersion> visible = new ArrayList<>(entries);
+        List<String> labels = new ArrayList<>();
+        for (ArduinoPlatformCatalog.PlatformVersion p : visible) labels.add(boardManagerLabel(p));
+        ArrayAdapter<String> adapter = new ArrayAdapter<>(this,
+                android.R.layout.simple_list_item_1, labels);
+        list.setAdapter(adapter);
+        panel.addView(list, new LinearLayout.LayoutParams(-1, 0, 1f));
+
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle("Board Manager — Cores & SDKs")
+                .setView(panel)
+                .setNegativeButton("Close", (d, w) -> { })
+                .create();
+        search.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) { }
+            @Override public void onTextChanged(CharSequence s, int start, int before, int count) {
+                String query = s.toString().trim().toLowerCase(java.util.Locale.ROOT);
+                visible.clear();
+                labels.clear();
+                for (ArduinoPlatformCatalog.PlatformVersion p : entries) {
+                    String searchable = (p.packageName + " " + p.packageId + " " + p.name + " "
+                            + p.version + " " + p.architecture + " " + p.boards)
+                            .toLowerCase(java.util.Locale.ROOT);
+                    if (query.isEmpty() || searchable.contains(query)) {
+                        visible.add(p);
+                        labels.add(boardManagerLabel(p));
+                    }
+                }
+                adapter.notifyDataSetChanged();
+                source.setText("Official Arduino index plus additional Boards Manager URLs\\n"
+                        + visible.size() + " matching platform entries");
+            }
+            @Override public void afterTextChanged(Editable s) { }
+        });
+        list.setOnItemClickListener((parent, view, position, id) -> {
+            ArduinoPlatformCatalog.PlatformVersion platform = visible.get(position);
+            selectBoardManagerPlatform(platform, indexErrors);
+        });
+        dialog.show();
+        dialog.getWindow().setLayout(-1, (int) (getResources().getDisplayMetrics().heightPixels * 0.82));
+        status.setText("Board Manager ready: " + entries.size() + " latest core/SDK entries.");
+    }
+
+    private String boardManagerLabel(ArduinoPlatformCatalog.PlatformVersion p) {
+        String label = p.name + " " + p.version + "\\n" + p.packageName + " · "
+                + p.architecture + " · " + p.packageId;
+        if (!p.boards.isEmpty()) label += "\\nBoards: " + String.join(", ", p.boards.subList(0, Math.min(3, p.boards.size())));
+        if (p.url.isEmpty()) label += "\\nArchive unavailable";
+        return label;
+    }
+
+    private void selectBoardManagerPlatform(ArduinoPlatformCatalog.PlatformVersion platform, String indexErrors) {
+        boolean complete = ArduinoPlatformCatalog.isInstallMetadataComplete(platform);
+        getSharedPreferences("ap_ide_sdk_selection", MODE_PRIVATE).edit()
+                .putString("package_name", platform.packageName)
+                .putString("package_id", platform.packageId)
+                .putString("platform_name", platform.name)
+                .putString("platform_version", platform.version)
+                .putString("platform_architecture", platform.architecture)
+                .putString("platform_url", platform.url)
+                .putString("platform_checksum", platform.checksum)
+                .putLong("platform_size_bytes", platform.sizeBytes)
+                .putBoolean("install_metadata_complete", complete)
+                .putString("install_state", "NOT_INSTALLED")
+                .apply();
+        String message = platform.label()
+                + "\\n\\nArchive metadata: " + (complete ? "complete" : "incomplete; installation will be blocked")
+                + "\\nTool dependencies declared: " + platform.toolDependencies.size()
+                + "\\n\\nSelecting a core does not mean its Android compiler tools are compatible.";
+        if (indexErrors != null && !indexErrors.isEmpty()) {
+            message += "\\n\\nSome package indexes failed to load:\\n" + indexErrors;
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("Select core / SDK")
+                .setMessage(message)
+                .setNegativeButton("Close", (d, w) -> {
+                    status.setText("Selected " + platform.name + " " + platform.version + ".");
+                })
+                .setPositiveButton("Download & install", (d, w) -> confirmInstallSelectedCore())
+                .show();
+        status.setText("Selected " + platform.name + " " + platform.version + ".");
+    }
+
     private void showSdkManagerDialog() {
         android.content.SharedPreferences prefs = getSharedPreferences("ap_ide_sdk_selection", MODE_PRIVATE);
         String selectedName = prefs.getString("platform_name", "");
@@ -3024,6 +3202,9 @@ public final class MainActivity extends Activity {
         Button urls = new Button(this);
         urls.setText("Manage Boards Manager URLs");
         panel.addView(urls, new LinearLayout.LayoutParams(-1, -2));
+        Button boardManager = new Button(this);
+        boardManager.setText("Board Manager");
+        panel.addView(boardManager, new LinearLayout.LayoutParams(-1, -2));
         Button refresh = new Button(this);
         refresh.setText("Refresh package catalogue");
         panel.addView(refresh, new LinearLayout.LayoutParams(-1, -2));
@@ -3059,6 +3240,10 @@ public final class MainActivity extends Activity {
         urls.setOnClickListener(v -> {
             dialog.dismiss();
             showBoardManagerUrls();
+        });
+        boardManager.setOnClickListener(v -> {
+            dialog.dismiss();
+            showBoardManagerCatalogue();
         });
         refresh.setOnClickListener(v -> {
             dialog.dismiss();
