@@ -996,3 +996,13 @@ Part 4 latest-CI documentation refresh — 2026-12-27
 - Commit: https://github.com/AirysDark/AP-IDE-Plugin/commit/64faa26583c760b7d6c0c6d3ce8334a15fd23ba5
 - New README and ledger commit requires its own exact-commit Actions verification.
 - Scope: AP-IDE-Plugin documentation and notes only; no mcp/ or AP-IDE application repository access.
+
+
+Canonical memory and scope update — 2026-12-28
+------------------------------------------------
+- CONFIRMED: AirysDark/AP-IDE/Notes on main is the single source of truth for Pupii's AP-IDE development memory.
+- RULE: Read Notes/README.txt, Notes/session-ledger.txt, and relevant topic notes before substantive AP-IDE work; append meaningful work to Notes/log.txt and update the ledger when state or next steps change.
+- RULE: AirysDark/AP-IDE-Plugin/notes is not AP-IDE project memory; it is reserved for instruction-package maintenance/validation history only.
+- RULE: Ordinary “continue development” requests target AirysDark/AP-IDE only. Do not modify AP-IDE-Plugin or mcp/ unless the user explicitly requests that work.
+- This change updates project memory and agent routing documentation only; no AP-IDE application source or MCP implementation was changed.
+- Next: verify the remote notes and instruction files, then inspect the newest validation workflow run for the exact resulting commit.
