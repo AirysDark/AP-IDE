@@ -18,12 +18,15 @@ import java.util.Set;
 public final class BoardManagerUrlStore {
     private static final String PREFS_NAME = "ap_ide_board_manager";
     private static final String KEY_URLS = "additional_urls";
+    /** Official Arduino AVR/board package index is always enabled and cannot be removed. */
+    public static final String DEFAULT_URL = "https://downloads.arduino.cc/packages/package_index.json";
 
     private BoardManagerUrlStore() { }
 
     public static List<String> load(Context context) {
         String stored = preferences(context).getString(KEY_URLS, "");
         List<String> urls = new ArrayList<>();
+        urls.add(DEFAULT_URL);
         if (stored == null || stored.trim().isEmpty()) return urls;
         for (String line : stored.split("\\n")) {
             String value = line.trim();
@@ -35,7 +38,7 @@ public final class BoardManagerUrlStore {
     }
 
     /**
-     * Validates and persists a newline-separated URL list.
+     * Validates and persists additional URLs. The official default is always included by load().
      * @return null on success, otherwise a human-readable validation error.
      */
     public static String save(Context context, String input) {
@@ -48,7 +51,7 @@ public final class BoardManagerUrlStore {
                     return "Invalid URL: " + url
                             + "\nUse a complete http:// or https:// URL with a hostname.";
                 }
-                unique.add(url);
+                if (!DEFAULT_URL.equalsIgnoreCase(url)) unique.add(url);
             }
         }
         StringBuilder serialized = new StringBuilder();
