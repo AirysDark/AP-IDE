@@ -605,3 +605,8 @@ A new JVM-testable `ArduinoToolchainPreflight` checks a complete ordered recipe 
 The serial-monitor action now enumerates USB serial drivers recognized by the upstream library's default probe table and displays the device name, VID/PID, and port count. Selecting a device without permission triggers Android's USB permission prompt; the app registers a package-scoped, non-exported permission receiver on Android 13+ and uses a mutable permission PendingIntent where Android 12+ requires it. Permission is scoped to the attached USB device and does not grant root access.
 
 This is discovery and permission handling only. AP-IDE does not yet open a UsbSerialPort, configure baud rate, read/write serial data, reset a bootloader, or upload firmware. Unsupported USB bridge chips may not appear in the default probe list. Physical USB-OTG tests on the target phone and representative boards remain required.
+
+
+### AVR Intel HEX and STK500v1 upload foundation
+
+AP-IDE now includes a strict Intel HEX parser that checks record lengths and checksums, validates EOF and address records, rejects overlaps and oversized images, and emits contiguous 128-byte flash pages padded with `0xFF`. A separate STK500v1 uploader communicates through the existing `UsbSerialPort` abstraction, applies the selected 115200/57600 baud rate and reset-line pulse, synchronizes with the bootloader, writes flash pages, checks each protocol response, and exits programming mode. Unit tests cover HEX parsing and malformed input. These are protocol components only: the Flash toolbar is not yet wired to them, no USB board has been tested physically, and the target must have a compatible STK500v1 bootloader. Do not use this uploader for ESP32 or other non-STK500 targets.
