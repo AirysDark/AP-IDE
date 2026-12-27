@@ -1,0 +1,108 @@
+package org.airysdark.apide;
+
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.Collections;
+import java.util.Map;
+import java.util.TreeMap;
+
+/**
+ * Deterministic identity for the current build inputs.
+ *
+ * This is metadata only: it does not compile, resolve dependencies, or prove that the selected
+ * core/toolchain is executable. Callers must only label a manifest complete when they have
+ * supplied all inputs that the build actually uses.
+ */
+public final class ArduinoBuildManifest {
+    public final boolean valid;
+    public final String fingerprint;
+    public final String message;
+    public final String sourceFingerprint;
+    public final String boardId;
+    public final String corePackageId;
+    public final String coreVersion;
+    public final String coreArchitecture;
+    public final Map<String, String> libraryVersions;
+
+    private ArduinoBuildManifest(boolean ok, String hash, String text, String sourceHash,
+            String board, String packageId, String version, String architecture,
+            Map<String, String> libraries) {
+        valid = ok;
+        fingerprint = hash;
+        message = text;
+        sourceFingerprint = sourceHash;
+        boardId = board;
+        corePackageId = packageId;
+        coreVersion = version;
+        coreArchitecture = architecture;
+        libraryVersions = Collections.unmodifiableMap(new TreeMap<>(libraries));
+    }
+
+    public static ArduinoBuildManifest create(String sourceFingerprint, String boardId,
+            String corePackageId, String coreVersion, String coreArchitecture,
+            Map<String, String> libraryVersions) {
+        String source = clean(sourceFingerprint);
+        String board = clean(boardId);
+        String pkg = clean(corePackageId);
+        String version = clean(coreVersion);
+        String arch = clean(coreArchitecture);
+        Map<String, String> libs = new TreeMap<>();
+        if (libraryVersions != null) {
+            for (Map.Entry<String, String> e : libraryVersions.entrySet()) {
+                String name = clean(e.getKey());
+                String libVersion = clean(e.getValue());
+                if (name.isEmpty() || libVersion.isEmpty()) {
+                    return invalid("Library requirements must have non-empty names and versions.",
+                            source, board, pkg, version, arch, libs);
+                }
+                if (libs.put(name, libVersion) != null) {
+                    return invalid("Duplicate library requirement: " + name,
+                            source, board, pkg, version, arch, libs);
+                }
+            }
+        }
+        if (!source.matches("(?i)[0-9a-f]{64}")) {
+            return invalid("A valid source snapshot SHA-256 is required.", source, board, pkg, version, arch, libs);
+        }
+        if (board.isEmpty()) return invalid("Select a board ID before creating a build manifest.", source, board, pkg, version, arch, libs);
+        if (pkg.isEmpty() || version.isEmpty() || arch.isEmpty()) {
+            return invalid("Exact core package, version, and architecture are required.", source, board, pkg, version, arch, libs);
+        }
+        StringBuilder canonical = new StringBuilder("AP-IDE-BUILD-MANIFEST-1\n");
+        append(canonical, "source", source);
+        append(canonical, "board", board);
+        append(canonical, "core.package", pkg);
+        append(canonical, "core.version", version);
+        append(canonical, "core.architecture", arch);
+        for (Map.Entry<String, String> e : libs.entrySet()) {
+            append(canonical, "library.name", e.getKey());
+            append(canonical, "library.version", e.getValue());
+        }
+        return new ArduinoBuildManifest(true, sha256(canonical.toString()), "Manifest identity created.",
+                source, board, pkg, version, arch, libs);
+    }
+
+    private static ArduinoBuildManifest invalid(String message, String source, String board,
+            String pkg, String version, String arch, Map<String, String> libs) {
+        return new ArduinoBuildManifest(false, "", message, source, board, pkg, version, arch, libs);
+    }
+
+    private static String clean(String value) { return value == null ? "" : value.trim(); }
+
+    private static void append(StringBuilder out, String key, String value) {
+        out.append(key.length()).append(':').append(key)
+                .append(value.length()).append(':').append(value).append('\n');
+    }
+
+    private static String sha256(String value) {
+        try {
+            byte[] bytes = MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8));
+            StringBuilder out = new StringBuilder(64);
+            for (byte b : bytes) out.append(String.format(java.util.Locale.ROOT, "%02x", b & 0xff));
+            return out.toString();
+        } catch (NoSuchAlgorithmException impossible) {
+            throw new IllegalStateException("SHA-256 is unavailable.", impossible);
+        }
+    }
+}
