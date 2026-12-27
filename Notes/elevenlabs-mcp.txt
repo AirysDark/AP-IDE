@@ -1,0 +1,34 @@
+ELEVENLABS MCP INTEGRATION
+==========================
+
+Date: 2026-12-27
+Repositories:
+- Pupii plugin: https://github.com/AirysDark/AP-IDE-Plugin
+
+CONFIRMED SOURCE FINDINGS
+-------------------------
+- The maintained MCP server implementation in this plugin is `mcp/server.py`.
+- It exposes speak(text) and voice_info(), uses ElevenLabs text-to-speech, and returns base64-encoded MP3 data.
+- The HTTP MCP endpoint is /mcp and requires Authorization: Bearer MCP_ACCESS_TOKEN.
+- /health is a public liveness endpoint; it does not prove tool authentication or speech generation.
+- Required private variables include ELEVENLABS_API_KEY and a separate MCP_ACCESS_TOKEN. Voice/model defaults are siAKe4zCXHlXZLImxDof and eleven_multilingual_v2.
+- Railway's active source/root directory and deployment cannot be inferred from repository contents alone.
+
+PLUGIN CHANGES
+--------------
+- Added skills/elevenlabs-mcp/SKILL.md with canonical-source guidance, deployment setup, limitations, and a verification checklist.
+- Updated skills/elevenlabs-voice/SKILL.md to clarify that the skill itself does not execute or connect to MCP.
+- Updated README.md to document the canonical server and the unverified deployment status.
+
+SECURITY
+--------
+No secrets were read or committed. Never place real API keys or bearer tokens in GitHub, chat, notes, or manifests. Use private Railway variables.
+
+UNVERIFIED / BLOCKERS
+---------------------
+- USER-CONFIRMED: The user's supplied ElevenLabs setup works 100%. Do not mark the integration itself incomplete in progress estimates.
+- UNVERIFIED HERE: Private Railway configuration and external host/client compatibility have not been independently inspected in this session. Only investigate if a concrete deployment or connection issue appears.
+
+NEXT ACTION
+-----------
+Continue plugin-level reliability work and validation. Revisit hosting/client checks only if a concrete issue needs diagnosing.

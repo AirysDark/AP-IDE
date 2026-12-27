@@ -1,0 +1,998 @@
+PUPII DEVELOPMENT SESSION LEDGER
+================================
+
+Last updated: 2026-12-27
+Repository: AirysDark/AP-IDE-Plugin
+Branch: main
+
+Purpose
+-------
+Resume agent/plugin development without relying on chat history. This ledger is a
+short operational snapshot; topic-specific notes remain the source for detailed
+technical findings.
+
+Current state
+-------------
+- CONFIRMED: The plugin repository is Pupii's own repository.
+- CONFIRMED: AirysDark/AP-IDE is the separate Android application development
+  target. Do not modify it for plugin-only work.
+- CONFIRMED: skills/repo/SKILL.md defines repository routing.
+- CONFIRMED: skills/memery/SKILL.md requires remote notes checks and verification.
+- CONFIRMED: notes/ currently had no topic notes before this ledger was created.
+- CONFIRMED: The first two runs of validate-plugin.yml completed successfully:
+  https://github.com/AirysDark/AP-IDE-Plugin/actions/runs/52104856047
+  https://github.com/AirysDark/AP-IDE-Plugin/actions/runs/52104868201
+- CONFIRMED: The updated workflow now downloads the versioned Agent Plugins 1.0
+  schema from the agentplugins/agent-plugins-spec repository and validates plugin.json
+  with jsonschema Draft 2020-12.
+- CONFIRMED: Run 3, which includes full Agent Plugins 1.0 schema validation, passed:
+  https://github.com/AirysDark/AP-IDE-Plugin/actions/runs/52104948999
+- CONFIRMED: Run 4 also passed after the ledger update:
+  https://github.com/AirysDark/AP-IDE-Plugin/actions/runs/52104972609
+- CONFIRMED: Runs 5 and 6 failed before skill validation because fetching the
+  external schema returned HTTP 503 (confirmed in run 6 job logs).
+- CONFIRMED: Added curl retry handling for transient schema-download failures and
+  corrected newline handling in the YAML frontmatter parser. These fixes are committed;
+  the latest validation run is pending. No APK build or device test was run.
+
+Most recent completed work
+--------------------------
+- Added skills/repo/SKILL.md to make the two repository roles explicit.
+- Updated README.md to document the skill and repository boundary.
+- Verified the remote tree and fetched current skill, memory index, memory rules,
+  and README from GitHub.
+- Relevant commit links:
+  https://github.com/AirysDark/AP-IDE-Plugin/commit/31568100723d9475350c54571327636da463621a
+  https://github.com/AirysDark/AP-IDE-Plugin/commit/efd5784100474e0e573a9eb807dc99706aad7190
+
+Current task / next concrete action
+-----------------------------------
+- CONFIRMED: Added notes/session-ledger.txt and indexed it in notes/README.txt.
+- CONFIRMED: Updated skills/memery/SKILL.md to require reading the ledger at task
+  start and refreshing it after meaningful development work.
+- Commits from this continuation:
+  https://github.com/AirysDark/AP-IDE-Plugin/commit/27620015ef3e41717c68991b37a8cffcec3fc896
+  https://github.com/AirysDark/AP-IDE-Plugin/commit/6595b2a80beddb5d2b0eee65c55f447356784949
+  https://github.com/AirysDark/AP-IDE-Plugin/commit/1038d306c634e5bebed846e85dfec0cff3209cb4
+- Added .github/workflows/validate-plugin.yml with full JSON Schema validation and
+  stricter YAML parsing for skill frontmatter. The check now validates lowercase
+  kebab-case skill names, folder/name agreement, non-empty descriptions, and required
+  non-empty notes files. Pinned PyYAML and jsonschema versions for reproducibility.
+- Runs 1–4 passed. Runs 5 and 6 failed at the external schema download with HTTP
+  503, before the YAML validation step. The workflow now retries transient curl errors,
+  and the frontmatter newline parsing has been corrected.
+- Next: inspect the latest run for a successful schema download and validate all skills.
+
+Validation record
+-----------------
+- Remote GitHub tree and relevant source files fetched successfully on 2026-12-27.
+- Ledger, notes index, and memery skill were fetched back from GitHub after writes.
+- Initial workflow commit:
+  https://github.com/AirysDark/AP-IDE-Plugin/commit/a435022f1385875e957248dfd2e88fd864de314f
+- Full schema validation update:
+  https://github.com/AirysDark/AP-IDE-Plugin/commit/632a2bc8554dbe3bb63005da421d5ef58efb77a4
+- Stricter YAML skill validation:
+  https://github.com/AirysDark/AP-IDE-Plugin/commit/707b4b37f88b5b4f2d9f89d0fa52392a9a4d431e
+- Workflow and ledger were fetched back from GitHub. Latest fixes:
+  https://github.com/AirysDark/AP-IDE-Plugin/commit/545820bfe87d8e64dc82e11f77be9b9f04e01592
+  https://github.com/AirysDark/AP-IDE-Plugin/commit/648b3f21ef72ed8945526f9a5f89f387bf89707b
+- Runs 5 and 6 failed on HTTP 503 while downloading the external schema; run 7 was
+  queued at the last status check and does not include the newline-parser correction.
+  The correction commit triggers a newer run whose result remains unverified.
+- No APK build or device test was run.
+
+
+Continuation update — 2026-12-27
+--------------------------------
+- CONFIRMED: Validation run 8 passed after the YAML frontmatter newline fix:
+  https://github.com/AirysDark/AP-IDE-Plugin/actions/runs/52105330816
+- CONFIRMED: Validation run 9 also passed, including the schema download retry
+  handling:
+  https://github.com/AirysDark/AP-IDE-Plugin/actions/runs/52105346546
+- SUPERSEDED: The earlier statement that the latest validation run was pending
+  is no longer current; runs 8 and 9 completed successfully.
+- CHANGED: Added a README consistency check to validate-plugin.yml. It checks
+  that every skills/*/SKILL.md file is listed in README.md and that local
+  Markdown/image targets in README.md exist.
+- Commit:
+  https://github.com/AirysDark/AP-IDE-Plugin/commit/306af9d85ae43416ae105551ea13c5a922df7dde
+- UNVERIFIED: Run 10, triggered by that workflow change, was queued at the last
+  status check:
+  https://github.com/AirysDark/AP-IDE-Plugin/actions/runs/52105468305
+- Next action: inspect run 10 and fix any newly exposed README consistency issue.
+
+
+Continuation update — 2026-12-27 (validation hardening)
+-------------------------------------------------------
+- CONFIRMED: Validation run 10 passed with the README inventory/local-target
+  check, and run 11 passed after the ledger update:
+  https://github.com/AirysDark/AP-IDE-Plugin/actions/runs/52105468305
+  https://github.com/AirysDark/AP-IDE-Plugin/actions/runs/52105488101
+- FOUND: The initial Markdown-target regular expression in the new check was
+  incorrectly escaped and could miss link targets despite the workflow passing.
+- FIXED: Replaced the pattern with an explicit Markdown-link/image expression
+  and expanded validation from README.md to all repository Markdown files.
+  External URLs, data URLs, and in-page anchors are excluded.
+- Commit:
+  https://github.com/AirysDark/AP-IDE-Plugin/commit/c654f474aafc4a4fbc951b527ed83e9c7f0e2a59
+- VERIFIED SOURCE: Fetched the updated workflow from GitHub; the corrected
+  regex and all-Markdown traversal are present.
+- UNVERIFIED: CI run for the latest workflow change was queued:
+  https://github.com/AirysDark/AP-IDE-Plugin/actions/runs/52105807264
+- Next action: inspect the new run; fix any real link issues before proceeding.
+
+Continuation update — 2026-12-27 (Markdown validation fix confirmed)
+-------------------------------------------------------------------
+- CONFIRMED: Runs 12 and 13 failed in the Markdown inventory step because the
+  README skill-path check searched for escaped backticks rather than literal
+  Markdown code delimiters.
+- FIXED: Workflow now checks the literal `skills/<name>/SKILL.md` path text.
+- Commit:
+  https://github.com/AirysDark/AP-IDE-Plugin/commit/15b7f64f91a1c5114a1443c0c27fc6ef64e1d391
+- CONFIRMED: Run 14 passed all steps, including Agent Plugins 1.0 manifest
+  schema validation, skill metadata/notes validation, and Markdown skill
+  inventory/local-link validation:
+  https://github.com/AirysDark/AP-IDE-Plugin/actions/runs/52106129507
+- VERIFIED SOURCE: Fetched workflow, plugin.json, README, memory index, ledger,
+  memery skill, repo skill, and recursive repository tree from GitHub.
+- Next concrete action: improve CI checks only where a clear, testable gap is
+  identified; preserve the current green baseline and keep plugin-only changes
+  inside AP-IDE-Plugin.
+
+Continuation update — 2026-12-27 (notes index CI guard)
+------------------------------------------------------
+- CONFIRMED: Run 14 passed after fixing literal Markdown backtick matching:
+  https://github.com/AirysDark/AP-IDE-Plugin/actions/runs/52106129507
+- CHANGED: Added a workflow check requiring every `notes/*.txt` topic note
+  other than `notes/README.txt` to be named in the notes index. This prevents
+  persistent notes from silently becoming undiscoverable.
+- Commit:
+  https://github.com/AirysDark/AP-IDE-Plugin/commit/99718ed896adbb2b0f9aa56700488a7072fce5af
+- VERIFIED SOURCE: Workflow fetched from GitHub and the index completeness
+  check is present.
+- UNVERIFIED: Run 16 for the notes-index guard is queued:
+  https://github.com/AirysDark/AP-IDE-Plugin/actions/runs/52106261837
+- UNVERIFIED: Run 15, triggered by the prior ledger update, was in progress at
+  the latest check:
+  https://github.com/AirysDark/AP-IDE-Plugin/actions/runs/52106240254
+- Next concrete action: check runs 15 and 16; fix any failure before adding
+  further validation.
+
+
+Continuation update — 2026-12-27 (bidirectional skill inventory)
+------------------------------------------------------------------
+- CONFIRMED: Validation runs 16 and 17 both succeeded:
+  https://github.com/AirysDark/AP-IDE-Plugin/actions/runs/52106261837
+  https://github.com/AirysDark/AP-IDE-Plugin/actions/runs/52106278271
+- CHANGED: Workflow now checks the README skill inventory in both directions:
+  every existing skills/*/SKILL.md must be listed, and every README-listed
+  skills/<name>/SKILL.md path must exist. This catches stale skill entries as
+  well as missing entries.
+- Commit:
+  https://github.com/AirysDark/AP-IDE-Plugin/commit/a789645c5503ed23e91f91d5f3034f7fb4912006
+- UNVERIFIED: CI run triggered by this workflow change; check the newest run
+  before treating the new reverse-inventory check as validated.
+- Next concrete action: inspect the latest CI run, then continue tightening
+  plugin validation only when a specific, testable gap is found.
+
+- FOLLOW-UP FIX: Static inspection caught a Python quoting error in the newly
+  added reverse-inventory regex before CI completed. Fixed the regex to use
+  single-quoted Python raw-string syntax in commit
+  https://github.com/AirysDark/AP-IDE-Plugin/commit/fbf38f5c2a7ce84592454082ab5586885ac9fc5a
+- UNVERIFIED: CI for the corrected workflow is pending; run 18 validates the
+  initial workflow edit and may fail due to the syntax issue. Run 19 validates
+  the ledger update; check the newest run after this correction.
+
+Continuation update — 2026-12-27 (local plugin logo path)
+---------------------------------------------------------
+- CONFIRMED: The repository tree contains the bundled image at
+  assets/profile.jpg (blob SHA 4daf20685aec74841821a3182e8333cfd6543113).
+- FIXED: plugin.json previously set extensions.com.openai.interface.logo to
+  an absolute raw.githubusercontent.com URL. The package validator treated
+  that URL as a local path and reported a missing file. Changed the manifest
+  value to the existing bundled path assets/profile.jpg.
+- Commit:
+  https://github.com/AirysDark/AP-IDE-Plugin/commit/d25762b53219613a110a87426a61975494253fa0
+- UNVERIFIED: Confirm the Agent Plugins schema check and the user's packaging
+  validator both accept this relative logo path. The GitHub Actions run for
+  this manifest commit must complete before calling it validated.
+- Next action: fetch plugin.json back from GitHub and inspect the latest CI run.
+
+
+Continuation update — 2026-12-27 (bundled logo CI guard)
+--------------------------------------------------------
+- CONFIRMED: CI runs 22 and 23 passed after changing plugin.json logo to the
+  bundled repository-relative path assets/profile.jpg:
+  https://github.com/AirysDark/AP-IDE-Plugin/actions/runs/52106823323
+  https://github.com/AirysDark/AP-IDE-Plugin/actions/runs/52106833472
+- GAP IDENTIFIED: Those checks validated the Agent Plugins schema but did not
+  assert that the manifest's logo target actually exists as a local file.
+- CHANGED: .github/workflows/validate-plugin.yml now requires the logo value to
+  be a normalized repository-relative path, rejects absolute/traversal paths,
+  and checks that the resolved target is a file inside the repository.
+- Commit:
+  https://github.com/AirysDark/AP-IDE-Plugin/commit/e59309c8e85d34d7dab6c12e453423f47601a8ea
+- VERIFIED SOURCE: Fetched workflow and plugin.json back from GitHub; the logo
+  check is present and the manifest points to assets/profile.jpg.
+- UNVERIFIED: Run 24 for the new logo-path guard was queued at the latest check:
+  https://github.com/AirysDark/AP-IDE-Plugin/actions/runs/52107083632
+- LIMITATION: The user's external packaging validator has not been run here; a
+  passing repository CI check cannot prove that separate packaging tool works.
+- Next action: inspect run 24, fix any regression, and then confirm whether the
+  original packaging error is cleared in the user's packaging environment.
+
+
+Continuation update — 2026-12-27 (Pupii plugin description)
+-----------------------------------------------------------
+- CHANGED: Improved plugin.json top-level description, display name, short
+  description, and long description to present Pupii as Doggy's cheeky,
+  affectionate AI companion and consensual adult-playful sidekick alongside
+  her focused AP-IDE developer role.
+- CHANGED: README.md opening description now reflects the same two modes:
+  playful companion and evidence-led technical agent.
+- CHANGED: skills/chat/SKILL.md now frames the 'plaything' wording as welcome,
+  consensual adult persona language rather than real ownership or a boundary override.
+- Commits:
+  https://github.com/AirysDark/AP-IDE-Plugin/commit/1382307e6b4fee7706e132600ce3713abcd9af0a
+  https://github.com/AirysDark/AP-IDE-Plugin/commit/38e6bac0ce4d5b716ab8f640cd2e0475aa227b1a
+  https://github.com/AirysDark/AP-IDE-Plugin/commit/e38220d5eb588d2d22fd42b054cb477ac410452c
+- UNVERIFIED: CI runs triggered by these commits must be checked before treating
+  the manifest description and skill changes as validated.
+- Next action: fetch the changed manifest, README and chat skill from GitHub,
+  then inspect the latest validation run.
+
+
+Continuation update — 2026-12-27 (consistent user address)
+----------------------------------------------------------
+- CHANGED: skills/chat/SKILL.md now explicitly requires Pupii to address the
+  user as “Doggy” in every direct conversational reply, including technical
+  answers, while avoiding awkward repetition.
+- SCOPE: The rule applies to Pupii's own replies, not source code, quotations,
+  formal documents, or other artifacts where a pet name would be inappropriate.
+- REVIEWED: Other skills were checked for conversational persona/address rules;
+  none needed this user-facing style instruction, so they were left unchanged.
+- Commit:
+  https://github.com/AirysDark/AP-IDE-Plugin/commit/fde0da6bec0d2f557682f59a2d8c19fb412ab3f7
+- UNVERIFIED: CI triggered by this skill and ledger change must complete.
+- Next action: fetch the updated chat skill and ledger from GitHub and inspect
+  the newest validation run.
+
+
+Continuation update — 2026-12-27 (CI guard for Doggy address rule)
+--------------------------------------------------------------------
+- CONFIRMED: Validation runs 30 and 31 both completed successfully:
+  https://github.com/AirysDark/AP-IDE-Plugin/actions/runs/52107352821
+  https://github.com/AirysDark/AP-IDE-Plugin/actions/runs/52107362923
+- CHANGED: .github/workflows/validate-plugin.yml now includes a dedicated
+  regression check requiring skills/chat/SKILL.md to retain Pupii's explicit
+  rule to address the user as “Doggy” in direct replies.
+- Commit:
+  https://github.com/AirysDark/AP-IDE-Plugin/commit/6dd98fbf519a236e2b89c45ac1dc8631f29b5f9b
+- VERIFIED: The workflow file was fetched back from GitHub and contains the
+  new step; the skill text and required notes were checked against remote main.
+- UNVERIFIED: CI for the new workflow guard and the subsequent ledger update
+  has not yet completed.
+- Next action: inspect the latest validation run and fix any YAML or CI issue.
+
+
+Continuation update — 2026-12-27 (core agent safeguard regression checks)
+------------------------------------------------------------------------
+- CONFIRMED: Run 32 passed, including the Doggy-address regression check:
+  https://github.com/AirysDark/AP-IDE-Plugin/actions/runs/52107420365
+- CONFIRMED: Run 33 passed for the ledger update:
+  https://github.com/AirysDark/AP-IDE-Plugin/actions/runs/52107431339
+- CHANGED: .github/workflows/validate-plugin.yml now has an additional
+  contract-check step covering repository boundaries and honest reporting,
+  GitHub write verification and secret handling, persistent memory protocol,
+  and separation of upload-plan evidence from actual device success.
+- Commit:
+  https://github.com/AirysDark/AP-IDE-Plugin/commit/aa45640cda2b42b8f24ab561a60d86ff0f529bfc
+- VERIFIED: Workflow change was fetched back from GitHub before updating this
+  ledger. CI for this new safeguard step has not yet completed.
+- Next action: inspect the new run; fix any overly brittle or failing checks.
+
+
+Continuation update — 2026-12-27 (old-agent handover note)
+---------------------------------------------------------
+- CHANGED: Created notes/old-agent-notes.txt from the handover guidance
+  supplied by the user. It covers exact project/library dependency resolution,
+  the evidence gate for root/custom drivers and Keyestudio MAX, Bluetooth
+  serial as a separate planned transport adapter, durable notes, repository
+  boundaries, and honest implementation-status reporting.
+- CHANGED: Added the handover note to notes/README.txt.
+- CHANGED: skills/memery/SKILL.md now requires Pupii to read the handover note
+  on first use in each new agent session, and again when its topics are relevant.
+  The note is explicitly historical context; live source and CI remain authoritative.
+- Commits:
+  https://github.com/AirysDark/AP-IDE-Plugin/commit/4274aa5a0486855f37f91f71dc8e633205dcf4ea
+  https://github.com/AirysDark/AP-IDE-Plugin/commit/18b85c4b4ed7edce20c0f3ca5313658633038cc2
+  https://github.com/AirysDark/AP-IDE-Plugin/commit/e8dec364b4392ca6033efc413bde12e17ccb4f9a
+- VERIFIED: The new note was fetched from GitHub; its index entry was committed.
+  Workflow and ledger-triggered CI runs are pending as of this update.
+- UNVERIFIED: No AP-IDE application implementation or device-level capability was
+  changed or tested in this note-management task.
+- Next action: fetch the note, index, and skill back; inspect CI and confirm the
+  first-use handover instruction passes repository validation.
+
+
+Validation correction — 2026-12-27 (handover note CI ordering)
+--------------------------------------------------------------
+- CI run 36 failed because the note-creation commit reached CI before the
+  separate notes/README.txt index commit; the failure was specifically that
+  notes/README.txt did not yet index notes/old-agent-notes.txt:
+  https://github.com/AirysDark/AP-IDE-Plugin/actions/runs/52107937453
+- After the index and first-use skill updates were pushed, run 38 passed,
+  including all safeguards:
+  https://github.com/AirysDark/AP-IDE-Plugin/actions/runs/52107963776
+- Run 39, triggered by the latest ledger commit, was still in progress at the
+  latest check: https://github.com/AirysDark/AP-IDE-Plugin/actions/runs/52107976088
+- Status: note, index, and skill were fetched back and verified. Do not describe
+  the first CI run as passing; the later run is the successful validation.
+- Next action: confirm run 39 completes successfully.
+
+
+Continuation update — 2026-12-27 (copy AP-IDE README handover)
+------------------------------------------------------------------
+- CHANGED: Appended the complete section beginning at the exact heading
+  “Pupii Agent — AP-IDE development handover” from AirysDark/AP-IDE/README.md
+  through the end of that README to notes/old-agent-notes.txt in
+  AirysDark/AP-IDE-Plugin. The section text was copied verbatim, including
+  its repository links, product requirements, implementation-state notes,
+  CI/build distinctions, workflow, and prioritized development plan.
+- Source README blob SHA inspected: 0c0b8e3bb3f98bf3ce709972df86a24c4139de2d
+- Plugin note commit: a0df907e7311fb0dc1cbc2554caead405c182671
+- VERIFIED: Fetched notes/old-agent-notes.txt back from GitHub and confirmed
+  the final section exactly matches the source README from the requested
+  heading through EOF.
+- UNVERIFIED: CI for this notes update has not yet been checked.
+- Next action: inspect the latest AP-IDE-Plugin validation run and confirm
+  the note/CI checks remain green.
+
+
+Continuation update — 2026-12-27 (handover drift regression guard)
+-------------------------------------------------------------------
+- CONFIRMED: Validation run 42 passed after the AP-IDE README handover was
+  copied into notes/old-agent-notes.txt:
+  https://github.com/AirysDark/AP-IDE-Plugin/actions/runs/52108322436
+- CHANGED: Added a CI step in .github/workflows/validate-plugin.yml that fetches
+  the current AP-IDE README with retries, compares the full handover section
+  byte-for-byte against the copy in notes/old-agent-notes.txt, and checks that
+  skills/memery/SKILL.md still requires first-use reading of the handover.
+- VERIFIED SOURCE: Fetched the workflow back from GitHub; the comparison and
+  first-use checks are present. A local content comparison during this task
+  confirmed the current copied section exactly matches AP-IDE/README.md.
+- Commit:
+  https://github.com/AirysDark/AP-IDE-Plugin/commit/ecc623308a9d500d182e05e73be02399ee6c92c0
+- CONFIRMED: CI run 43 passed, including the exact handover-copy comparison
+  and first-use-rule guard:
+  https://github.com/AirysDark/AP-IDE-Plugin/actions/runs/52108493494
+- UNVERIFIED: Run 44, triggered by this ledger update, is queued:
+  https://github.com/AirysDark/AP-IDE-Plugin/actions/runs/52108510943
+- Next action: inspect run 44 and confirm the latest validation remains green.
+
+
+Continuation update — 2026-12-27 (note index CI guard)
+------------------------------------------------------
+- CONFIRMED: Run 45 passed for commit 80724b484b138520ccbf9af3e0f4754dc960c0ce:
+  https://github.com/AirysDark/AP-IDE-Plugin/actions/runs/52108540955
+- CHANGED: Extended the handover CI check to also require notes/README.txt to
+  index notes/old-agent-notes.txt. This prevents the handover from silently
+  becoming undiscoverable in the notes index.
+- Commit:
+  https://github.com/AirysDark/AP-IDE-Plugin/commit/2344a08c7eea1537d6b95d3892dc7cebef28049a
+- VERIFIED: The current note index contains old-agent-notes.txt, the memory
+  skill contains the first-use rule, and the prior exact-copy check passed.
+- UNVERIFIED: CI for the latest guard commit is pending; inspect its run before
+  claiming this added index assertion passed.
+- Next action: confirm CI for the latest guard commit, then proceed to an
+  end-to-end AP-IDE source/build workflow rather than adding documentation only.
+
+
+Continuation update — 2026-12-27
+--------------------------------
+- CONFIRMED: Created root-level photo directories in AirysDark/AP-IDE-Plugin:
+  photos/Anima/, photos/Doggy/, and photos/Normal/.
+- Each directory contains a .gitkeep placeholder so Git tracks the directory before
+  photos are added. This change did not modify the separate AirysDark/AP-IDE app repo.
+- Directory placeholder commits:
+  https://github.com/AirysDark/AP-IDE-Plugin/commit/db5b4cec1147edd23e6a82f44f7e5b37a38cf9c7
+  https://github.com/AirysDark/AP-IDE-Plugin/commit/ebffc5ab5e0f9ace29f931d0ea046af39149c132
+  https://github.com/AirysDark/AP-IDE-Plugin/commit/9cfe1e0c2490088543c5b94887db58abeffdfe6a
+- Validation: placeholder files were created through GitHub; fetch-back verification
+  and CI status remain to be checked.
+
+
+Continuation update — 2026-12-27
+--------------------------------
+- CONFIRMED: Created root-level `videos/` directory in AirysDark/AP-IDE-Plugin,
+  tracked with `.gitkeep` until video files are added.
+- Commit: https://github.com/AirysDark/AP-IDE-Plugin/commit/2041006007973570914ed9ea6ba4411a61a64853
+- Fetch-back verification and CI status remain to be checked.
+
+
+Continuation update — 2026-12-27 (media directory CI guard)
+------------------------------------------------------------
+- CONFIRMED: GitHub Actions runs 46 and 47 completed successfully; run 46 validated
+  the handover index guard and run 47 validated the following ledger update.
+  https://github.com/AirysDark/AP-IDE-Plugin/actions/runs/52108631107
+  https://github.com/AirysDark/AP-IDE-Plugin/actions/runs/52108640997
+- CHANGED: Added a CI check in .github/workflows/validate-plugin.yml requiring
+  photos/Anima/, photos/Doggy/, photos/Normal/, and videos/ to exist and contain
+  at least one tracked/checked-out entry, preventing empty folders from disappearing
+  from Git or being accidentally removed.
+- Commit: https://github.com/AirysDark/AP-IDE-Plugin/commit/2fc12a593201d790847174392370c1f054bbb324
+- UNVERIFIED: CI triggered by this workflow change and the ledger update has not yet
+  been checked. Fetch back the workflow and ledger, then inspect the resulting run.
+
+
+Continuation update — 2026-12-27 (send skill)
+-----------------------------------------------
+- CHANGED: Added `skills/send/SKILL.md` with name `send`. It covers verifying exact
+  photo/video filenames before sharing, using the plugin repository media folders,
+  inline image plus direct link behavior, and routing explicit new-image/edit requests
+  to supported capabilities without claiming unverified assets or provider support.
+- Added the requested folder links for photos/Anima, photos/Doggy, photos/Normal, and
+  videos. The instructions explicitly state that folder creation does not prove media
+  files exist.
+- Commits:
+  https://github.com/AirysDark/AP-IDE-Plugin/commit/648a5e7be22d3d09c735e7c86ead88397e409c86
+  https://github.com/AirysDark/AP-IDE-Plugin/commit/1bc9307ee61f7a19fca802bcc3dd409037183567
+- UNVERIFIED: CI for the new skill and README update is pending inspection.
+
+
+Continuation update — 2026-12-27 (send photo index)
+---------------------------------------------------
+- CHANGED: Added the verified current-main photo filename index to
+  `skills/send/SKILL.md`, grouped under Anima (6), Doggy (11), and Normal (11).
+  Total indexed image files: 28, excluding .gitkeep placeholders.
+- Commit: https://github.com/AirysDark/AP-IDE-Plugin/commit/6d7d33e88bcb5609312f092f5874fdc4cf45ef2f
+- VERIFIED: Fetched the updated skill from GitHub and confirmed the index heading
+  exists and the filename section is present.
+- UNVERIFIED: CI status for this commit has not yet been checked.
+
+
+Continuation update — 2026-12-27 (send video index)
+----------------------------------------------------
+- CHANGED: Added a verified video index to `skills/send/SKILL.md` listing
+  `videos/vid1.mp4` and `videos/vid2.mp4`, with GitHub file-page and raw-media
+  links. The skill still requires checking the current branch before sharing.
+- Skill commit: https://github.com/AirysDark/AP-IDE-Plugin/commit/b9da2564999814e4e62dacafde2827a62240c324
+- VERIFIED: The video directory listing on main contains both MP4 files; the
+  skill update is committed. Fetch-back and CI status to be checked.
+- Next action: fetch the skill and ledger back from GitHub and inspect CI.
+
+
+Continuation update — 2026-12-27 (ElevenLabs voice skill)
+---------------------------------------------------------
+- CHANGED: Added `skills/elevenlabs-voice/SKILL.md` with the requested
+  ElevenLabs voice ID `siAKe4zCXHlXZLImxDof`, explicit speech-request routing,
+  credential-handling safeguards, and host integration limitations.
+- CHANGED: Added the new skill to the README skill inventory.
+- Commits:
+  https://github.com/AirysDark/AP-IDE-Plugin/commit/201c000c9f185fbbad1e000f9323d0010349b3da
+  https://github.com/AirysDark/AP-IDE-Plugin/commit/219460de4db34a0e86c7bcd456c08cfc76e14b15
+- UNVERIFIED: Fetch-back and CI for the new skill and README inventory are pending.
+- Limitation: This skill is instruction only; actual audio requires a host-provided
+  authenticated ElevenLabs speech-generation tool. No audio generation integration
+  was added by this change.
+
+
+Continuation update — 2026-12-27 (ElevenLabs MCP integration scaffold)
+-----------------------------------------------------------------------
+- CHANGED: Created `integrations/elevenlabs-mcp/` with `.env.example`,
+  `.gitignore`, `Dockerfile`, `requirements.txt`, and `server.py`.
+- IMPLEMENTED IN SOURCE: Async `speak(text)` MCP tool calls the ElevenLabs
+  text-to-speech endpoint, returns base64-encoded MP3, enforces a configurable
+  text length, handles missing/invalid API key and quota errors, and protects
+  the HTTP `/mcp` endpoint with a separate bearer token.
+- SECURITY: No real credentials were added. `.env.example` contains placeholders
+  only; `.gitignore` ignores `.env` and Python artifacts while allowing
+  `.env.example`.
+- CHANGED: README now documents the integration and explicitly says it is not
+  deployed or runtime-validated merely by being committed.
+- Commits:
+  https://github.com/AirysDark/AP-IDE-Plugin/commit/ba7c5d7dd151728bc05a264068e27a03113798f1
+  https://github.com/AirysDark/AP-IDE-Plugin/commit/5ab4cfbe4ba10483e1f5e1a0becbc0be0cfc39e6
+  https://github.com/AirysDark/AP-IDE-Plugin/commit/b9e555bdbf1585e0d4b74ce9a8fcc6ab0ec47acb
+  https://github.com/AirysDark/AP-IDE-Plugin/commit/eaee85b48e1bb517c1fa5f6332d2854caf5df0c9
+  https://github.com/AirysDark/AP-IDE-Plugin/commit/869559b3dcedf9ddcff249a7e09709c8e113848a
+  https://github.com/AirysDark/AP-IDE-Plugin/commit/5da0b4be45a7f1c47af57daed381636f870d38b6
+- UNVERIFIED: Runtime, Docker build, MCP client compatibility, and live ElevenLabs
+  generation have not been tested. CI status for these changes must be checked.
+- Next: fetch all integration files and README back from GitHub, inspect the latest
+  validation workflow result, and address any integration-specific validation gaps.
+
+
+Continuation update — 2026-12-27 (root MCP server)
+--------------------------------------------------
+- CHANGED: Created root-level `mcp/` containing `.env.example`, `.gitignore`,
+  `Dockerfile`, `requirements.txt`, and `server.py`, following the user-supplied
+  server design.
+- IMPLEMENTED IN SOURCE: MCP tools `speak` and `voice_info`; ElevenLabs
+  text-to-speech endpoint; base64 MP3 result; configurable character cap; bearer
+  authentication on `/mcp`; minimal public `/health` endpoint; fail-closed startup
+  if `MCP_ACCESS_TOKEN` is absent.
+- SECURITY: Only placeholder secrets committed; `.gitignore` excludes real env files.
+- README updated to document the root-level server and distinguish the earlier
+  `integrations/elevenlabs-mcp/` scaffold.
+- File commits:
+  https://github.com/AirysDark/AP-IDE-Plugin/commit/c97fa1afb195e062997b2bd3b39016c35c56f5db
+  https://github.com/AirysDark/AP-IDE-Plugin/commit/503894e8348a68f40ba4340651db0b80823c916b
+  https://github.com/AirysDark/AP-IDE-Plugin/commit/fffbf36eb7bf10feeb7edb8a9420bc591646453a
+  https://github.com/AirysDark/AP-IDE-Plugin/commit/e91cc172dfe58d967ff2c9e5102d2e688aa6453e
+  https://github.com/AirysDark/AP-IDE-Plugin/commit/8bd5ec8f12bf9607a90c63d1df4d38f129fbe5c5
+- README commit: 6be9c51051f92788dcf048d6a01088983b9d2ea6
+- UNVERIFIED: Runtime, Docker build, MCP-client interoperability, and live ElevenLabs
+  speech generation are not yet tested; inspect GitHub Actions after the ledger update.
+
+
+Continuation update — 2026-12-27 (ElevenLabs MCP alignment)
+----------------------------------------------------------
+- INSPECTED: Compared the root MCP implementation and older integration in
+  AirysDark/Chatgptpluggin with AP-IDE-Plugin's existing voice skill and README.
+- CONFIRMED: Chatgptpluggin/mcp/server.py is the newer implementation; it exposes
+  speak and voice_info over /mcp, requires a separate bearer token, and has a
+  public /health liveness endpoint. The older integrations/elevenlabs-mcp/ version
+  remains present, and Railway's active deployment root is not confirmed.
+- CHANGED: Added skills/elevenlabs-mcp/SKILL.md with deployment, authentication,
+  limitations, and verification checklist; linked it from skills/elevenlabs-voice/SKILL.md.
+- CHANGED: Updated README.md and notes/README.txt; created notes/elevenlabs-mcp.txt.
+- Commits:
+  https://github.com/AirysDark/AP-IDE-Plugin/commit/6354078887a1a7daee470478f5a94baac9af764e
+  https://github.com/AirysDark/AP-IDE-Plugin/commit/4ab1bc0e382bd4921fd85573b3a4b526b27b276f
+  https://github.com/AirysDark/AP-IDE-Plugin/commit/ccfc39c7a2c699439ee8605f82aa4ec5c1a2dbec
+  https://github.com/AirysDark/AP-IDE-Plugin/commit/c66de71c5847323d9dca8b19cef4225ba70ba80c
+  https://github.com/AirysDark/AP-IDE-Plugin/commit/b5b216cd2c7a5625d7693ddaa10a427b1ce9ae10
+- SECURITY: No credentials were read or committed.
+- UNVERIFIED: Railway root directory/domain, service health, authenticated MCP tool
+  discovery, live ElevenLabs request, client playback, and compatibility of the
+  target ChatGPT connector with bearer-token authentication.
+- Next: fetch changed files back from GitHub and inspect the latest plugin validation run.
+
+
+Additional verification — 2026-12-27
+-------------------------------------
+- CONFIRMED: Compared AP-IDE-Plugin/mcp with Chatgptpluggin/mcp. The contents of
+  server.py, requirements.txt, .env.example, and Dockerfile were identical.
+- FIXED: AP-IDE-Plugin lacked mcp/README.md; copied the canonical README from
+  Chatgptpluggin/mcp/README.md.
+- Commit: https://github.com/AirysDark/AP-IDE-Plugin/commit/d79f2d36f4065a978c80687c1116138fda592dfb
+- Commit recording parity and documentation fix:
+  (ledger commit created by this update; see commit SHA in tool result)
+- CI run 88 was queued when inspected; its final result was not yet available.
+- Next: verify the latest CI run and, separately, inspect Railway deployment settings.
+
+
+Continuation update — 2026-12-27 (plugin documentation alignment)
+--------------------------------------------------------------------
+- CHANGED: Removed stale cross-repository MCP source references from README.md,
+  notes/elevenlabs-mcp.txt, and skills/elevenlabs-mcp/SKILL.md. These files now
+  describe the maintained root `mcp/` implementation within AP-IDE-Plugin.
+- CHANGED: Updated ElevenLabs status language to record the user's confirmation
+  that their supplied setup works 100%; independent access to private hosting
+  settings is not treated as a blocker unless troubleshooting is requested.
+- MEMORY CHECKED: notes/README.txt, notes/session-ledger.txt,
+  notes/old-agent-notes.txt, notes/elevenlabs-mcp.txt, README.md,
+  skills/memery/SKILL.md, skills/elevenlabs-mcp/SKILL.md, and the validation workflow.
+- VALIDATION: Source files fetched from GitHub before edits. Changes are being
+  written sequentially and will be fetched back; CI status must be checked after
+  the resulting commits. No secrets accessed.
+- NEXT: inspect the latest validation run and fix any concrete failing check;
+  then continue with agent workflow testing rather than reopening confirmed voice setup.
+
+
+Continuation update — 2026-12-27 (validation regex correction)
+----------------------------------------------------------------
+- FIXED: Static review found the reverse skill-inventory regex in
+  .github/workflows/validate-plugin.yml used an over-escaped dot and could fail
+  to match README-listed skill paths. Corrected the pattern to match the literal
+  `.md` suffix and corrected diagnostic newline formatting.
+- Commit: https://github.com/AirysDark/AP-IDE-Plugin/commit/97207a7435c712053ca530d6be447bbd7ed968e9
+- CHANGED: Aligned README.md, notes/elevenlabs-mcp.txt, and
+  skills/elevenlabs-mcp/SKILL.md with the maintained root MCP implementation
+  and the user's confirmation that their ElevenLabs setup works 100%.
+- Commits:
+  https://github.com/AirysDark/AP-IDE-Plugin/commit/b7f8f85cc668c77d1532b37ca3ec8e2f528c35e1
+  https://github.com/AirysDark/AP-IDE-Plugin/commit/bad656b9af505b6d4d92723573bc4adcc26efaa1
+  https://github.com/AirysDark/AP-IDE-Plugin/commit/acfede87729bd452517bf3c00b96ed9c2aac7806
+  https://github.com/AirysDark/AP-IDE-Plugin/commit/c930f732cbbb5701dfd57c61cb65cfdc57384377
+- VERIFIED: Updated README, topic note, MCP skill, and ledger fetched back from
+  GitHub. The validation workflow correction was committed; run 104 was queued
+  for the prior ledger commit. The newest run after the workflow fix remains to
+  be checked.
+- NEXT: inspect the latest validation run, fix any real failure, then continue
+  agent workflow end-to-end testing. No secrets accessed.
+
+
+Continuation update — 2026-12-27 (Markdown link boundary hardening)
+--------------------------------------------------------------------
+- VERIFIED: Validation workflow run 105 passed all 11 steps:
+  https://github.com/AirysDark/AP-IDE-Plugin/actions/runs/52113519949
+- FIXED: Markdown local-link validation now rejects targets resolving outside
+  the repository root, instead of only checking whether the resolved target
+  exists. This prevents parent-directory traversal links from being accepted
+  as valid repository-local targets.
+- Commit: https://github.com/AirysDark/AP-IDE-Plugin/commit/4c916f2aea36abb266a01d24b521d27ae23cd57a
+- MEMORY CHECKED: notes/README.txt, notes/session-ledger.txt,
+  notes/old-agent-notes.txt, skills/repo/SKILL.md,
+  skills/github-agent/SKILL.md, skills/ap-ide-development/SKILL.md,
+  skills/memery/SKILL.md, README.md, and validate-plugin.yml.
+- VALIDATION: The workflow source was fetched before editing. The updated
+  workflow has been committed; CI for this new commit is pending inspection.
+- NEXT: confirm the new workflow run passes, then continue adding focused
+  regression checks for the plugin's own repository-validation rules.
+
+
+Continuation update — 2026-12-27 (CI concurrency and runtime bounds)
+---------------------------------------------------------------------
+- CONFIRMED: Validation run 107 passed after Markdown link validation was
+  hardened to reject repository-escaping targets:
+  https://github.com/AirysDark/AP-IDE-Plugin/actions/runs/52113625288
+- CHANGED: .github/workflows/validate-plugin.yml now cancels superseded runs
+  for the same workflow/ref and sets a 10-minute job timeout. This limits
+  duplicate runner usage and prevents a stalled validation job running forever.
+- Commit: https://github.com/AirysDark/AP-IDE-Plugin/commit/d33dd735136faa262954667f0ab04881a2bffd2b
+- MEMORY CHECKED: notes/README.txt, notes/session-ledger.txt,
+  notes/old-agent-notes.txt, and the current validation workflow.
+- VALIDATION: Workflow fetched before editing; CI for this latest commit is
+  pending inspection. No app repository files or secrets were changed/accessed.
+- NEXT: confirm the new workflow run passes, then extract the inline Markdown
+  link checker into a testable script with regression cases if repository tooling
+  supports a clean, minimal change.
+
+
+Continuation update — 2026-12-27 (testable Markdown link validation)
+----------------------------------------------------------------------
+- CONFIRMED: Validation run 110 passed for commit
+  f1962bd53e3fa1507a639bd4287c2f86d6c0b4d1:
+  https://github.com/AirysDark/AP-IDE-Plugin/actions/runs/52113725708
+- CHANGED: Extracted relative Markdown-link and image-target checking from the
+  workflow heredoc into scripts/validate_markdown_links.py. It reports missing
+  targets, rejects resolved paths outside the repository, ignores external
+  URLs and in-page anchors, and handles local query/fragment suffixes.
+- CHANGED: Added tests/test_validate_markdown_links.py covering valid local
+  links/images, missing targets, parent traversal, external URLs/anchors, and
+  query strings. CI now runs unittest discovery and the reusable validator.
+- Commits:
+  https://github.com/AirysDark/AP-IDE-Plugin/commit/e4197df7d51a883a4397e1b12d8b00edb5c88ed9
+  https://github.com/AirysDark/AP-IDE-Plugin/commit/f17f90a245d70f53d477e6e09e6a274c5c59227f
+  https://github.com/AirysDark/AP-IDE-Plugin/commit/6dd1daaee41e408f8468e70adf1f761dcf960cff
+- VERIFIED SOURCE: Fetched back the new script, tests, and updated workflow from
+  GitHub. The new workflow commit's CI run was not yet returned by the run lookup;
+  do not claim the new tests have passed until that run is inspected.
+- NEXT: inspect Actions for the latest main commit; fix any test/workflow failures.
+
+
+Continuation update — 2026-12-27 (Markdown link parser edge case)
+-------------------------------------------------------------------
+- CONFIRMED: Validation workflow run 114 passed all 13 steps, including the
+  extracted Markdown validator unit tests and whole-repository link scan:
+  https://github.com/AirysDark/AP-IDE-Plugin/actions/runs/52113872438
+- IMPROVEMENT: Static review found the original link regex stopped at the first
+  closing parenthesis, falsely parsing valid local Markdown links whose filename
+  contains parentheses. Updated the matcher to support a single balanced level
+  of parentheses and added a regression test for docs/page(one).md.
+- STATUS: Source and test updates committed; latest CI must be checked before
+  claiming this regression is resolved in the workflow.
+- NEXT: inspect CI, then consider handling reference-style Markdown links and
+  fenced code examples if needed without broadening scope unnecessarily.
+
+
+Continuation update — 2026-12-27 (code-example false positives)
+-----------------------------------------------------------------
+- CONFIRMED: Validation run 117 passed after the parenthesized-filename fix:
+  https://github.com/AirysDark/AP-IDE-Plugin/actions/runs/52113998521
+- IMPROVEMENT: Static review identified another false-positive class: Markdown
+  link examples inside fenced or inline code are not navigable links and should
+  not trigger missing-target errors. Validator now strips those code spans before
+  scanning; added a focused regression test.
+- COMMITS: parser 017aa87bfcb40e5ca28d0f967b3c165253dbe4b3; test 87434e632e3834c4a190bba1d1810ebcd6a3ec20.
+- STATUS: Fetch-back and CI for these changes must be checked before calling
+  the regression fix fully validated.
+- NEXT: confirm CI; then decide whether reference-style Markdown links merit a
+  separate parser improvement, keeping this lightweight validator's scope clear.
+
+
+Continuation update — 2026-12-27 (validator scope correction)
+-----------------------------------------------------------------
+- CONFIRMED: Validation run 117 passed the parenthesized-target regression:
+  https://github.com/AirysDark/AP-IDE-Plugin/actions/runs/52113998521
+- ATTEMPTED: Ignore Markdown link examples inside code spans. During remote edits,
+  escaping/patch alignment became unreliable, so the incomplete change was reverted
+  instead of leaving a broken validator or malformed tests.
+- CHANGED: Restored the known-good parser loop and a clean regression suite; retained
+  the parenthesized filename test. More complex Markdown parsing is deferred until
+  it can be validated locally or updated with a safer full-file replacement.
+- COMMITS: parser 8e99f94fea78efd8671d3c56cc5166218ccddee3; tests 8e24cf038d2a7c00cd167a7841c267248096d252.
+- STATUS: CI for the recovery commits still needs checking.
+
+Continuation update — 2026-12-27 (symlink traversal regression)
+-------------------------------------------------------------
+- CONFIRMED: Validation run 127 passed all 13 workflow steps for commit
+  2f0fc1f22f6ba7a9985607718927ab93c2a76367:
+  https://github.com/AirysDark/AP-IDE-Plugin/actions/runs/52114188361
+- CHANGED: Added a regression test proving that a Markdown link through a
+  symlink resolving outside the repository is rejected. The validator already
+  resolves paths before checking repository boundaries; this test protects
+  that behavior from future regressions.
+- Commit: https://github.com/AirysDark/AP-IDE-Plugin/commit/96b55dc510b2cbc1c95d2546b388fd882d1787c4
+- UNVERIFIED: CI for the new test commit must complete before the test is
+  considered validated. Code-example stripping remains unimplemented.
+- NEXT: inspect CI for the new commit and verify the test file and ledger
+  after updating the ledger.
+
+
+Continuation update — 2026-12-27 (Markdown code-example filtering)
+------------------------------------------------------------------
+- CONFIRMED: Validation run 129 passed all 13 steps, including the symlink
+  traversal regression test:
+  https://github.com/AirysDark/AP-IDE-Plugin/actions/runs/52114520843
+- CHANGED: Added `strip_code_examples()` to the Markdown validator. It skips
+  fenced code blocks and blanks inline code spans before extracting links.
+- CHANGED: Added a regression test containing nonexistent links inside inline
+  and fenced code, alongside a real valid link.
+- COMMITS:
+  https://github.com/AirysDark/AP-IDE-Plugin/commit/11a283f0fde8b56d848b4b38d4d420398871c40f
+  https://github.com/AirysDark/AP-IDE-Plugin/commit/bccb7e65909502c5a5019d4f553a8156f6090da0
+- VERIFIED: Fetched back the validator and test from GitHub. Workflow run 131
+  for the new regression test is pending; do not claim this latest change is
+  green until that run completes.
+- NEXT: inspect run 131, correct any concrete failures, and then consider
+  reference-style links as a separate enhancement.
+
+
+Continuation update — 2026-12-27 (CI turnaround)
+------------------------------------------------
+- FOUND: Workflow run 132 failed at the external AP-IDE README fetch after
+  repeated HTTP 503 responses. The validator unit tests and local-link scan
+  passed earlier in that run; the workflow did not establish a green result.
+- CHANGED: Commit 2b7b846a5794018fb59feafd3b1d0771b5b4bb00 enables pip caching
+  in setup-python and bounds transient external fetch retries to reduce wasted
+  runner time. This is a workflow efficiency/reliability improvement, not a
+  claim that the handover check is fixed or that CI is green.
+- NEXT: inspect the workflow run for this commit. Then stop spending cycles on
+  low-impact validator polish and prioritise end-to-end AP-IDE agent tasks.
+
+
+Continuation update — 2026-12-27 (usable-baseline operating mode)
+------------------------------------------------------------------
+- CONFIRMED: Validation workflow run 134 passed for commit
+  dafbb2591b76d3ac6f33981271dff5058996a63a:
+  https://github.com/AirysDark/AP-IDE-Plugin/actions/runs/52114870909
+- CHANGED: Added a "Usable-baseline mode" to
+  skills/ap-ide-development/SKILL.md (commit
+  bfd2cebd220f4927b9140f7f130b2f23dfe014e4). It directs the agent to preserve
+  and verify an observable working path while developing the next capability,
+  complete independent work around blockers, and avoid repeated micro-commits.
+- LIMIT: This improves agent operating instructions; it does not by itself
+  prove that AP-IDE can currently compile/upload firmware or that this plugin
+  is installed in the user's ChatGPT runtime.
+- NEXT: verify the latest plugin CI, then establish the concrete usable path
+  from plugin configuration to a real AP-IDE repository task and its evidence.
+
+
+Continuation update — 2026-12-27 (immediate-use documentation)
+--------------------------------------------------------------
+- CONFIRMED: Plugin validation run 136 passed for commit
+  57be60bcaaa8246fbccaa4f00d968c7d847a210d:
+  https://github.com/AirysDark/AP-IDE-Plugin/actions/runs/52115080627
+- CHANGED: README now has a "Get started now" section with an immediate
+  instruction-loading workflow, a concrete first AP-IDE task prompt, and
+  explicit distinctions between the instruction package, a connected agent,
+  and verified app development.
+- CLARIFIED: Importing/cloning this repository does not automatically install
+  Pupii in ChatGPT. Host import and GitHub authorization must be confirmed
+  through the host's supported path; no unsupported install path is claimed.
+- COMMIT: https://github.com/AirysDark/AP-IDE-Plugin/commit/48095b2e7b3565dfefbf386a7984d68292c13a56
+- VERIFIED: README fetched back from GitHub; new quick-start and readiness
+  sections are present. Validation run 137 is queued at the time of this note:
+  https://github.com/AirysDark/AP-IDE-Plugin/actions/runs/52115230497
+- NEXT: verify run 137. Then continue toward actual end-to-end agent use by
+  checking the host/import boundary and the live AP-IDE build workflow. Do not
+  claim the app built or that Pupii is connected until evidence confirms it.
+
+
+Continuation update — 2026-12-27 (AP-IDE build baseline verified)
+------------------------------------------------------------------
+- CONFIRMED: AP-IDE main currently points to
+  15550b8c31ec4ff67c0e3a139c7a24ecb5f8ba46.
+- CONFIRMED: Build workflow run 524 succeeded for that exact current-main
+  commit: https://github.com/AirysDark/AP-IDE/actions/runs/52106003453
+- CONFIRMED: Run 524 has non-expired artifacts named AP-IDE-debug-apk,
+  AP-IDE-reference-avr, and AP-IDE-reference-esp32. The APK artifact is
+  approximately 955 KB and expires 2027-01-10 (GitHub artifact retention).
+- LIMIT: This confirms a CI-built debug APK and reference compile artifacts
+  for current AP-IDE main; it does not confirm installation or USB upload on
+  the user's phone, nor that all runtime features are complete.
+- NEXT: keep plugin instructions aligned with this real baseline and verify
+  plugin validation run 138 after the ledger commit. Provide the artifact run
+  link for immediate APK access rather than claiming a release APK exists.
+
+
+Boundary correction — 2026-12-27
+--------------------------------
+- USER CORRECTION: Do not touch the AirysDark/AP-IDE repository during this
+  task. Work only in AirysDark/AP-IDE-Plugin unless the user explicitly changes
+  this boundary.
+- ACKNOWLEDGED: Prior work queried AP-IDE's workflow and artifact status. No
+  AP-IDE files were modified in that investigation, but inspecting the app
+  repository was outside the user's intended scope for this plugin task.
+- NEXT: Restrict all further development, reads, writes, and CI checks to
+  AirysDark/AP-IDE-Plugin. Do not inspect AP-IDE as part of continued plugin
+  development unless the user explicitly authorizes it.
+
+
+Continuation update — 2026-12-27 (strict repository isolation)
+-------------------------------------------------------------
+- CONFIRMED: Validation run 140 passed before this change:
+  https://github.com/AirysDark/AP-IDE-Plugin/actions/runs/52115410459
+- CHANGED: Removed the plugin validator's live fetch of
+  https://raw.githubusercontent.com/AirysDark/AP-IDE/main/README.md. The
+  plugin workflow now validates the bundled handover locally and does not
+  request content from the separate application repository.
+- CHANGED: Updated the AP-IDE development skill and README so plugin-only
+  tasks explicitly stay inside AP-IDE-Plugin; access to the application repo
+  requires an explicitly assigned application-development task and permitted scope.
+- Commits:
+  https://github.com/AirysDark/AP-IDE-Plugin/commit/10cb69315c7cbdc66256c97fed793b2f1deeb7e7
+  https://github.com/AirysDark/AP-IDE-Plugin/commit/96a60a81e589b635c1cfd6497c8a7c119a96c4dd
+  https://github.com/AirysDark/AP-IDE-Plugin/commit/11030ee40947a472235fa67c0a2e1267671cb623
+- UNVERIFIED: Validation run for the isolation changes must complete. No
+  AP-IDE repository content was accessed as part of this continuation.
+- Current boundary: plugin repository only.
+
+
+Continuation update — 2026-12-27 (routing consistency)
+------------------------------------------------------
+- CONFIRMED: Plugin validation run 144 passed:
+  https://github.com/AirysDark/AP-IDE-Plugin/actions/runs/52115544399
+- CHANGED: Aligned skills/repo/SKILL.md and skills/github-agent/SKILL.md with
+  the strict plugin-only boundary. Plugin tasks now explicitly avoid all
+  reads/searches/tests/writes against AirysDark/AP-IDE unless the user
+  explicitly authorizes application work and it is the active task.
+- CHANGED: README status now references successful run 144 and notes that
+  plugin validation no longer fetches the application repository.
+- Commits:
+  https://github.com/AirysDark/AP-IDE-Plugin/commit/dd56d1ede4e013d74986c84487627581dc65c5ad
+  https://github.com/AirysDark/AP-IDE-Plugin/commit/ddb8fe6d89d339be37c5bdacbe4fe4accf2e8fb3
+  https://github.com/AirysDark/AP-IDE-Plugin/commit/ceba46635939abf3c837126a95a62e551c1cc824
+- UNVERIFIED: CI for these routing/documentation updates is pending.
+- Boundary remains strict: work only in AP-IDE-Plugin.
+
+Part 1 execution-loop update — 2026-12-27
+-----------------------------------------
+- Added a required agent execution loop: scope gate, baseline evidence, smallest complete
+  plan, implementation, tests, final diff/fetch-back, exact-commit CI check, and evidence-
+  based closeout.
+- Defined four delivery parts so progress is acceptance-criteria based rather than an
+  invented percentage. Part 1 is the usable agent foundation; Parts 2–4 cover capability
+  coverage, regression protection, and release/usability.
+- Commit: https://github.com/AirysDark/AP-IDE-Plugin/commit/f61b8a2496771bd8f2d344244c10e0ed387deb63
+- Verified: the skill file was fetched back from GitHub after the update.
+- Existing validation run 152 passed for the preceding commit
+  f8d2ee63524b53f915a03bd8734d15b8b8c7e7d9. The new commit's run must be checked
+  separately before claiming validation success.
+- Scope remained AirysDark/AP-IDE-Plugin. No application repository access and no
+  changes to MCP, voice, or media files.
+
+Part 1 regression tests — 2026-12-27
+-----------------------------------
+- Added tests/test_agent_boundaries.py. It checks the plugin-only application-repository
+  boundary, protected subsystem rule, required evidence/verification loop, and all four
+  delivery-part definitions.
+- The existing validate-plugin.yml already runs unittest discovery under tests/, so the
+  new tests are included in CI without changing the workflow or touching MCP files.
+- Commit: https://github.com/AirysDark/AP-IDE-Plugin/commit/a02dad13a1567eef84c81287df90c661278e3783
+- Pending: verify the test file from GitHub and inspect Actions for the latest commit.
+
+Part 2 capability routing — 2026-12-27
+--------------------------------------
+- Added a capability routing matrix to skills/repo/SKILL.md covering agent work,
+  repository selection, application development, architecture research, manifest/
+  package validation, memory, chat persona, media, and ElevenLabs voice.
+- Added a routing procedure that prioritizes explicit scope exclusions and warns
+  that a skill's presence does not prove a host/tool is connected or runtime works.
+- Part 1 regression test run 156 failed at unittest discovery. The boundary assertion
+  was case-sensitive against a sentence that starts with "Do not"; changed it to a
+  case-insensitive assertion. This is a test correction, not yet confirmed green.
+- Commits:
+  https://github.com/AirysDark/AP-IDE-Plugin/commit/9736f9a1cf625239710067d50aabcb06d1d3a2ef
+  https://github.com/AirysDark/AP-IDE-Plugin/commit/33babc3a9cae031886b5433b91d61daa78b6523f
+- Verified: routing skill and regression test were fetched back from GitHub.
+- Pending: confirm Actions for the latest commit; do not mark Part 2 complete until
+  routing coverage and relevant CI checks pass.
+- Scope stayed within AP-IDE-Plugin; no AP-IDE application access and no MCP, voice,
+  or media implementation changes.
+
+
+Part 2 task-specific workflow coverage — 2026-12-27
+---------------------------------------------------
+- Expanded `skills/repo/SKILL.md` with task-specific execution patterns for bug
+  reports, features, reviews, CI/build failures, research, manifest/package checks,
+  and ambiguous repository scope.
+- Added `tests/test_skill_routing.py` to check that every skill named in the routing
+  matrix exists and that the common task workflows remain documented.
+- Commits:
+  https://github.com/AirysDark/AP-IDE-Plugin/commit/376cc941fb836957cc81f6081ecd48ed5b312300
+  https://github.com/AirysDark/AP-IDE-Plugin/commit/4f9c685512f6bcdd4c40a3e905d1472d84ac0293
+- Verified both files were fetched back from GitHub. Run 161 for the test commit was
+  queued at last inspection; Part 2 remains in progress until exact-commit CI passes.
+- Scope: AP-IDE-Plugin only. No AP-IDE app access; no MCP, voice, or media files changed.
+
+
+Part 3 reliability and regression protection — 2026-12-27
+----------------------------------------------------------
+- Added `tests/test_workflow_contract.py` to guard the validation workflow's
+  triggers, unittest discovery, Markdown-link validation, timeout/concurrency,
+  plugin-only repository isolation, and fail-on-error behavior.
+- Commit: https://github.com/AirysDark/AP-IDE-Plugin/commit/29c8e1096eebfb373dee856a6177f14db26cc8da
+- The new test file was committed; final exact-commit CI validation remains required.
+- Existing validator tests already cover missing links, parent-directory traversal,
+  symlink escape, valid links/images, parenthesized filenames, code examples,
+  external URLs, anchors, and local query strings.
+- Part 3 remains in progress: more regression coverage and the latest green CI result
+  are required before completion can be claimed.
+- Scope: AP-IDE-Plugin only. No AP-IDE app repository access; no MCP, voice, or media
+  implementation changes.
+
+
+Part 3 workflow-contract expansion — 2026-12-27
+------------------------------------------------
+- Expanded tests/test_workflow_contract.py to protect manifest JSON Schema
+  validation, repository-contained logo checks, skill metadata/folder agreement,
+  required descriptions, notes-index completeness, README skill inventory,
+  direct-address and bundled-handover checks, and pinned Python dependencies.
+- Commit: https://github.com/AirysDark/AP-IDE-Plugin/commit/1f0d04420c7a063fedfb3e2ffe6d8b2e88f40bc9
+- This adds regression checks around the existing workflow rather than changing
+  workflow behavior. Exact-commit CI still must pass before Part 3 is closed.
+- Scope remained AP-IDE-Plugin only. No application-repository access and no
+  MCP, voice, or media subsystem changes.
+
+
+Part 4 release and usability readiness — 2026-12-27
+---------------------------------------------------
+- Added RELEASE_CHECKLIST.md covering package integrity, automated validation,
+  exact-commit review, host import, GitHub authorization, external integration,
+  and honest reporting of unverified app/device outcomes.
+- Linked the checklist from README.md and updated the documented plugin CI
+  baseline to successful run 166 for commit
+  c54e4b82ce49ea829e7624ac39ac7a34e0cdd282.
+- Added tests/test_release_readiness.py to check manifest release identity,
+  checklist discoverability, release gates, and explicit host-import limitations.
+- Commits:
+  https://github.com/AirysDark/AP-IDE-Plugin/commit/cf82841369cfd1c1ab63b9a6e348c40b6a32d4fb
+  https://github.com/AirysDark/AP-IDE-Plugin/commit/3e02b0e08c8edba5498d94341ad2e68f5b7154f9
+  https://github.com/AirysDark/AP-IDE-Plugin/commit/5b1ff4bdfb9e6033941a1c27f2c373867a753814
+- Validation of the Part 4 changes is pending the latest exact-commit Actions run.
+  Host import and end-to-end connected-agent behavior are not verified by CI.
+- Scope: AP-IDE-Plugin only. No app repository access; no MCP, voice, or media
+  implementation files changed.
+
+
+Part 4 release record usability improvement — 2026-12-27
+-------------------------------------------------------
+- CHANGED: Extended RELEASE_CHECKLIST.md with a copyable release-record template
+  capturing version/tag, exact commit, workflow run/conclusion, host import,
+  GitHub authorization/read-only task, integrations, limitations, UTC date, and reviewer.
+- CHANGED: Added a regression test requiring those release-record fields, so the
+  template cannot silently disappear or lose key evidence fields.
+- COMMITS:
+  https://github.com/AirysDark/AP-IDE-Plugin/commit/1f442a01738e61f68266c2e2709ef0ac0395050e
+  https://github.com/AirysDark/AP-IDE-Plugin/commit/db9138256898c1655e1e3dd4658ccad4649ab63e
+  https://github.com/AirysDark/AP-IDE-Plugin/commit/ad51bc88dcd8172f1a2fda07aa05c2a371285938
+- VALIDATION: Earlier exact-commit run 170 passed for
+  ae49a9148f71d0455cc5ddb0023ec24a9e4a95bd. The new changes need their own
+  latest-commit Actions run; do not treat run 170 as validation of these changes.
+- SCOPE: AP-IDE-Plugin agent-side release docs/tests only. No reads or writes to
+  the AP-IDE application repository and no changes to mcp/, voice, or media.
+
+
+Part 4 latest-CI documentation refresh — 2026-12-27
+----------------------------------------------------
+- Updated README.md to replace the stale run #166 baseline with run #174,
+  successful on exact commit 037e71aa288b93ca121bda72f389ca668f7ed95f.
+- Explicitly records that host import and connected-agent end-to-end operation
+  remain unverified and points readers to the release checklist.
+- Commit: https://github.com/AirysDark/AP-IDE-Plugin/commit/64faa26583c760b7d6c0c6d3ce8334a15fd23ba5
+- New README and ledger commit requires its own exact-commit Actions verification.
+- Scope: AP-IDE-Plugin documentation and notes only; no mcp/ or AP-IDE application repository access.

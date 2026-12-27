@@ -1,0 +1,12 @@
+PUPII DEVELOPMENT LOG
+=====================
+
+Purpose
+-------
+Append a short, dated entry here after every meaningful task or work session. Record what changed, evidence/checks, blockers, and the next action. Keep entries concise and factual; do not store secrets. This log supplements topic notes and session-ledger.txt; it does not replace them.
+
+Entries
+-------
+2026-12-27 | AP-IDE-Plugin | Added a default prohibition on automatic pull-request creation to skills/github-agent/SKILL.md. Added regression coverage in tests/test_agent_boundaries.py. Commits: 3184abd5110b94881aac186912c40c45f99f7a3f and 811e49f217fe612e37975752af69c68131b09dec. Workflow run #177 was in progress at the last check; result unverified. Next: add and enforce this log in the notes workflow, then verify CI.
+
+2026-12-27 | AP-IDE-Plugin | Created and indexed notes/log.txt; updated skills/memery/SKILL.md to require a short append-only dated entry after every meaningful task/session; added a regression test checking the rule, index entry, and log file. Fetched back and verified log, index, skill, and test contents from GitHub. Commits: 4c6d249802a287cdcaff172cdce32b8699abea68, 0f4d3b96806b38434743367abd9c80a06608dc7e, cb39718d0e84c0eefd04cd9fc2a102d30482171e, 2b87e52faca064c569e81c7c7de006d25553a4ef. CI for the newest commit still needs verification.
