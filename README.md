@@ -8,6 +8,20 @@ AP-IDE is a native Android Arduino IDE project, designed to run on Android phone
 The Android app declares the optional USB host feature and includes the open-source `usb-serial-for-android` library (Mik3y). AP-IDE now enumerates devices recognized by the library's default driver table, displays VID/PID and port counts, requests Android USB permission, and opens a basic interactive serial monitor for the first port. The monitor supports configurable baud rate, 8-N-1 framing, UTF-8 receive display, text transmit, optional CR/LF, and bounded output buffering. It does not yet implement board-specific upload protocols, automatic reconnect, or custom VID/PID driver tables. Devices without USB host support can still install the app because the feature is optional. USB OTG adapters, cable wiring, device permissions, baud rates, and physical board compatibility still require hardware testing; CI cannot validate those behaviours.
 
 
+
+
+### Bluetooth connectivity status
+
+Bluetooth serial is **not currently implemented**. The current transport path is Android USB host/OTG using supported USB-serial bridge drivers. Future Bluetooth support should be added as a separate transport adapter (for example, Bluetooth Classic SPP where the board/module supports it, and BLE only with a suitable GATT serial protocol). The UI should let users choose USB or Bluetooth, handle Android Bluetooth permissions and pairing, and expose connection status and reconnection/errors consistently. Bluetooth support must not be described as available until discovery, connect/disconnect, serial read/write, permissions, and device tests pass.
+
+### USB, Flash, Bluetooth and execution-mode summary
+
+- **USB serial monitor:** implemented groundwork; uses the upstream library's supported driver table and Android USB permissions. Physical-device coverage is still required.
+- **USB AVR Flash:** implemented path for a user-selected Intel HEX file and compatible ATmega328P-class STK500v1/Optiboot targets. It does not compile the open sketch, auto-detect board/baud, or support ESP32 upload protocols. Physical upload remains unverified.
+- **Bluetooth serial:** planned; no Bluetooth transport is currently implemented.
+- **Root/non-root switch:** setup and execution-mode selection are present, and Root (advanced) performs a root authorization/status probe. This is not the same as a fully integrated privileged USB stack or custom driver installer.
+- **Custom drivers / Keyestudio MAX:** future work; do not claim arbitrary USB VID/PID support or driver installation is available.
+
 ### Open-source implementation boundary and upstream components
 
 AP-IDE is an independent implementation; it does not use or depend on ArduinoDroid's proprietary source code, APK internals, or unofficial APK mirrors. The project should build from documented public interfaces and inspectable upstream components whose licences and Android compatibility have been reviewed before integration. Candidate upstreams include Arduino platform cores and their published build recipes, Arduino CLI concepts and package metadata, AVR-GCC/avrdude for compatible targets, and Android USB-serial libraries for supported USB bridge chips. These are candidates to evaluate, not a claim that every component is already integrated or can execute inside AP-IDE's Android process.
@@ -647,12 +661,12 @@ A new JVM-testable `ArduinoToolchainPreflight` checks a complete ordered recipe 
 
 The serial-monitor action now enumerates USB serial drivers recognized by the upstream library's default probe table and displays the device name, VID/PID, and port count. Selecting a device without permission triggers Android's USB permission prompt; the app registers a package-scoped, non-exported permission receiver on Android 13+ and uses a mutable permission PendingIntent where Android 12+ requires it. Permission is scoped to the attached USB device and does not grant root access.
 
-This is discovery and permission handling only. AP-IDE does not yet open a UsbSerialPort, configure baud rate, read/write serial data, reset a bootloader, or upload firmware. Unsupported USB bridge chips may not appear in the default probe list. Physical USB-OTG tests on the target phone and representative boards remain required.
+USB discovery and permission handling are implemented groundwork, and the app now also has a basic serial monitor and a separate AVR Flash toolbar path described below. Unsupported USB bridge chips may not appear in the default probe list. Physical USB-OTG tests on the target phone and representative boards remain required.
 
 
 ### AVR Intel HEX and STK500v1 upload foundation
 
-AP-IDE now includes a strict Intel HEX parser that checks record lengths and checksums, validates EOF and address records, rejects overlaps and oversized images, and emits contiguous 128-byte flash pages padded with `0xFF`. A separate STK500v1 uploader communicates through the existing `UsbSerialPort` abstraction, applies the selected 115200/57600 baud rate and reset-line pulse, synchronizes with the bootloader, writes flash pages, checks each protocol response, and exits programming mode. Unit tests cover HEX parsing and malformed input. These are protocol components only: the Flash toolbar is not yet wired to them, no USB board has been tested physically, and the target must have a compatible STK500v1 bootloader. Do not use this uploader for ESP32 or other non-STK500 targets.
+AP-IDE now includes a strict Intel HEX parser that checks record lengths and checksums, validates EOF and address records, rejects overlaps and oversized images, and emits contiguous 128-byte flash pages padded with `0xFF`. A separate STK500v1 uploader communicates through the existing `UsbSerialPort` abstraction, applies the selected 115200/57600 baud rate and reset-line pulse, synchronizes with the bootloader, writes flash pages, checks each protocol response, and exits programming mode. Unit tests cover HEX parsing and malformed input. These protocol components are used by the Flash toolbar path described below, but no USB board has been tested physically and the target must have a compatible STK500v1 bootloader. Do not use this uploader for ESP32 or other non-STK500 targets.
 
 
 ### Flash toolbar integration
