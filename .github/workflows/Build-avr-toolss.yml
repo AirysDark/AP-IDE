@@ -1,0 +1,245 @@
+name: Build Android AVR Tools
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'GitHub Release tag for tool archives'
+        required: true
+        default: 'android-avr-tools-v1'
+  push:
+    tags:
+      - 'android-avr-tools-*'
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-publish:
+    runs-on: ubuntu-latest
+    env:
+      RELEASE_TAG: ${{ github.event.inputs.release_tag || github.ref_name }}
+      TERMUX_REPO: https://termux.dev
+      AVR_GCC_VER: "7.3.0-atmel3.6.1-arduino7"
+      AVRDUDE_VER: "8.0.0-arduino1"
+      ARDUINO_OTA_VER: "1.3.0"
+      AVR_CORE_VER: "1.8.6"
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y binutils xz-utils patchelf curl jq python3 zip file
+
+      - name: Set up Go for arduinoOTA
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.22'
+
+      - name: Fetch and repackage Termux aarch64 AVR tools + runtime .so libs
+        run: |
+          mkdir -p work/debs work/avr-gcc-root work/avrdude-root work/jnilibs/arm64-v8a dist
+
+          curl -fsSL "$TERMUX_REPO/dists/stable/main/binary-aarch64/Packages" -o work/Packages
+
+          download_and_extract() {
+            local pkg="$1"
+            local dest="$2"
+            local rel_path
+            rel_path=$(awk -v pkg="$pkg" '
+              $1 == "Package:" && $2 == pkg { found=1; next }
+              found && $1 == "Filename:" { print $2; exit }
+              $0 == "" { found=0 }
+            ' work/Packages)
+
+            if [ -z "$rel_path" ]; then
+              echo "ERROR: Package $pkg not found in Termux index"
+              exit 1
+            fi
+
+            echo "Downloading $pkg from $TERMUX_REPO/$rel_path"
+            curl -fsSL "$TERMUX_REPO/$rel_path" -o "work/debs/${pkg}.deb"
+            mkdir -p "work/extract_${pkg}"
+            (
+              cd "work/extract_${pkg}"
+              ar x "../debs/${pkg}.deb"
+              tar -xf data.tar.*
+              if [ -d data/data/com.termux/files/usr ]; then
+                cp -a data/data/com.termux/files/usr/* "$dest/"
+              fi
+            )
+          }
+
+          # 1. Extract avr-gcc, binutils, libc, and all required shared libraries
+          for pkg in avr-gcc avr-binutils avr-libc libgmp libmpfr libmpc zlib libisl; do
+            download_and_extract "$pkg" "$PWD/work/avr-gcc-root" || true
+          done
+
+          # Patch hardcoded Termux RPATH to $ORIGIN and relative lib folders
+          find work/avr-gcc-root -type f | while read -r f; do
+            if file "$f" | grep -q "ELF"; then
+              patchelf --set-rpath '$ORIGIN:$ORIGIN/../lib:$ORIGIN/../../lib:$ORIGIN/../../../lib' "$f" 2>/dev/null || true
+            fi
+          done
+
+          tar -czf "dist/avr-gcc-${AVR_GCC_VER}-android-arm64-v8a.tar.gz" -C work/avr-gcc-root .
+
+          # 2. Extract avrdude + USB/FTDI runtime libraries
+          for pkg in avrdude libusb libftdi1 libhidapi libelf; do
+            download_and_extract "$pkg" "$PWD/work/avrdude-root" || true
+          done
+
+          find work/avrdude-root -type f | while read -r f; do
+            if file "$f" | grep -q "ELF"; then
+              patchelf --set-rpath '$ORIGIN:$ORIGIN/../lib' "$f" 2>/dev/null || true
+            fi
+          done
+
+          tar -czf "dist/avrdude-${AVRDUDE_VER}-android-arm64-v8a.tar.gz" -C work/avrdude-root .
+
+      - name: Cross-compile arduinoOTA for android-arm64-v8a
+        run: |
+          mkdir -p work/ota-src work/ota-root/bin
+          curl -fsSL "https://github.com{ARDUINO_OTA_VER}.tar.gz" -o work/ota.tar.gz
+          tar -xzf work/ota.tar.gz -C work/ota-src --strip-components=1
+          (
+            cd work/ota-src
+            GOOS=android GOARCH=arm64 CGO_ENABLED=0 go build -ldflags="-s -w" -o "$PWD/../ota-root/bin/arduinoOTA" .
+          )
+          tar -czf "dist/arduinoOTA-${ARDUINO_OTA_VER}-android-arm64-v8a.tar.gz" -C work/ota-root .
+
+      - name: Stage jniLibs/arm64-v8a bundle (W^X compliant ELF executables & shared libs)
+        run: |
+          DEST="$PWD/work/jnilibs/arm64-v8a"
+
+          # Copy real shared libraries (resolve symlinks so PackageManager extracts actual files)
+          find work/avr-gcc-root/lib work/avrdude-root/lib -name "*.so*" | while read -r so; do
+            if file -L "$so" | grep -q "ELF"; then
+              base=$(basename "$so")
+              # Normalize versioned names like libgmp.so.10.5.0 -> libgmp.so.10 if needed by SONAME
+              soname=$(readelf -d "$so" 2>/dev/null | awk '/SONAME/ {gsub(/[\[\]]/,"",$5); print $5}')
+              target_name="${soname:-$base}"
+              cp -L "$so" "$DEST/$target_name"
+            fi
+          done
+
+          # Copy compiler driver, binutils, and internal GCC passes as lib<name>.so
+          for bin_path in \
+            work/avr-gcc-root/bin/avr-gcc \
+            work/avr-gcc-root/bin/avr-g++ \
+            work/avr-gcc-root/bin/avr-ar \
+            work/avr-gcc-root/bin/avr-objcopy \
+            work/avr-gcc-root/bin/avr-size \
+            work/avr-gcc-root/avr/bin/as \
+            work/avr-gcc-root/avr/bin/ld \
+            work/avrdude-root/bin/avrdude \
+            work/ota-root/bin/arduinoOTA; do
+            if [ -f "$bin_path" ]; then
+              cp -L "$bin_path" "$DEST/lib$(basename "$bin_path").so"
+            fi
+          done
+
+          # Copy internal GCC backend binaries (cc1, cc1plus, collect2, lto1, lto-wrapper)
+          find work/avr-gcc-root/libexec/gcc/avr -maxdepth 2 -type f | while read -r internal_bin; do
+            if file "$internal_bin" | grep -q "ELF"; then
+              cp -L "$internal_bin" "$DEST/lib$(basename "$internal_bin").so"
+            fi
+          done
+
+          (cd work/jnilibs && zip -r "$PWD/../../dist/jniLibs-arm64-v8a.zip" arm64-v8a)
+
+      - name: Fetch ArduinoCore-avr archive
+        run: |
+          curl -fsSL "https://github.com{AVR_CORE_VER}.tar.gz" \
+            -o "dist/avr-${AVR_CORE_VER}.tar.gz"
+
+      - name: Generate package_android_index.json
+        run: |
+          python3 - << 'EOF'
+          import hashlib, json, os
+
+          repo = os.environ["GITHUB_REPOSITORY"]
+          tag = os.environ["RELEASE_TAG"]
+          base_url = f"https://github.com{repo}/releases/download/{tag}"
+
+          avr_gcc_ver = os.environ["AVR_GCC_VER"]
+          avrdude_ver = os.environ["AVRDUDE_VER"]
+          ota_ver = os.environ["ARDUINO_OTA_VER"]
+          core_ver = os.environ["AVR_CORE_VER"]
+
+          def file_meta(filename):
+              path = os.path.join("dist", filename)
+              h = hashlib.sha256()
+              with open(path, "rb") as f:
+                  for chunk in iter(lambda: f.read(65536), b""):
+                      h.update(chunk)
+              return {
+                  "url": f"{base_url}/{filename}",
+                  "archiveFileName": filename,
+                  "checksum": f"SHA-256:{h.hexdigest()}",
+                  "size": str(os.path.getsize(path))
+              }
+
+          gcc_file = f"avr-gcc-{avr_gcc_ver}-android-arm64-v8a.tar.gz"
+          avrdude_file = f"avrdude-{avrdude_ver}-android-arm64-v8a.tar.gz"
+          ota_file = f"arduinoOTA-{ota_ver}-android-arm64-v8a.tar.gz"
+          core_file = f"avr-{core_ver}.tar.gz"
+
+          index = {
+              "packages": [
+                  {
+                      "name": "arduino",
+                      "maintainer": "Arduino (Android ARM64 Port)",
+                      "websiteURL": f"https://github.com{repo}",
+                      "email": "",
+                      "platforms": [
+                          {
+                              "name": "Arduino AVR Boards",
+                              "architecture": "avr",
+                              "version": core_ver,
+                              "category": "Arduino",
+                              **file_meta(core_file),
+                              "boards": [
+                                  {"name": "Arduino Uno"},
+                                  {"name": "Arduino Nano"},
+                                  {"name": "Arduino Mega or Mega 2560"}
+                              ],
+                              "toolsDependencies": [
+                                  {"packager": "arduino", "name": "avr-gcc", "version": avr_gcc_ver},
+                                  {"packager": "arduino", "name": "avrdude", "version": avrdude_ver},
+                                  {"packager": "arduino", "name": "arduinoOTA", "version": ota_ver}
+                              ]
+                          }
+                      ],
+                      "tools": [
+                          {
+                              "name": "avr-gcc",
+                              "version": avr_gcc_ver,
+                              "systems": [{"host": "android-arm64-v8a", **file_meta(gcc_file)}]
+                          },
+                          {
+                              "name": "avrdude",
+                              "version": avrdude_ver,
+                              "systems": [{"host": "android-arm64-v8a", **file_meta(avrdude_file)}]
+                          },
+                          {
+                              "name": "arduinoOTA",
+                              "version": ota_ver,
+                              "systems": [{"host": "android-arm64-v8a", **file_meta(ota_file)}]
+                          }
+                      ]
+                  }
+              ]
+          }
+
+          with open("dist/package_android_index.json", "w", encoding="utf-8") as out:
+              json.dump(index, out, indent=2)
+          EOF
+
+      - name: Publish Release Assets
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ env.RELEASE_TAG }}
