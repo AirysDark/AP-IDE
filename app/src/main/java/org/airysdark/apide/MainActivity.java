@@ -2377,6 +2377,9 @@ public final class MainActivity extends Activity {
         Button validateCore = new Button(this);
         validateCore.setText("Validate selected core metadata");
         panel.addView(validateCore, new LinearLayout.LayoutParams(-1, -2));
+        Button dependencyCheck = new Button(this);
+        dependencyCheck.setText("Check Android install requirements");
+        panel.addView(dependencyCheck, new LinearLayout.LayoutParams(-1, -2));
         Button compatibility = new Button(this);
         compatibility.setText("Local toolchain compatibility");
         panel.addView(compatibility, new LinearLayout.LayoutParams(-1, -2));
@@ -2397,6 +2400,7 @@ public final class MainActivity extends Activity {
         clearCore.setOnClickListener(v -> confirmClearSelectedCore());
         installedCores.setOnClickListener(v -> showInstalledCoresDialog());
         validateCore.setOnClickListener(v -> validateSelectedCoreMetadata());
+        dependencyCheck.setOnClickListener(v -> checkSelectedCoreAndroidRequirements());
         compatibility.setOnClickListener(v -> showLocalToolchainCompatibility());
         dialog.show();
     }
@@ -2483,6 +2487,95 @@ public final class MainActivity extends Activity {
                 status.setText("Installed core versions: " + result.size());
             });
         }, "ap-ide-installed-cores");
+        worker.setDaemon(true);
+        worker.start();
+    }
+
+    /**
+     * Read-only install preflight. It deliberately requires exact Android-host matches;
+     * it does not substitute desktop Linux binaries for Android executables.
+     */
+    private void checkSelectedCoreAndroidRequirements() {
+        android.content.SharedPreferences prefs = getSharedPreferences("ap_ide_sdk_selection", MODE_PRIVATE);
+        String wantedPackage = prefs.getString("package_id", "");
+        String wantedName = prefs.getString("platform_name", "");
+        String wantedVersion = prefs.getString("platform_version", "");
+        String wantedArchitecture = prefs.getString("platform_architecture", "");
+        if (wantedPackage.isEmpty() || wantedName.isEmpty() || wantedVersion.isEmpty()) {
+            showPlannedFeature("Android install requirements", "Select a core version first.");
+            return;
+        }
+        List<String> urls = BoardManagerUrlStore.load(this);
+        if (urls.isEmpty()) {
+            showPlannedFeature("Android install requirements", "Add a Boards Manager URL and refresh the package catalogue first.");
+            return;
+        }
+        String abi = android.os.Build.SUPPORTED_ABIS != null && android.os.Build.SUPPORTED_ABIS.length > 0
+                ? android.os.Build.SUPPORTED_ABIS[0] : "unknown";
+        // This is an explicit Android host label, not a guessed Arduino desktop-host alias.
+        String host = "android-" + abi.toLowerCase(java.util.Locale.ROOT).replace('_', '-');
+        status.setText("Checking exact Android tool dependencies…");
+        Thread worker = new Thread(() -> {
+            List<String> documents = new java.util.ArrayList<>();
+            StringBuilder errors = new StringBuilder();
+            for (String url : urls) {
+                try {
+                    documents.add(ArduinoPackageIndexClient.fetchIndexJson(url));
+                } catch (Exception e) {
+                    if (errors.length() > 0) errors.append("\n");
+                    errors.append(url).append(": ")
+                            .append(e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage());
+                }
+            }
+            String report;
+            try {
+                if (documents.isEmpty()) {
+                    report = "No package indexes could be fetched; no installability conclusion can be made.";
+                } else {
+                    List<ArduinoPlatformCatalog.PlatformVersion> platforms = ArduinoPlatformCatalog.parse(documents);
+                    ArduinoPlatformCatalog.PlatformVersion selected = null;
+                    for (ArduinoPlatformCatalog.PlatformVersion p : platforms) {
+                        if (wantedPackage.equals(p.packageId) && wantedName.equals(p.name)
+                                && wantedVersion.equals(p.version) && wantedArchitecture.equals(p.architecture)) {
+                            if (selected != null) throw new java.io.IOException("Selected platform identity is ambiguous across configured indexes.");
+                            selected = p;
+                        }
+                    }
+                    if (selected == null) {
+                        report = "The exact selected platform is no longer present in the refreshed indexes. Refresh the catalogue and select it again.";
+                    } else {
+                        ArduinoToolDependencyResolver.Resolution resolution =
+                                ArduinoToolDependencyResolver.resolve(selected, documents, host);
+                        StringBuilder out = new StringBuilder();
+                        out.append("Selected: ").append(selected.name).append(" ").append(selected.version)
+                                .append("\nDevice ABI: ").append(abi)
+                                .append("\nRequired host label checked exactly: ").append(host)
+                                .append("\nPlatform archive metadata: ")
+                                .append(ArduinoPlatformCatalog.isInstallMetadataComplete(selected)
+                                        ? "valid HTTPS/SHA-256/size fields" : "incomplete or unsafe");
+                        out.append("\n\n").append(resolution.summary());
+                        if (resolution.isComplete() && ArduinoPlatformCatalog.isInstallMetadataComplete(selected)) {
+                            out.append("\n\nPreflight: all declared dependencies have exact metadata for this Android host. Archive staging and installation have not been run.");
+                        } else {
+                            out.append("\n\nPreflight: installation is blocked. AP-IDE will not substitute desktop binaries for Android-native tools.");
+                        }
+                        report = out.toString();
+                    }
+                }
+            } catch (Exception e) {
+                report = "Could not complete install preflight: "
+                        + (e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage());
+            }
+            if (errors.length() > 0) report += "\n\nIndex fetch errors:\n" + errors;
+            final String finalReport = report;
+            new Handler(Looper.getMainLooper()).post(() -> {
+                new AlertDialog.Builder(MainActivity.this)
+                        .setTitle("Android install requirements")
+                        .setMessage(finalReport)
+                        .setPositiveButton("OK", (d, w) -> { }).show();
+                status.setText("Android install requirements checked; no files were downloaded or installed.");
+            });
+        }, "ap-ide-android-install-preflight");
         worker.setDaemon(true);
         worker.start();
     }
