@@ -2578,15 +2578,16 @@ public final class MainActivity extends Activity {
         for (int i = 0; i < boards.length; i++) {
             if (boards[i].equalsIgnoreCase(current)) { selected = i; break; }
         }
-        String message = "Boards from configured package indexes are listed alongside common profiles.";
         if (publishedBoards.isEmpty()) {
-            message += "\n\nNo published board names were loaded; common profiles and Custom board name remain available.";
-            if (catalogueFailure != null) message += "\nCatalogue: " + catalogueFailure;
-            if (networkFailures != null && !networkFailures.isEmpty()) message += "\nIndex errors: " + networkFailures;
+            String detail = "No published board names loaded; common profiles and Custom board name remain available.";
+            if (catalogueFailure != null) detail += " Catalogue: " + catalogueFailure;
+            if (networkFailures != null && !networkFailures.isEmpty()) detail += " Index errors: " + networkFailures;
+            status.setText(detail);
+        } else {
+            status.setText("Loaded " + publishedBoards.size() + " board name(s) from configured package indexes.");
         }
         new AlertDialog.Builder(this)
                 .setTitle("Board Type — select an option")
-                .setMessage(message)
                 .setSingleChoiceItems(boards, selected, (dialog, which) -> {
                     String chosen = boards[which];
                     if ("Custom board name…".equals(chosen)) {
