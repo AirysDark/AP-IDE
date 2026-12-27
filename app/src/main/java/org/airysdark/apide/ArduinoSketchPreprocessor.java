@@ -148,7 +148,9 @@ public final class ArduinoSketchPreprocessor {
             }
         }
         for (String line : visible.toString().split("\n", -1)) {
-            if (line.trim().matches("#\\s*include\\s*[<\\"]Arduino\\.h[>\\"]\\s*")) {
+            String trimmed = line.trim();
+            if (trimmed.matches("#\\s*include\\s*<Arduino\\.h>\\s*")
+                    || trimmed.matches("#\\s*include\\s*\"Arduino\\.h\"\\s*")) {
                 return true;
             }
         }
