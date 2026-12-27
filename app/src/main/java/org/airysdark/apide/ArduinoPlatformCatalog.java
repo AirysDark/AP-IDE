@@ -144,6 +144,19 @@ public final class ArduinoPlatformCatalog {
         return Collections.unmodifiableList(result);
     }
 
+    /** Collect unique board names published by the configured package indexes. */
+    public static List<String> publishedBoardNames(List<String> documents) throws JSONException {
+        List<PlatformVersion> platforms = parse(documents);
+        java.util.TreeMap<String, String> names = new java.util.TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+        for (PlatformVersion platform : platforms) {
+            for (String board : platform.boards) {
+                String value = clean(board);
+                if (!value.isEmpty()) names.put(value, value);
+            }
+        }
+        return Collections.unmodifiableList(new ArrayList<>(names.values()));
+    }
+
     /** Return true only when the index includes an HTTPS archive and a SHA-256 checksum. */
     public static boolean isInstallMetadataComplete(PlatformVersion platform) {
         return platform != null && ArduinoArtifactMetadata.isValid(
