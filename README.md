@@ -525,3 +525,8 @@ Added a read-only ELF header validator for future native toolchain setup. It che
 ### Compiler candidate path hardening
 
 The ARM64 ELF preflight now rejects symbolic links and requires the candidate itself to be a regular file without following links. This prevents the read-only header check from silently inspecting a different file through a symlink. Regression coverage checks directories and symlinks where the CI host permits creating them. This is still only a file-type and ELF-header check; it does not establish that the candidate is trusted, has all runtime dependencies, or can execute on Android. The process runner remains disconnected from Compile until a real Android-compatible compiler is validated end to end.
+
+
+### ELF header version validation
+
+The compiler-candidate preflight now checks both the ELF identification version and the ELF header's own `e_version` field. Tests cover an invalid header version and truncated headers, in addition to the architecture/type and symlink checks. This remains a lightweight header sanity check, not a full ELF parser or Android runtime-compatibility proof.
