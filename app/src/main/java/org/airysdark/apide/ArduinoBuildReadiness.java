@@ -6,7 +6,7 @@ import java.util.List;
 
 /** Pure, testable decision logic for whether AP-IDE can begin a real Arduino build. */
 public final class ArduinoBuildReadiness {
-    public enum State { NO_SELECTION, CORE_MISSING, CORE_DISABLED, TOOLCHAIN_MISSING, INVENTORY_ERROR }
+    public enum State { NO_SELECTION, CORE_MISSING, CORE_DISABLED, BOARD_NOT_SELECTED, CORE_BOARD_MISMATCH, TOOLCHAIN_MISSING, INVENTORY_ERROR }
 
     public static final class Report {
         public final State state;
@@ -32,6 +32,18 @@ public final class ArduinoBuildReadiness {
 
     public static Report evaluate(String packageId, String version, String architecture,
             List<ArduinoCoreInventory.Entry> installed, String inventoryError) {
+        return evaluateInternal(null, packageId, version, architecture, installed, inventoryError);
+    }
+
+    /** Evaluates build readiness against the project board when a board ID is available. */
+    public static Report evaluate(String boardId, String packageId, String version, String architecture,
+            List<ArduinoCoreInventory.Entry> installed, String inventoryError) {
+        return evaluateInternal(boardId == null ? "" : boardId.trim(),
+                packageId, version, architecture, installed, inventoryError);
+    }
+
+    private static Report evaluateInternal(String boardId, String packageId, String version,
+            String architecture, List<ArduinoCoreInventory.Entry> installed, String inventoryError) {
         List<String> blockers = new ArrayList<>();
         if (inventoryError != null && !inventoryError.trim().isEmpty()) {
             blockers.add("Core inventory could not be safely read: " + inventoryError.trim());
@@ -60,10 +72,31 @@ public final class ArduinoBuildReadiness {
             blockers.add("Enable this core in Installed Core Versions.");
             return new Report(State.CORE_DISABLED, "Installed core: registered/disabled", blockers);
         }
+        if (boardId != null) {
+            if (boardId.isEmpty()) {
+                blockers.add("Select or pin a board ID in the project settings before building.");
+                return new Report(State.BOARD_NOT_SELECTED, "Build board: not selected", blockers);
+            }
+            if (!matched.boardIds.isEmpty() && !supportsBoard(matched.boardIds, boardId)) {
+                blockers.add("The selected board is not listed as supported by this installed core version.");
+                blockers.add("Select a compatible core or correct the project's pinned board ID.");
+                return new Report(State.CORE_BOARD_MISMATCH, "Installed core: board compatibility mismatch", blockers);
+            }
+            if (matched.boardIds.isEmpty()) {
+                blockers.add("This core inventory entry has no stable board IDs; board compatibility cannot be confirmed.");
+            }
+        }
         blockers.add("Compiler toolchain activation and Arduino build orchestration are not implemented.");
         blockers.add("Compiler compatibility for this Android ABI has not been established.");
         blockers.add("Implement and verify an Android-native compiler/toolchain before enabling builds.");
         return new Report(State.TOOLCHAIN_MISSING, "Installed core: registered/enabled", blockers);
+    }
+
+    private static boolean supportsBoard(List<String> boardIds, String boardId) {
+        if (boardIds.contains(boardId)) return true;
+        int separator = boardId.lastIndexOf(':');
+        String shortId = separator >= 0 ? boardId.substring(separator + 1) : boardId;
+        return !shortId.isEmpty() && boardIds.contains(shortId);
     }
 
     private static boolean blank(String value) { return value == null || value.trim().isEmpty(); }
