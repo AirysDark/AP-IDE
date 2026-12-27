@@ -1108,8 +1108,7 @@ public final class MainActivity extends Activity {
                 .setItems(labels, (dialog, which) -> {
                     UsbSerialDeviceCatalog.DeviceEntry entry = devices.get(which);
                     if (manager.hasPermission(entry.device)) {
-                        status.setText("Opening USB serial monitor for " + entry.displayName + ".");
-                        new UsbSerialMonitorDialog(this, entry.device, 0).show();
+                        openUsbSerialMonitor(entry);
                     } else {
                         Intent permissionIntent = new Intent(ACTION_USB_PERMISSION).setPackage(getPackageName());
                         int flags = PendingIntent.FLAG_UPDATE_CURRENT;
@@ -1122,6 +1121,24 @@ public final class MainActivity extends Activity {
                 .setNegativeButton("Close", null)
                 .show();
         status.setText("USB scan complete: " + devices.size() + " supported serial device(s) found.");
+    }
+
+    private void openUsbSerialMonitor(UsbSerialDeviceCatalog.DeviceEntry entry) {
+        if (entry.portCount <= 1) {
+            status.setText("Opening USB serial monitor for " + entry.displayName + ".");
+            new UsbSerialMonitorDialog(this, entry.device, 0).show();
+            return;
+        }
+        String[] ports = new String[entry.portCount];
+        for (int i = 0; i < ports.length; i++) ports[i] = "Serial port " + (i + 1);
+        new AlertDialog.Builder(this)
+                .setTitle("Select serial port")
+                .setItems(ports, (dialog, which) -> {
+                    status.setText("Opening " + ports[which] + " for " + entry.displayName + ".");
+                    new UsbSerialMonitorDialog(this, entry.device, which).show();
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
     }
 
     private void showOverflowMenu(Button anchor) {
