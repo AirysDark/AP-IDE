@@ -139,6 +139,24 @@ jobs:
             make install-strip
           )
 
+          # GCC 12's mapper client includes Android NDK libc++ after
+          # system.h. GCC's safe-ctype macros named toupper/tolower then
+          # rewrite libc++ member declarations and break C++ compilation.
+          # Keep the safety macros in other GCC translation units, but remove
+          # them in this file before libc++ headers are parsed.
+          python3 - <<'PY'
+          from pathlib import Path
+          import os
+          source = Path("work/src/gcc-" + os.environ["GCC_SOURCE_VER"] + "/gcc/cp/mapper-client.cc")
+          text = source.read_text()
+          needle = '#include "system.h"'
+          if text.count(needle) != 1:
+              raise SystemExit(f"Expected exactly one {needle!r} in {source}")
+          if "#undef toupper" not in text or "#undef tolower" not in text:
+              text = text.replace(needle, needle + "\n#undef toupper\n#undef tolower", 1)
+              source.write_text(text)
+          PY
+          grep -n -A3 '#include "system.h"' "work/src/gcc-${GCC_SOURCE_VER}/gcc/cp/mapper-client.cc"
           # GCC build-time generators must use Ubuntu's native tools, while
           # the compiler being produced must target Android ARM64. Keep all
           # tool selections explicit in configure's variable assignments.
@@ -154,6 +172,7 @@ jobs:
             RANLIB="$NDK_RANLIB" \
             NM="$NDK_BIN/llvm-nm" \
             STRIP="$NDK_STRIP" \
+            LDFLAGS="-Wl,--no-relax" \
             CC_FOR_BUILD=gcc \
             CXX_FOR_BUILD=g++ \
             AR_FOR_BUILD=ar \
@@ -176,30 +195,14 @@ jobs:
                 --with-dwarf2 \
                 --with-as="$PREFIX/bin/avr-as" \
                 --with-ld="$PREFIX/bin/avr-ld" \
-                --with-stage1-ldflags="-static-libstdc++ -static-libgcc" \
-                --with-boot-ldflags="-static-libstdc++ -static-libgcc"
+                --with-stage1-ldflags="-static-libstdc++ -static-libgcc -Wl,--no-relax" \
+                --with-boot-ldflags="-static-libstdc++ -static-libgcc -Wl,--no-relax"
             # Serial compilation avoids reusing partially generated objects if
             # a cross-compiled host utility fails; it also makes failures reproducible.
             make -j1 all-gcc
             make install-strip-gcc
           )
 
-          # GCC 12's mapper client includes Android NDK libc++ after
-          # system.h. GCC's safe-ctype macros named toupper/tolower then
-          # rewrite libc++ member declarations and break C++ compilation.
-          # Keep the safety macros in other GCC translation units, but remove
-          # them in this file before libc++ headers are parsed.
-          python3 - <<'PY'
-          from pathlib import Path
-          source = Path("work/src/gcc-" + __import__("os").environ["GCC_SOURCE_VER"] + "/gcc/cp/mapper-client.cc")
-          text = source.read_text()
-          needle = '#include "system.h"'
-          if text.count(needle) != 1:
-              raise SystemExit(f"Expected exactly one {needle!r} in {source}")
-          text = text.replace(needle, needle + "\n#undef toupper\n#undef tolower", 1)
-          source.write_text(text)
-          PY
-          grep -n -A3 '#include "system.h"' "work/src/gcc-${GCC_SOURCE_VER}/gcc/cp/mapper-client.cc"
           # Ubuntu's packaged avr-gcc/binutils are native build tools for
           # avr-libc; only the installed headers/libraries go into PREFIX.
           AVR_LIBC_SRC="$PWD/work/src/avr-libc"
