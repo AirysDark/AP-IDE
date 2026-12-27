@@ -230,7 +230,7 @@ Every phase is divided into **four parts** so work can be tracked in smaller, re
 - [x] Add a durable, atomic Arduino core inventory for validated platform directories, recording exact package/version, architecture, board IDs, archive SHA-256, and enabled state; reject outside-root paths, symlinked paths, malformed metadata, and missing `platform.txt`; supports fully qualified board identifiers and rejects duplicate package/version or board entries
 - [x] Connect the durable core inventory to the offline-readiness report so exact pinned core versions are checked against enabled inventory entries, with alternate versions and board-support metadata reported
 - [x] Add a transactional installer that moves only the validated platform directory into managed core storage and registers the exact version in the durable core inventory, with identity checks and rollback attempts
-- [ ] Connect the SDK Manager UI to the core preparation/install pipeline\n- [ ] Add verified archive-cache accounting to the offline-readiness report
+- [ ] Connect the SDK Manager UI to the core preparation/install pipeline (the inventory viewer is present, but the download-to-install sequence is not wired into the UI)\n- [ ] Add verified archive-cache accounting to the offline-readiness report
 
 #### Part 4 — Project configuration and offline readiness
 - [x] Add a project-local settings format for board ID, exact pinned core package/version, and required library versions
@@ -461,3 +461,6 @@ Board-aware core selection now also guards persisted selections when the user ch
 The SDK Manager now includes **Validate selected core metadata**. It checks that a platform version is selected and that its archive URL is HTTPS with no embedded credentials or fragment, its SHA-256 field is correctly formatted, and its declared size is positive. This is a read-only preflight for the selected platform archive only: tool dependencies are not resolved by this button, and it does not download, install, or compile anything.
 
 The SDK core picker now filters the refreshed package indexes by the selected board's exact `packager:architecture` mapping when that mapping is known. It reports a clear no-match message instead of accidentally offering an unrelated core. `Not selected` continues to show the full catalogue. This is still selection/filtering only; installation and compilation remain disabled.
+
+
+**Latest verified CI:** GitHub Actions run [52075655121](https://github.com/AirysDark/AP-IDE/actions/runs/52075655121) completed successfully on 2026-12-27, including JVM unit tests, the debug APK build, and APK artifact upload. This verifies that commit `3e4d388` builds; it does not mean Arduino compilation or USB flashing is implemented.
