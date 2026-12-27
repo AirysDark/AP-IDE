@@ -40,6 +40,23 @@ public class ArduinoToolProcessRunnerTest {
         }
     }
 
+    @Test public void terminatesTimedOutTool() throws Exception {
+        File tool = new File("/bin/sleep");
+        if (!tool.isFile() || !tool.canExecute()) tool = new File("/usr/bin/sleep");
+        if (!tool.isFile() || !tool.canExecute()) return;
+        Path cwd = Files.createTempDirectory("apide-tool-timeout");
+        long startedAt = System.nanoTime();
+        ArduinoToolProcessRunner.Result result = ArduinoToolProcessRunner.run(
+                tool, Collections.singletonList("2"), cwd.toFile(), 50);
+        long elapsedMillis = java.util.concurrent.TimeUnit.NANOSECONDS.toMillis(
+                System.nanoTime() - startedAt);
+        assertTrue(result.message, result.started);
+        assertTrue("Expected timeout result: " + result.message, result.timedOut);
+        assertFalse(result.succeeded());
+        assertTrue("Timed-out process should not hold the caller for the full sleep duration",
+                elapsedMillis < 1500);
+    }
+
     @Test public void capsCapturedOutput() throws Exception {
         File tool = printf();
         if (!tool.isFile() || !tool.canExecute()) return;
