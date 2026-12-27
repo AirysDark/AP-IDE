@@ -2,10 +2,17 @@ name: Android CI
 
 on:
   push:
-    branches: [ main, master ]
+    branches:
+      - main
+      - master
   pull_request:
-    branches: [ main, master ]
+    branches:
+      - main
+      - master
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 env:
   TOOLCHAIN_RELEASE_TAG: "android-avr-tools-v1"
@@ -32,7 +39,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          mkdir -p app/src/main/jniLibs
+          mkdir -p app/src/main/jniLibs /tmp/toolchain
           if gh release download "${TOOLCHAIN_RELEASE_TAG}" -p "jniLibs-arm64-v8a.zip" -D /tmp/toolchain; then
             unzip -o /tmp/toolchain/jniLibs-arm64-v8a.zip -d app/src/main/jniLibs/
             ls -la app/src/main/jniLibs/arm64-v8a/
