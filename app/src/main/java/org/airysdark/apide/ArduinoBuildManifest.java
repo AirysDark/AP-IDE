@@ -97,7 +97,7 @@ public final class ArduinoBuildManifest {
             append(canonical, "library.version", e.getValue());
         }
         return new ArduinoBuildManifest(true, sha256(canonical.toString()), "Manifest identity created.",
-                source, board, pkg, version, arch, libs);
+                source, board, pkg, version, arch, libs, Collections.<String>emptyList());
     }
 
 
