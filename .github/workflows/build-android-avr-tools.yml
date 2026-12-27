@@ -196,7 +196,7 @@ jobs:
           needle = '#include "system.h"'
           if text.count(needle) != 1:
               raise SystemExit(f"Expected exactly one {needle!r} in {source}")
-          text = text.replace(needle, needle + "\\n#undef toupper\\n#undef tolower", 1)
+          text = text.replace(needle, needle + "\n#undef toupper\n#undef tolower", 1)
           source.write_text(text)
           PY
           grep -n -A3 '#include "system.h"' "work/src/gcc-${GCC_SOURCE_VER}/gcc/cp/mapper-client.cc"
