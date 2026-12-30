@@ -13,7 +13,13 @@ on:
         type: boolean
         required: true
         default: false
+  # Run a validation build when this workflow changes on main. Release publishing
+  # remains restricted to an explicit workflow_dispatch with publish_release=true.
   push:
+    branches:
+      - main
+    paths:
+      - '.github/workflows/build-android-avr-tools.yml'
     tags:
       - 'android-avr-tools-*'
 
