@@ -1,4 +1,4 @@
-name: Build Android AVR Tools (NDK Source Build)
+name:  tools
 
 
 on:
