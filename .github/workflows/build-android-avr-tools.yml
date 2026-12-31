@@ -226,15 +226,15 @@ jobs:
             # commands, overriding configure's CFLAGS/CXXFLAGS. Replace that
             # compile-only flag with -fPIC so libbackend.a can link into cc1.
             python3 - <<'PY'
-from pathlib import Path
-makefile = Path("gcc/Makefile")
-data = makefile.read_text()
-count = data.count("-fno-PIE")
-if count == 0:
-    raise SystemExit("Expected GCC gcc/Makefile to contain -fno-PIE; refusing an unverified build")
-makefile.write_text(data.replace("-fno-PIE", "-fPIC"))
-print(f"Replaced {count} GCC host compile flag occurrence(s) with -fPIC")
-PY
+            from pathlib import Path
+            makefile = Path("gcc/Makefile")
+            data = makefile.read_text()
+            count = data.count("-fno-PIE")
+            if count == 0:
+                raise SystemExit("Expected GCC gcc/Makefile to contain -fno-PIE; refusing an unverified build")
+            makefile.write_text(data.replace("-fno-PIE", "-fPIC"))
+            print(f"Replaced {count} GCC host compile flag occurrence(s) with -fPIC")
+            PY
             grep -n -- '-fPIC' gcc/Makefile | head -n 5
             # Serial compilation avoids reusing partially generated objects if
             # a cross-compiled host utility fails; it also makes failures reproducible.
