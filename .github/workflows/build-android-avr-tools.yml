@@ -178,6 +178,11 @@ jobs:
             RANLIB="$NDK_RANLIB" \
             NM="$NDK_BIN/llvm-nm" \
             STRIP="$NDK_STRIP" \
+            # GCC host objects are linked into PIE executables by Android ld.lld.
+            # Compile all GCC host C/C++ objects as PIC to avoid R_AARCH64_ABS64
+            # relocations from static archives such as libbackend.a.
+            CFLAGS="-fPIC" \
+            CXXFLAGS="-fPIC" \
             LDFLAGS="-Wl,--no-relax -pie" \
             CC_FOR_BUILD=gcc \
             CXX_FOR_BUILD=g++ \
