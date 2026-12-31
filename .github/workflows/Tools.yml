@@ -1,4 +1,5 @@
-name: tools
+name: Build Android AVR Tools (NDK Source Build)
+
 
 on:
   workflow_dispatch:
@@ -82,17 +83,6 @@ jobs:
           echo "NDK_AR=$NDK_BIN/llvm-ar" >> "$GITHUB_ENV"
           echo "NDK_RANLIB=$NDK_BIN/llvm-ranlib" >> "$GITHUB_ENV"
           echo "NDK_STRIP=$NDK_BIN/llvm-strip" >> "$GITHUB_ENV"
-          # GCC bundled GMP/libtool expects host-triplet-prefixed binutils names.
-          # Android NDK ships llvm-* tools instead, so provide compatible aliases.
-          for tool in ar nm ranlib strip; do
-            case "$tool" in
-              ar) llvm_tool=llvm-ar ;;
-              nm) llvm_tool=llvm-nm ;;
-              ranlib) llvm_tool=llvm-ranlib ;;
-              strip) llvm_tool=llvm-strip ;;
-            esac
-            ln -sf "$NDK_BIN/$llvm_tool" "$NDK_BIN/${NDK_HOST}-$tool"
-          done
 
       - name: Download and clone upstream sources
         shell: bash
@@ -188,11 +178,6 @@ jobs:
             RANLIB="$NDK_RANLIB" \
             NM="$NDK_BIN/llvm-nm" \
             STRIP="$NDK_STRIP" \
-            # GCC host objects are linked into PIE executables by Android ld.lld.
-            # Compile all GCC host C/C++ objects as PIC to avoid R_AARCH64_ABS64
-            # relocations from static archives such as libbackend.a.
-            CFLAGS="-fPIC" \
-            CXXFLAGS="-fPIC" \
             LDFLAGS="-Wl,--no-relax -pie" \
             CC_FOR_BUILD=gcc \
             CXX_FOR_BUILD=g++ \
