@@ -94,6 +94,9 @@ jobs:
             esac
             ln -sf "$NDK_BIN/$llvm_tool" "$NDK_BIN/${NDK_HOST}-$tool"
           done
+          # Make the aliases available to GCC's bundled GMP/libtool builds in
+          # later workflow steps, not only to this setup shell.
+          echo "$NDK_BIN" >> "$GITHUB_PATH"
 
       - name: Download and clone upstream sources
         shell: bash
@@ -183,15 +186,14 @@ jobs:
             # Use NDK LLVM binutils for Android-hosted programs and native GNU
             # tools for build-time helpers. In particular, a valid NM is required
             # for GCC/libtool to construct the LTO plugin's exported-symbol list.
+            # GCC host objects must be PIC because Android ld.lld rejects absolute
+            # AArch64 relocations when linking cc1 as a PIE executable.
             CC="$NDK_CC" \
             CXX="$NDK_CXX" \
             AR="$NDK_AR" \
             RANLIB="$NDK_RANLIB" \
             NM="$NDK_BIN/llvm-nm" \
             STRIP="$NDK_STRIP" \
-            # GCC host objects are linked into PIE executables by Android ld.lld.
-            # Compile all GCC host C/C++ objects as PIC to avoid R_AARCH64_ABS64
-            # relocations from static archives such as libbackend.a.
             CFLAGS="-fPIC" \
             CXXFLAGS="-fPIC" \
             LDFLAGS="-Wl,--no-relax -pie" \
@@ -220,6 +222,20 @@ jobs:
                 --with-ld="$PREFIX/bin/avr-ld" \
                 --with-stage1-ldflags="-static-libstdc++ -static-libgcc -Wl,--no-relax -pie" \
                 --with-boot-ldflags="-static-libstdc++ -static-libgcc -Wl,--no-relax -pie"
+            # GCC 12's generated host Makefile adds -fno-PIE to compiler
+            # commands, overriding configure's CFLAGS/CXXFLAGS. Replace that
+            # compile-only flag with -fPIC so libbackend.a can link into cc1.
+            python3 - <<'PY'
+            from pathlib import Path
+            makefile = Path("gcc/Makefile")
+            data = makefile.read_text()
+            count = data.count("-fno-PIE")
+            if count == 0:
+                raise SystemExit("Expected GCC gcc/Makefile to contain -fno-PIE; refusing an unverified build")
+            makefile.write_text(data.replace("-fno-PIE", "-fPIC"))
+            print(f"Replaced {count} GCC host compile flag occurrence(s) with -fPIC")
+            PY
+            grep -n -- '-fPIC' gcc/Makefile | head -n 5
             # Serial compilation avoids reusing partially generated objects if
             # a cross-compiled host utility fails; it also makes failures reproducible.
             make -j1 all-gcc
