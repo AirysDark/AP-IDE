@@ -222,12 +222,18 @@ jobs:
                 --with-ld="$PREFIX/bin/avr-ld" \
                 --with-stage1-ldflags="-static-libstdc++ -static-libgcc -Wl,--no-relax -pie" \
                 --with-boot-ldflags="-static-libstdc++ -static-libgcc -Wl,--no-relax -pie"
+            # Generate GCC's subdirectory Makefile before patching it. The top-level
+            # configure creates only the top-level Makefile; gcc/Makefile appears
+            # after the configure-gcc target has run.
+            make configure-gcc
             # GCC 12's generated host Makefile adds -fno-PIE to compiler
             # commands, overriding configure's CFLAGS/CXXFLAGS. Replace that
             # compile-only flag with -fPIC so libbackend.a can link into cc1.
-          python3 - <<'PY'
+            python3 - <<'PY'
           from pathlib import Path
           makefile = Path("gcc/Makefile")
+          if not makefile.is_file():
+              raise SystemExit(f"Expected generated GCC Makefile at {makefile}")
           data = makefile.read_text()
           count = data.count("-fno-PIE")
           if count == 0:
